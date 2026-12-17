@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/server/db/client";
 import { ensureIndexes } from "@/server/db/indexes";
-import { publishChapter } from "@/server/repositories/chapters";
+import { listChapters, publishChapter } from "@/server/repositories/chapters";
 import { getChapterView } from "@/server/services/content";
 import { getReviewSession, gradeCard, mineVerse } from "@/server/services/learning";
 import { chapter, version } from "../helpers/fixtures";
@@ -177,5 +177,13 @@ describe("S-009 review session", () => {
     expect(after?.snapshot.textEs).toBe("Texto corregido.");
     expect(after?.srs).toEqual(copy.srs);
     expect((await cards.findOne({ sourceRef: other }))?.snapshot).toEqual(copy.snapshot);
+  });
+});
+
+describe("S-020 AC2 chapter list", () => {
+  it("follows the order of the book, with chapter 10 after chapter 2", async () => {
+    for (const n of [10, 2])
+      await publishChapter(version, { ...chapter, _id: `TEST:JHN.${n}`, ref: `JHN.${n}` });
+    expect((await listChapters()).map((c) => c.ref)).toEqual(["JHN.1", "JHN.2", "JHN.10"]);
   });
 });

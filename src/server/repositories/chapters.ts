@@ -17,6 +17,7 @@ export async function listChapters(): Promise<
   return (await chapters())
     .find({}, { projection: { versionId: 1, ref: 1, title: 1 } })
     .sort({ _id: 1 })
+    .collation({ locale: "en", numericOrdering: true }) // chapter 10 goes after chapter 2
     .toArray();
 }
 

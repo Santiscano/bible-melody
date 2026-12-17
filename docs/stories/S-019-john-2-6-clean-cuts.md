@@ -58,7 +58,6 @@ Then each chapter passes `pnpm content check` and can be opened from the home pa
 - The narrator does not pause between 1:24 and 1:25, nor between 2:9 and 2:10: those repeats are cut at the quietest moment.
 - John 6:48 triggers the pace warning; checked, it is a short verse read quickly.
 - The 232 new translations are AI output with `reviewed: false`.
-- Follow-up for S-014: the home page sorts chapters as text, so John 10 would come before John 2.
 
 ## Review
 ### code-reviewer (2026-12-17): APPROVE

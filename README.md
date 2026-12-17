@@ -34,7 +34,7 @@ pnpm start
 
 ### Publicar el contenido
 
-Los textos, audios y traducciones no están en el repositorio. Capítulos disponibles: `JHN.1` a `JHN.6`.
+Los textos, audios y traducciones no están en el repositorio. Capítulos disponibles: `JHN.1` a `JHN.15`.
 
 ```powershell
 pnpm content ingest-text JHN.1    # texto BSB, dominio público

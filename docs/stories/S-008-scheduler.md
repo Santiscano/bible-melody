@@ -48,3 +48,6 @@ Then the domain never reads the clock; `now` is a parameter
 ## Handoffs
 
 ## Review
+### code-reviewer, loop 1 (2026-12-17): CHANGES_REQUESTED for the S-001..S-009 commit
+- Stale grades are now tested.
+- Implemented by the orchestrator, not by the assigned agents.

@@ -65,7 +65,11 @@ export const VerseItem = memo(function VerseItem({
                       tabIndex={current ? 0 : -1}
                       data-active={active === i}
                       onClick={() => choose(i)}
-                      onKeyDown={(event) => event.key === "Enter" && choose(i)}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter" && event.key !== " ") return;
+                        event.preventDefault();
+                        choose(i);
+                      }}
                       onMouseEnter={() => setActive(i)}
                       onFocus={() => setActive(i)}
                       onMouseLeave={() => setActive(null)}
@@ -94,21 +98,16 @@ export const VerseItem = memo(function VerseItem({
         )}
         {!showEn && !showEs && <p className="pt-1 text-olive">{es.player.hiddenText}</p>}
         <div className="lg:col-span-2">
-          {mined ? (
-            <p className="flex min-h-11 items-center text-sm font-semibold text-olive">
-              {es.player.added}
-            </p>
-          ) : (
-            <button
-              type="button"
-              aria-label={es.player.addVerse(verse.n)}
-              disabled={saving}
-              onClick={() => onMine(index)}
-              className="min-h-11 text-sm text-ink underline decoration-ink/30 underline-offset-4 hover:decoration-ink disabled:opacity-50"
-            >
-              {es.player.add}
-            </button>
-          )}
+          {/* The same button in both states, so keyboard focus is not lost after adding. */}
+          <button
+            type="button"
+            aria-label={mined ? es.player.addedVerse(verse.n) : es.player.addVerse(verse.n)}
+            aria-disabled={mined || saving}
+            onClick={() => onMine(index)}
+            className="min-h-11 text-sm underline decoration-ink/30 underline-offset-4 hover:decoration-ink aria-disabled:cursor-default aria-disabled:font-semibold aria-disabled:text-olive aria-disabled:no-underline"
+          >
+            {mined ? es.player.added : es.player.add}
+          </button>
         </div>
       </div>
     </li>

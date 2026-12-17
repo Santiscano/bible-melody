@@ -116,6 +116,27 @@ describe("S-009 review session", () => {
     expect(results.find((r) => !r.ok)).toEqual({ ok: false, code: "stale_card" });
     expect(await count("review_logs")).toBe(1);
   });
+  it("AC6 rejects a grade sent minutes later from a stale screen", async () => {
+    await mineVerse(verse(1), now);
+    const [card] = (await getReviewSession(now)).cards;
+    await grade(card, 3);
+    expect(await grade(card, 1, later(5))).toEqual({ ok: false, code: "stale_card" });
+    expect(await count("review_logs")).toBe(1);
+  });
+  it("applies the daily review limit and skips suspended cards", async () => {
+    for (const n of [1, 2, 3]) await mineVerse(verse(n), now);
+    const cards = (await getDb()).collection("cards");
+    for (const c of (await getReviewSession(now)).cards) await grade(c, 3);
+    await cards.updateOne({ "sourceRef.verseRef": "JHN.1.1" }, { $set: { suspended: true } });
+    const t = later(60);
+    expect((await getReviewSession(t)).cards).toHaveLength(2);
+    await (
+      await getDb()
+    )
+      .collection<{ _id: string; value: unknown }>("app_config")
+      .insertOne({ _id: "learning", value: { maxReviewsPerDay: 1 } });
+    expect((await getReviewSession(t)).cards).toHaveLength(1);
+  });
   it("applies the daily limit of new cards and the stored configuration", async () => {
     for (const n of [1, 2, 3]) await mineVerse(verse(n), later(n));
     await (

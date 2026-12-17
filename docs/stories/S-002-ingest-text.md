@@ -36,7 +36,7 @@ Then ingestion fails and names the chapter
 - Other chapters in bulk (S-014), headings and footnotes.
 
 ## Plan
-`scripts/content/ingest-text.ts`; download cached in `scripts/content/data/` (gitignored).
+`pnpm content ingest-text` (`scripts/content/cli.ts`, `lib/bsb.ts`); download cached in `scripts/content/data/` (gitignored).
 
 ## Test map
 | AC | Test | Status |
@@ -47,3 +47,6 @@ Then ingestion fails and names the chapter
 ## Handoffs
 
 ## Review
+### code-reviewer, loop 1 (2026-12-17): CHANGES_REQUESTED for the S-001..S-009 commit
+- No open findings for this story.
+- Implemented by the orchestrator, not by the assigned agents.

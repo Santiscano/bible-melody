@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReviewSession } from "@/components/review/ReviewSession";
@@ -26,6 +26,9 @@ const card = (n: number, stage: Stage, reps = 0): ReviewCard => {
   };
 };
 const grade = vi.fn();
+let clock = 0;
+/** The learner takes a moment before answering. */
+const settle = () => (clock += 1000);
 let media: ReturnType<typeof fakeMedia>;
 const start = (cards: ReviewCard[], hasCards = true) =>
   render(
@@ -38,6 +41,9 @@ const sees = (n: number) => ({
 });
 
 beforeEach(() => {
+  const real = performance.now.bind(performance);
+  clock = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => real() + clock);
   media = fakeMedia();
   grade.mockReset().mockResolvedValue({ ok: true, repeat: null, nextReviewMinutes: 1440 });
 });
@@ -65,6 +71,7 @@ describe("S-009 review session", () => {
     expect(screen.queryByRole("button", { name: /Bien/ })).toBeNull();
     await userEvent.click(button("Ya la entendí, comprobar"));
     expect(sees(1).es).toBe(true);
+    settle();
     await userEvent.click(button(/Bien/));
     expect(grade).toHaveBeenCalledWith(
       expect.objectContaining({ rating: 3, hintUsed: false, expectedReps: 0 }),
@@ -74,6 +81,7 @@ describe("S-009 review session", () => {
     start([card(1, 2)]);
     await userEvent.click(button("Ver traducción"));
     expect((button(/Bien/) as HTMLButtonElement).disabled).toBe(true);
+    settle();
     await userEvent.click(button(/Difícil/));
     expect(grade).toHaveBeenCalledWith(expect.objectContaining({ rating: 2, hintUsed: true }));
   });
@@ -85,9 +93,11 @@ describe("S-009 review session", () => {
   });
   it("AC4 AC5 advances after grading and finishes", async () => {
     start([card(1, 1), card(2, 1)]);
+    settle();
     await userEvent.click(button(/Bien/));
     await waitFor(() => expect(sees(2).en).toBe(true));
     expect(sees(1).en).toBe(false);
+    settle();
     await userEvent.click(button(/Bien/));
     expect(await screen.findByText("¡Terminaste por hoy!")).toBeTruthy();
     expect(screen.getByText("Próximo repaso: en 1 día.")).toBeTruthy();
@@ -95,8 +105,10 @@ describe("S-009 review session", () => {
   it("AC4 brings back a card that is due again soon", async () => {
     grade.mockResolvedValueOnce({ ok: true, repeat: card(1, 1, 1) });
     start([card(1, 1)]);
+    settle();
     await userEvent.click(button(/Otra vez/));
     await waitFor(() => expect(button(/Bien/)).toBeTruthy());
+    settle();
     await userEvent.click(button(/Bien/));
     expect(grade).toHaveBeenLastCalledWith(expect.objectContaining({ expectedReps: 1 }));
   });
@@ -104,6 +116,7 @@ describe("S-009 review session", () => {
     let finish: (value: unknown) => void = () => {};
     grade.mockReturnValue(new Promise((r) => (finish = r)));
     start([card(1, 1), card(2, 1)]);
+    settle();
     await userEvent.dblClick(button(/Bien/));
     expect(grade).toHaveBeenCalledTimes(1);
     finish({ ok: true, repeat: null });
@@ -112,6 +125,7 @@ describe("S-009 review session", () => {
   it("keeps the card and explains when saving fails", async () => {
     grade.mockRejectedValueOnce(new Error("offline"));
     start([card(1, 1)]);
+    settle();
     await userEvent.click(button(/Bien/));
     expect(await screen.findByText(/Revisa la conexión/)).toBeTruthy();
     expect(sees(1).en).toBe(true);
@@ -119,6 +133,7 @@ describe("S-009 review session", () => {
   it("skips a card already graded elsewhere", async () => {
     grade.mockResolvedValueOnce({ ok: false, code: "stale_card" });
     start([card(1, 1), card(2, 1)]);
+    settle();
     await userEvent.click(button(/Bien/));
     await waitFor(() => expect(sees(2).en).toBe(true));
     expect(screen.getByText(/ya estaba calificada/)).toBeTruthy();
@@ -128,6 +143,7 @@ describe("S-009 review session", () => {
     await userEvent.keyboard("3");
     expect(grade).not.toHaveBeenCalled();
     await userEvent.click(button("Mostrar texto"));
+    settle();
     await userEvent.keyboard("3");
     expect(grade).toHaveBeenCalledTimes(1);
   });
@@ -135,5 +151,64 @@ describe("S-009 review session", () => {
     start([], false);
     expect(screen.getByText("Tu mazo está vacío")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ir a los capítulos" })).toBeTruthy();
+  });
+
+  it("AC6 a second click does not grade the card that has just appeared", async () => {
+    start([card(1, 1), card(2, 1)]);
+    settle();
+    await userEvent.click(button(/Bien/));
+    await waitFor(() => expect(sees(2).en).toBe(true));
+    await userEvent.click(button(/Bien/));
+    expect(grade).toHaveBeenCalledTimes(1);
+    settle();
+    await userEvent.click(button(/Bien/));
+    expect(grade).toHaveBeenCalledTimes(2);
+  });
+  it("AC6 a second click on reveal does not grade", async () => {
+    start([card(1, 3)]);
+    settle();
+    await userEvent.click(button("Mostrar texto"));
+    await userEvent.click(button(/Difícil/));
+    expect(grade).not.toHaveBeenCalled();
+  });
+  it("AC6 a held key grades once", async () => {
+    start([card(1, 1), card(2, 1)]);
+    settle();
+    fireEvent.keyDown(window, { key: "3" });
+    await waitFor(() => expect(sees(2).en).toBe(true));
+    settle();
+    fireEvent.keyDown(window, { key: "3", repeat: true });
+    expect(grade).toHaveBeenCalledTimes(1);
+  });
+  it("limits the keyboard grade after a hint", async () => {
+    start([card(1, 2)]);
+    await userEvent.click(button("Ver traducción"));
+    settle();
+    await userEvent.keyboard("4");
+    expect(grade).not.toHaveBeenCalled();
+  });
+  it("can be done with the keyboard: Space listens, Enter reveals, focus stays on the card", async () => {
+    start([card(1, 3)]);
+    media.play.mockClear();
+    expect(document.activeElement?.tagName).toBe("ARTICLE");
+    await userEvent.keyboard(" ");
+    expect(media.play).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard("{Enter}");
+    expect(sees(1).en).toBe(true);
+    expect(document.activeElement?.tagName).toBe("ARTICLE");
+  });
+  it("plays slowly by default and stops when leaving", async () => {
+    const { unmount } = start([card(1, 1)]);
+    expect(media.audio().playbackRate).toBe(0.75);
+    await userEvent.click(screen.getByRole("radio", { name: "1×" }));
+    expect(media.audio().playbackRate).toBe(1);
+    media.pause.mockClear();
+    unmount();
+    expect(media.pause).toHaveBeenCalled();
+  });
+  it("explains an audio file that cannot be played", async () => {
+    media.play.mockRejectedValue(new DOMException("no source", "NotSupportedError"));
+    start([card(1, 1)]);
+    expect(await screen.findByText(/No se pudo cargar el audio/)).toBeTruthy();
   });
 });

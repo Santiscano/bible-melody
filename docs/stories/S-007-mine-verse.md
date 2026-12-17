@@ -46,3 +46,6 @@ Server Action → service → repository; unique index prevents duplicates.
 ## Handoffs
 
 ## Review
+### code-reviewer, loop 1 (2026-12-17): CHANGES_REQUESTED for the S-001..S-009 commit
+- Fixed: adding two verses quickly saves both.
+- Implemented by the orchestrator, not by the assigned agents.

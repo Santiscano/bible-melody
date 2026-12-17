@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignVerses, tokens } from "../../scripts/content/lib/align";
+import { alignVerses, checkTimings, tokens } from "../../scripts/content/lib/align";
 import { parseBsbChapter } from "../../scripts/content/lib/bsb";
 import { validateTranslation } from "../../scripts/content/lib/translation";
 
@@ -50,6 +50,33 @@ describe("S-003 align", () => {
     expect(timings[1].startMs).toBeGreaterThanOrEqual(timings[0].endMs);
     expect(timings[1].endMs).toBeGreaterThan(timings[1].startMs);
     expect(timings[1].endMs).toBeLessThanOrEqual(5000);
+  });
+  it("AC1 keeps the heading out of verse 1 when its first word is missed", () => {
+    const { timings } = alignVerses(
+      verses,
+      say("John chapter one small boat left early wait she said"),
+      5000,
+    );
+    expect(timings[0]).toMatchObject({ startMs: 1200, confidence: 0.5 });
+  });
+  it("AC1 never lets a verse start before the previous one ends", () => {
+    const heard = say("the small boat left early wait she said");
+    heard[4].endMs = 2200; // recognizer overlap
+    const { timings } = alignVerses(verses, heard, 5000);
+    expect(timings[1].startMs).toBe(2200);
+  });
+  it("AC2 reports unusable timings as errors and doubtful ones as warnings", () => {
+    const good = { ref: "a", startMs: 0, endMs: 2000, confidence: 1, words: 5 };
+    expect(checkTimings([good, { ...good, ref: "b", startMs: 2000, endMs: 4000 }])).toEqual({
+      errors: [],
+      warnings: [],
+    });
+    expect(
+      checkTimings([good, { ...good, ref: "b", startMs: 1500, endMs: 4000 }]).errors,
+    ).toHaveLength(1);
+    expect(checkTimings([{ ...good, endMs: 0 }]).errors).toHaveLength(1);
+    expect(checkTimings([{ ...good, confidence: 0.7 }]).warnings).toHaveLength(1);
+    expect(checkTimings([{ ...good, endMs: 500 }]).warnings).toHaveLength(1);
   });
   it("AC3 lists every word that differs, but not the heading", () => {
     const { differences } = alignVerses(

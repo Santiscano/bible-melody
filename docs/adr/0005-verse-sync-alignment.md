@@ -1,6 +1,6 @@
 # ADR-0005: Verse-level audio ↔ text synchronization
 
-- **Status:** Proposed
+- **Status:** Proposed — applied in v1 under the owner's delegated approval (2026-12-17); awaiting explicit confirmation
 - **Date:** 2026-12-16
 - **Deciders:** Owner, proposed by `alignment-engineer`
 

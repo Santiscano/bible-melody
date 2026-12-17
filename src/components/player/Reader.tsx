@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { es } from "@/i18n/es";
+import { controlOwnsKey, playAudio } from "@/lib/media";
 import { clipBounds, currentVerseIndex } from "@/lib/sync";
 import type { ChapterView } from "@/schemas/content";
 import type { MineResult, MineVerseInput } from "@/schemas/learning";
@@ -26,13 +27,12 @@ export function Reader({ chapter, mineVerse }: Props) {
   const [showEn, setShowEn] = useState(true);
   const [showEs, setShowEs] = useState(true);
   const [mined, setMined] = useState<ReadonlySet<string>>(() => new Set(chapter.minedRefs));
-  const [saving, setSaving] = useState<string | null>(null);
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState("");
   const [audioFailed, setAudioFailed] = useState(false);
 
   const play = useCallback(() => {
-    // A rejected play() (autoplay rules, a quick pause) leaves the button on "Reproducir".
-    audioRef.current?.play().catch(() => {});
+    if (audioRef.current) playAudio(audioRef.current, () => setAudioFailed(true));
   }, []);
 
   const seek = useCallback(
@@ -119,13 +119,13 @@ export function Reader({ chapter, mineVerse }: Props) {
   const mine = useCallback(
     async (target: number) => {
       const verse = verses[target];
-      if (!verse || saving) return;
-      setSaving(verse.ref);
+      if (!verse || mined.has(verse.ref) || saving.has(verse.ref)) return;
+      setSaving((refs) => new Set(refs).add(verse.ref));
       setMessage("");
       const result = await mineVerse({ chapterId: chapter.id, verseRef: verse.ref }).catch(
         (): MineResult => ({ ok: false, code: "server_error" }),
       );
-      setSaving(null);
+      setSaving((refs) => new Set([...refs].filter((ref) => ref !== verse.ref)));
       if (result.ok) {
         setMined((refs) => new Set(refs).add(verse.ref));
         setMessage(es.player.nowAdded(verse.n));
@@ -133,14 +133,12 @@ export function Reader({ chapter, mineVerse }: Props) {
         setMessage(es.errors[result.code]);
       }
     },
-    [chapter.id, mineVerse, saving, verses],
+    [chapter.id, mineVerse, mined, saving, verses],
   );
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const onControl =
-        event.target instanceof Element && event.target.closest("button, a, input, summary");
+      if (event.ctrlKey || event.metaKey || event.altKey || controlOwnsKey(event)) return;
       const actions: Record<string, () => void> = {
         " ": togglePlay,
         ArrowLeft: () => goTo(index - 1),
@@ -152,9 +150,10 @@ export function Reader({ chapter, mineVerse }: Props) {
       };
       const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
       // Space activates a focused button, and arrows move between radio options.
-      if (!action || (onControl && event.key === " ")) return;
-      if (event.target instanceof HTMLInputElement && event.key.startsWith("Arrow")) return;
+      if (!action) return;
       event.preventDefault();
+      // Otherwise releasing Space would also press the button clicked before.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       action();
     };
     window.addEventListener("keydown", onKey);
@@ -201,7 +200,7 @@ export function Reader({ chapter, mineVerse }: Props) {
             index={i}
             current={i === index}
             mined={mined.has(verse.ref)}
-            saving={saving === verse.ref}
+            saving={saving.has(verse.ref)}
             showEn={showEn}
             showEs={showEs}
             onListen={goTo}

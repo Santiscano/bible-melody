@@ -21,6 +21,20 @@ test("a learner listens, saves two verses and reviews them", async ({ page }) =>
   await page.waitForTimeout(3500);
   await expect(page.locator('[data-ref="JHN.1.1"]')).toHaveAttribute("aria-current", "true");
 
+  // After using the mouse, Space still plays and pauses
+  await page.getByRole("button", { name: "Repetir versículo" }).click();
+  const paused = () => page.evaluate(() => document.querySelector("audio")!.paused);
+  expect(await paused()).toBe(false);
+  await page.keyboard.press("Space");
+  expect(await paused()).toBe(true);
+  await page.getByText("0,9×").click();
+  await page.keyboard.press("Space");
+  expect(await paused()).toBe(false);
+  await expect(page.getByRole("button", { name: "Repetir versículo" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+
   // S-006
   await page.getByRole("button", { name: "Español" }).click();
   await expect(page.getByText("salió temprano.")).toBeHidden();
@@ -37,15 +51,17 @@ test("a learner listens, saves two verses and reviews them", async ({ page }) =>
   await page.getByRole("link", { name: "Repasar" }).click();
   await expect(page.getByText("Quedan 2")).toBeVisible();
   await expect(page.getByRole("article").getByText("The small boat left early.")).toBeVisible();
+  await page.waitForTimeout(500); // grades are ignored right after a card appears
   await page.getByRole("button", { name: /Fácil/ }).click();
   await expect(
     page.getByRole("article").getByText("His friends brought warm bread."),
   ).toBeVisible();
   await expect(page.getByText("Queda 1")).toBeVisible();
+  await page.waitForTimeout(500);
   await page.getByRole("button", { name: /Bien/ }).click();
   // "Bien" on a new card brings it back in the same session
   await expect(page.getByText("Queda 1")).toBeVisible();
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(500);
   await page.getByRole("button", { name: /Bien/ }).click();
   await expect(page.getByRole("heading", { name: "¡Terminaste por hoy!" })).toBeVisible();
   await expect(page.getByText(/Próximo repaso: en \d+ días?\./)).toBeVisible();

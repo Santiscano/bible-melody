@@ -9,6 +9,7 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "audio-"));
   await writeFile(join(dir, "a.mp3"), "0123456789");
   await writeFile(join(dir, "secret.txt"), "no");
+  await writeFile(join(dir, "empty.mp3"), "");
   process.env.AUDIO_DIR = dir;
 });
 afterAll(() => rm(dir, { recursive: true }));
@@ -41,7 +42,7 @@ describe("S-003 AC4 audio playback", () => {
     expect(res.status).toBe(416);
     expect(res.headers.get("content-range")).toBe("bytes */10");
   });
-  it.each(["missing.mp3", "secret.txt", "../a.mp3", "..\\a.mp3", "%2e%2e/a.mp3"])(
+  it.each(["missing.mp3", "empty.mp3", "secret.txt", "../a.mp3", "..\\a.mp3", "%2e%2e/a.mp3"])(
     "answers 404 for %s",
     async (file) => {
       expect((await get(file)).status).toBe(404);

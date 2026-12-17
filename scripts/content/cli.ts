@@ -2,12 +2,12 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { z } from "zod";
-import { PhrasePair, type Chapter } from "../../src/schemas/content";
+import { Chapter, PhrasePair } from "../../src/schemas/content";
 import { closeDb } from "../../src/server/db/client";
 import { ensureIndexes } from "../../src/server/db/indexes";
 import { publishChapter } from "../../src/server/repositories/chapters";
 import { BSB, CHAPTERS } from "./catalog";
-import { alignVerses } from "./lib/align";
+import { alignVerses, checkTimings, tokens } from "./lib/align";
 import { parseBsbChapter } from "./lib/bsb";
 import { MODEL, recognize } from "./lib/recognize";
 import { validateTranslation } from "./lib/translation";
@@ -130,6 +130,11 @@ async function build(): Promise<Chapter> {
       translation: { ...origin, reviewed: false },
     };
   });
+  const words = new Map(text.verses.map((v) => [v.ref, tokens(v.textEn).length]));
+  const timing = checkTimings(aligned.timings.map((t) => ({ ...t, words: words.get(t.ref) ?? 0 })));
+  problems.push(...timing.errors);
+  for (const warning of timing.warnings) console.warn("Warning:", warning);
+  console.log(`Translations waiting for human review: ${translated.length}`);
   if (problems.length) throw new Error(`Content not publishable:\n  ${problems.join("\n  ")}`);
 
   const provenance = {
@@ -137,7 +142,7 @@ async function build(): Promise<Chapter> {
     version: "BSB",
     license: `Public domain (${BSB.licenseUrl})`,
   };
-  return {
+  return Chapter.parse({
     _id: `BSB:${chapterRef}`,
     versionId: "BSB",
     ref: chapterRef,
@@ -156,7 +161,7 @@ async function build(): Promise<Chapter> {
     },
     verses: verses.filter((v) => v !== null),
     provenance: { ...provenance, url: BSB.textUrl, fetchedAt: text.fetchedAt },
-  };
+  });
 }
 
 async function publish() {

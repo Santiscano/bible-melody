@@ -54,6 +54,7 @@ export const es = {
     hintNote: "Viste la traducción antes de comprobar: la nota máxima es Difícil.",
     question: "¿Qué tal la entendiste?",
     grades: { 1: "Otra vez", 2: "Difícil", 3: "Bien", 4: "Fácil" },
+    shortcuts: "Teclado: espacio escucha, Enter muestra el texto, 1 a 4 califica.",
     done: "¡Terminaste por hoy!",
     nextReview: (when: string) => `Próximo repaso: en ${when}.`,
     emptyTitle: "Tu mazo está vacío",

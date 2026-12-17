@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Reader } from "@/components/player/Reader";
@@ -87,6 +87,48 @@ describe("S-005 reader playback", () => {
   });
 });
 
+describe("S-005 details", () => {
+  it("has a shortcut for every control", async () => {
+    await userEvent.keyboard("s");
+    expect(screen.queryByText("salió temprano.")).toBeNull();
+    await userEvent.keyboard("e");
+    expect(screen.queryByText("left early.")).toBeNull();
+    media.at(3600);
+    await userEvent.keyboard("r");
+    expect(button("Repetir versículo").getAttribute("aria-pressed")).toBe("true");
+    await userEvent.keyboard("a");
+    expect(mine).toHaveBeenCalledWith({ chapterId: "TEST:JHN.1", verseRef: "JHN.1.2" });
+  });
+  it("leaves Space to a control reached with the keyboard, but not to one that was clicked", async () => {
+    await userEvent.click(button("Repetir versículo"));
+    media.play.mockClear();
+    await userEvent.keyboard(" ");
+    expect(media.play).toHaveBeenCalledTimes(1);
+    const repeat = button("Repetir versículo");
+    expect(repeat.getAttribute("aria-pressed")).toBe("true");
+    for (let i = 0; i < 40 && document.activeElement !== repeat; i++) await userEvent.tab();
+    expect(document.activeElement).toBe(repeat);
+    await userEvent.keyboard(" ");
+    expect(repeat.getAttribute("aria-pressed")).toBe("false");
+  });
+  it("stops when leaving the page", () => {
+    media.pause.mockClear();
+    cleanup();
+    expect(media.pause).toHaveBeenCalled();
+  });
+  it("explains an audio file that cannot be played", async () => {
+    media.play.mockRejectedValue(new DOMException("no source", "NotSupportedError"));
+    await userEvent.click(button("Reproducir"));
+    expect(await screen.findByText(/No se pudo cargar el audio/)).toBeTruthy();
+  });
+  it("repeats the last verse when the recording ends", async () => {
+    media.at(6500);
+    await userEvent.click(button("Repetir versículo"));
+    act(() => void media.audio().dispatchEvent(new Event("ended")));
+    expect(media.nowMs()).toBe(5850);
+  });
+});
+
 describe("S-006 toggles", () => {
   it("AC1 hides and restores Spanish", async () => {
     expect(screen.queryByText("salió temprano.")).toBeTruthy();
@@ -120,6 +162,18 @@ describe("S-007 mining", () => {
   it("AC2 shows verses that were already in the deck", () => {
     expect(verse(3).getByText("En tu mazo")).toBeTruthy();
     expect(verse(3).queryByRole("button", { name: /Agregar/ })).toBeNull();
+  });
+  it("AC1 saves two verses added one right after the other", async () => {
+    const finish: (() => void)[] = [];
+    mine.mockImplementation(
+      () => new Promise((r) => finish.push(() => r({ ok: true, created: true }))),
+    );
+    await userEvent.click(button("Agregar al mazo el versículo 1"));
+    await userEvent.click(button("Agregar al mazo el versículo 2"));
+    expect(mine).toHaveBeenCalledTimes(2);
+    act(() => finish.forEach((f) => f()));
+    expect(await verse(1).findByText("En tu mazo")).toBeTruthy();
+    expect(await verse(2).findByText("En tu mazo")).toBeTruthy();
   });
   it.each([
     [

@@ -1,6 +1,6 @@
 # ADR-0004: Spanish mirror translation strategy
 
-- **Status:** Proposed
+- **Status:** Proposed — applied in v1 under the owner's delegated approval (2026-12-17); awaiting explicit confirmation
 - **Date:** 2026-12-16
 - **Deciders:** Owner, proposed by `translation-engineer` + `learning-designer`
 

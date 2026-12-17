@@ -37,6 +37,7 @@ export function alignVerses(
   }
 
   const times: ({ startMs: number; endMs: number } | null)[] = ref.map(() => null);
+  const matched = ref.map(() => false);
   const exact = verses.map(() => 0);
   const differences: Difference[] = [];
   let i = ref.length;
@@ -47,8 +48,10 @@ export function alignVerses(
     const same = j > 0 && ref[i - 1].word === heard[j - 1].word;
     if (j > 0 && here === cost[(i - 1) * width + j - 1] + (same ? 0 : 1)) {
       times[i - 1] = heard[j - 1];
-      if (same) exact[verse]++;
-      else
+      if (same) {
+        exact[verse]++;
+        matched[i - 1] = true;
+      } else
         differences.unshift({
           ref: verses[verse].ref,
           expected: ref[i - 1].word,
@@ -65,6 +68,10 @@ export function alignVerses(
     }
   }
 
+  // The word before a missed opening word is the spoken heading: never take the start from it.
+  const opening = ref.findIndex((r, k) => r.verse === 0 && matched[k]);
+  if (opening > 0) for (let k = 0; k < opening; k++) times[k] = times[opening];
+
   const filled = interpolate(times, durationMs);
   const timings = verses.map((v, index) => {
     const mine = filled.filter((_, k) => ref[k].verse === index);
@@ -75,6 +82,7 @@ export function alignVerses(
       confidence: Math.round((exact[index] / mine.length) * 100) / 100,
     };
   });
+  if (opening !== 0) timings[0].confidence = Math.min(timings[0].confidence, 0.5);
   for (let k = 0; k < timings.length; k++) {
     const t = timings[k];
     if (k > 0) t.startMs = Math.max(t.startMs, timings[k - 1].endMs);
@@ -84,6 +92,25 @@ export function alignVerses(
     }
   }
   return { timings, differences };
+}
+
+/** Errors block publishing. Warnings ask for a human to listen. */
+export function checkTimings(timings: readonly (Timing & { words: number })[]): {
+  errors: string[];
+  warnings: string[];
+} {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  timings.forEach((t, i) => {
+    if (t.endMs <= t.startMs) errors.push(`${t.ref}: ends before it starts`);
+    else if (i > 0 && t.startMs < timings[i - 1].endMs)
+      errors.push(`${t.ref}: overlaps the previous verse`);
+    const rate = t.words / ((t.endMs - t.startMs) / 1000);
+    if (t.confidence < 0.8) warnings.push(`${t.ref}: low timing confidence (${t.confidence})`);
+    if (rate < 1 || rate > 4.5)
+      warnings.push(`${t.ref}: unusual pace (${rate.toFixed(1)} words/s)`);
+  });
+  return { errors, warnings };
 }
 
 /** Spreads words that were not recognized evenly between their recognized neighbours. */

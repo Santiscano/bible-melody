@@ -16,7 +16,7 @@ export async function audioResponse(file: string, range: string | null): Promise
     (s) => (s.isFile() ? s.size : null),
     () => null,
   );
-  if (size === null) return new Response(null, { status: 404 });
+  if (!size) return new Response(null, { status: 404 });
 
   const headers = new Headers({
     "Accept-Ranges": "bytes",

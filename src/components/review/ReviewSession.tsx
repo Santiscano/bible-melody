@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DEFAULT_SPEED, SpeedPicker, type Speed } from "@/components/player/SpeedPicker";
 import { es } from "@/i18n/es";
+import { controlOwnsKey, playAudio } from "@/lib/media";
 import { formatInterval } from "@/lib/sync";
 import type { GradeCardInput, GradeResult, Rating, ReviewCard } from "@/schemas/learning";
 
@@ -14,6 +15,8 @@ type Props = {
 };
 type Support = "none" | "revealed" | "hint";
 
+/** A grade cannot be undone, so ignore clicks meant for the previous card or the reveal button. */
+const SETTLE_MS = 400;
 const RATINGS: Rating[] = [1, 2, 3, 4];
 
 export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }: Props) {
@@ -22,18 +25,19 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
   const [nextMinutes, setNextMinutes] = useState(nextReviewMinutes);
   const [message, setMessage] = useState("");
-  const [saving, setSaving] = useState(false);
   const [audioFailed, setAudioFailed] = useState(false);
   const busy = useRef(false);
   const shownAt = useRef(0);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const articleRef = useRef<HTMLElement>(null);
+  const changedAt = useRef(0);
   const card = queue[0] as ReviewCard | undefined;
 
   const listen = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || !card) return;
     audio.currentTime = card.snapshot.startMs / 1000;
-    audio.play().catch(() => {}); // autoplay may be blocked: "Escuchar" stays available
+    playAudio(audio, () => setAudioFailed(true)); // if autoplay is blocked, "Escuchar" remains
   }, [card]);
 
   const stopAtEnd = useCallback(() => {
@@ -64,13 +68,19 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
     audio.playbackRate = speed;
   }, [speed]);
 
+  // Keeps keyboard and screen reader users on the card when it changes or is revealed.
+  useLayoutEffect(() => {
+    changedAt.current = performance.now();
+    articleRef.current?.focus({ preventScroll: true });
+  }, [card, support]);
+
   const canGrade = card !== undefined && (card.stage === 1 || support !== "none");
 
   const grade = useCallback(
     async (rating: Rating) => {
       if (!card || !canGrade || busy.current || (support === "hint" && rating > 2)) return;
+      if (performance.now() - changedAt.current < SETTLE_MS) return;
       busy.current = true;
-      setSaving(true);
       setMessage("");
       const result = await gradeCard({
         cardId: card.id,
@@ -80,32 +90,33 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
         elapsedMs: Math.max(0, Date.now() - shownAt.current),
       }).catch((): GradeResult => ({ ok: false, code: "server_error" }));
       busy.current = false;
-      setSaving(false);
       if (!result.ok) setMessage(es.errors[result.code]);
       if (!result.ok && result.code !== "stale_card") return;
       const repeat = result.ok ? result.repeat : null;
       if (result.ok) setNextMinutes(result.nextReviewMinutes);
       setSupport("none");
-      setQueue(([, ...rest]) => (repeat ? [...rest, repeat] : rest));
+      setQueue((cards) => {
+        const rest = cards.filter((c) => c.id !== card.id);
+        return repeat ? [...rest, repeat] : rest;
+      });
     },
     [canGrade, card, gradeCard, support],
   );
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.target instanceof HTMLInputElement
-      )
-        return;
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (controlOwnsKey(event)) return;
       const rating = RATINGS.find((r) => String(r) === event.key);
       if (rating) void grade(rating);
+      else if (event.key === " ") listen();
+      else if (event.key === "Enter" && !canGrade) setSupport("revealed");
+      else return;
+      event.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grade]);
+  }, [canGrade, grade, listen]);
 
   if (!card) {
     return (
@@ -159,7 +170,11 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
         </p>
       )}
 
-      <article className="my-8 flex flex-1 flex-col justify-center rounded-3xl bg-mist px-6 py-10 sm:px-10">
+      <article
+        ref={articleRef}
+        tabIndex={-1}
+        className="outline-none my-8 flex flex-1 flex-col justify-center rounded-3xl bg-mist px-6 py-10 sm:px-10"
+      >
         <p className="text-olive">{snapshot.title}</p>
         {showEn ? (
           <p
@@ -192,7 +207,7 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
 
       <div className="mt-8 min-h-36">
         {canGrade ? (
-          <fieldset disabled={saving}>
+          <fieldset>
             <legend className="mx-auto mb-3 text-center">
               {support === "hint" ? es.review.hintNote : es.review.question}
             </legend>
@@ -234,6 +249,7 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
           </div>
         )}
       </div>
+      <p className="mt-4 hidden text-center text-sm text-olive sm:block">{es.review.shortcuts}</p>
     </div>
   );
 }

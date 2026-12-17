@@ -29,9 +29,16 @@ export function validateTranslation(
     broken.push("spanish-reconstruction");
   const ratio = t.textEs.length / textEn.length;
   if (ratio < 0.8 || ratio > 1.6) broken.push("length-ratio");
-  if (glossary.some((g) => contains(en, g.en) && !g.es.some((term) => contains(es, term)))) {
-    broken.push("glossary");
-  }
+  /** English left for a term once longer entries containing it, such as idioms, are set aside. */
+  const without = (term: string) =>
+    glossary
+      .map((g) => normalize(g.en))
+      .filter((longer) => longer !== normalize(term) && contains(longer, term))
+      .reduce((text, longer) => ` ${text} `.replaceAll(` ${longer} `, " | "), en);
+  const wrong = glossary.some(
+    (g) => contains(without(g.en), g.en) && !g.es.some((term) => contains(es, term)),
+  );
+  if (wrong) broken.push("glossary");
   const addedParenthesis = PARENTHESIS.test(t.textEs) && !PARENTHESIS.test(textEn);
   if (FORBIDDEN.test(t.textEs) || addedParenthesis) broken.push("forbidden");
   return broken;

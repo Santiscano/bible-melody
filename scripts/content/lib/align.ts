@@ -127,7 +127,8 @@ export function snapToSilence(timings: readonly Timing[], levels: readonly numbe
     const near = silences.filter((s) => s.from <= startMs + 100 && s.to >= startMs - 500);
     if (near.length) return near.reduce((best, s) => (score(s) > score(best) ? s : best));
     let quietest = Math.max(0, Math.round((startMs - 2 * LAG_MS) / FRAME_MS));
-    for (let f = quietest; f * FRAME_MS <= startMs && f < levels.length; f++)
+    // Stop before the recognized start: by then the first word is already sounding.
+    for (let f = quietest; f * FRAME_MS <= startMs - 100 && f < levels.length; f++)
       if (levels[f] < levels[quietest]) quietest = f;
     return { from: quietest * FRAME_MS, to: quietest * FRAME_MS };
   };

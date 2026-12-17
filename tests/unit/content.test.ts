@@ -194,6 +194,12 @@ describe("S-019 AC1 verse limits follow the real silences", () => {
     const [a, b] = snapToSilence(two, levels(6000, [0, 800], [2920, 2960], [4900, 6000]));
     expect([a.endMs, b.startMs]).toEqual([2920, 2920]);
   });
+  it("does not search inside the first word when the narrator does not pause", () => {
+    const heard = levels(6000, [0, 800], [4900, 6000]);
+    heard[290] = -35; // between the words
+    heard[306] = -40; // inside the first word, which is marked late, at 3100
+    expect(snapToSilence(two, heard)[1].startMs).toBe(2900);
+  });
   it("never ends the last verse after the recording", () => {
     const late = [two[0], timing("b", 3100, 6080)];
     expect(snapToSilence(late, levels(6000, [0, 800], [2500, 2950]))[1].endMs).toBe(6000);
@@ -222,5 +228,24 @@ describe("S-019 AC3 verses the source omits", () => {
   it("still fails on an empty verse nobody declared, or one declared by mistake", () => {
     expect(() => parseBsbChapter(file, "John", "JHN", 5, 3)).toThrow(/incomplete/);
     expect(() => parseBsbChapter(file, "John", "JHN", 5, 3, [2, 3])).toThrow(/incomplete/);
+  });
+});
+
+describe("S-020 glossary idioms", () => {
+  const terms = [
+    { en: "Word", es: ["Palabra"] },
+    { en: "sent word", es: ["enviaron un mensaje"] },
+  ];
+  const broken = (en: string, es: string) =>
+    validateTranslation(en, { ref: "a", textEs: es, phrasePairs: [{ en, es }] }, terms);
+  it("lets a longer entry replace the shorter one inside it", () => {
+    expect(broken("They sent word to him.", "Le enviaron un mensaje.")).toEqual([]);
+    expect(broken("They sent word to him.", "Le avisaron muy pronto.")).toEqual(["glossary"]);
+  });
+  it("keeps the rule for the short entry everywhere else", () => {
+    expect(broken("He kept the word.", "Guardó el mensaje.")).toEqual(["glossary"]);
+    expect(broken("They sent word of the Word.", "Le enviaron un mensaje de ella.")).toEqual([
+      "glossary",
+    ]);
   });
 });

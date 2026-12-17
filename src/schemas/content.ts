@@ -76,3 +76,59 @@ export type ChapterView = {
   verses: ReaderVerse[];
   minedRefs: string[];
 };
+
+export const LyricLine = z
+  .object({
+    idx: z.number().int().nonnegative(),
+    startMs: z.number().int().nonnegative(),
+    endMs: z.number().int().positive(),
+    textEn: z.string().min(1),
+    textEs: z.string().min(1),
+    phrasePairs: z.array(PhrasePair).min(1),
+    translation: Verse.shape.translation,
+  })
+  .refine((line) => line.endMs > line.startMs, { message: "A line must end after it starts" });
+
+/** A song: an embedded YouTube video and its synced lyrics. Lyrics are private (S-011 licence). */
+export const Song = z.object({
+  _id: z.string().regex(/^[\w-]{11}$/),
+  youtubeVideoId: z.string().regex(/^[\w-]{11}$/),
+  title: z.string().min(1),
+  artist: z.string().min(1),
+  channelTitle: z.string().min(1),
+  /** Added to the video time to find the current line: positive shows the lyrics earlier. */
+  offsetMs: z.number().int(),
+  lines: z.array(LyricLine).min(1),
+  lyrics: z.object({
+    source: z.literal("lrclib"),
+    lrclibId: z.number().int(),
+    url: z.url(),
+    fetchedAt: z.date(),
+    license: z.string(),
+  }),
+  /** Title as YouTube shows it: used in the attribution under the player. */
+  video: z.object({ url: z.url(), title: z.string().min(1), fetchedAt: z.date() }),
+});
+
+export const SaveOffsetInput = z.object({
+  songId: z.string().regex(/^[\w-]{11}$/),
+  offsetMs: z.number().int().min(-10_000).max(10_000),
+});
+
+export type LyricLine = z.infer<typeof LyricLine>;
+export type Song = z.infer<typeof Song>;
+export type SaveOffsetInput = z.infer<typeof SaveOffsetInput>;
+export type SaveOffsetResult = { ok: true } | { ok: false; code: "invalid_input" | "server_error" };
+
+/** What the song page receives. */
+export type SongView = {
+  id: string;
+  videoId: string;
+  title: string;
+  artist: string;
+  channelTitle: string;
+  videoTitle: string;
+  offsetMs: number;
+  lines: Pick<LyricLine, "idx" | "startMs" | "endMs" | "textEn" | "textEs">[];
+};
+export type SongLink = { title: string; href: string };

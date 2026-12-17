@@ -16,6 +16,7 @@ export const es = {
     booksFailed: "No se pudieron cargar los libros. Recarga la página.",
     songs: "Canciones",
     noSongs: "Todavía no hay canciones.",
+    songsFailed: "No se pudieron cargar las canciones. Recarga la página.",
   },
   book: {
     chapters: (n: number) => (n === 1 ? "1 capítulo" : `${n} capítulos`),
@@ -53,6 +54,26 @@ export const es = {
       "Traducción al español generada con IA a partir del texto en inglés que se muestra. No es una Biblia oficial ni una publicación de Berean Bible.",
     shortcuts:
       "Teclado: espacio reproduce o pausa, flechas cambian de versículo, R repite, E inglés, S español, A agrega al mazo.",
+  },
+  songs: {
+    controls: "Video y controles",
+    previous: "Línea anterior",
+    next: "Línea siguiente",
+    listenTo: (n: number) => `Escuchar línea ${n}`,
+    offset: "Ajustar letra",
+    earlier: "Adelantar la letra",
+    later: "Retrasar la letra",
+    unavailable: "Este video no está disponible en YouTube. Puedes seguir leyendo la letra.",
+    useLocalhost: (port: string) =>
+      `YouTube no reproduce videos en páginas abiertas con una dirección IP. Abre la app como http://localhost${port ? `:${port}` : ""}.`,
+    scriptFailed:
+      "No se pudo cargar el reproductor de YouTube. Revisa la conexión y recarga la página.",
+    video: (title: string, channel: string) => `Video: «${title}» — ${channel} · YouTube`,
+    lyricsSource:
+      "Letra sincronizada: LRCLIB (lrclib.net). Letra © sus autores y editores; uso personal de estudio.",
+    translationNote: "Traducción de estudio generada automáticamente (no oficial).",
+    shortcuts:
+      "Teclado: espacio reproduce o pausa, flechas cambian de línea, E inglés, S español. Con el video seleccionado, las teclas son de YouTube.",
   },
   review: {
     title: "Repasos de hoy",

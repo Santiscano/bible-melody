@@ -8,7 +8,8 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import { closeDb } from "../../src/server/db/client";
 import { ensureIndexes } from "../../src/server/db/indexes";
 import { publishChapter } from "../../src/server/repositories/chapters";
-import { chapter, version } from "../helpers/fixtures";
+import { publishSong } from "../../src/server/repositories/songs";
+import { chapter, song, version } from "../helpers/fixtures";
 
 const mongo = await MongoMemoryServer.create();
 const audioDir = await mkdtemp(join(tmpdir(), "e2e-audio-"));
@@ -22,6 +23,7 @@ await writeFile(join(audioDir, "fixture.mp3"), Buffer.concat(Array(frames).fill(
 
 await ensureIndexes();
 await publishChapter(version, chapter);
+await publishSong(song);
 await closeDb();
 
 const next = spawn(

@@ -1,19 +1,23 @@
 // Content pipeline, run locally:
 //   pnpm content <ingest-text|ingest-audio|align|translate|check|publish> JHN.1
 //   pnpm content book JHN [1-21]   every step for each chapter, skipping finished ones, plus a report
+//   pnpm content song-ingest <youtube link> <lrclib id>, then song-translate|song-check|song-publish <video id>
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { z } from "zod";
-import { Chapter, PhrasePair } from "../../src/schemas/content";
+import { parseYouTubeId } from "../../src/lib/youtube";
+import { Chapter, PhrasePair, Song } from "../../src/schemas/content";
 import { closeDb } from "../../src/server/db/client";
 import { ensureIndexes } from "../../src/server/db/indexes";
 import { publishChapter } from "../../src/server/repositories/chapters";
+import { publishSong } from "../../src/server/repositories/songs";
 import { BSB, chapterSource, type ChapterSource } from "./catalog";
 import { alignVerses, checkTimings, snapToSilence, tokens } from "./lib/align";
 import { parseBsbChapter } from "./lib/bsb";
 import { claudeTranslator, MODEL as TRANSLATOR, PROMPT_VERSION } from "./lib/claude";
 import { MODEL, recognize } from "./lib/recognize";
-import { translateVerses } from "./lib/translate";
+import { parseLrc, repeatsOnce } from "./lib/lrc";
+import { problemsOf, translateVerses } from "./lib/translate";
 import { validateTranslation } from "./lib/translation";
 
 const RAW = "scripts/content/data/raw/bsb.txt";
@@ -270,6 +274,160 @@ async function book(code: string, range?: string) {
   console.log(`\n${report.join("\n")}`);
 }
 
+// ---- Songs (S-011). Lyrics are copyrighted: they stay in gitignored files and the private DB.
+
+/** LRCLIB asks clients to identify themselves. No personal details. */
+const LRCLIB_AGENT = "bible-melody/0.1 (open-source learning app)";
+
+const SongSource = z.object({
+  videoId: z.string(),
+  videoUrl: z.url(),
+  videoTitle: z.string(),
+  channelTitle: z.string(),
+  fetchedAt: z.coerce.date(),
+  lrclib: z.object({
+    id: z.number(),
+    url: z.url(),
+    artistName: z.string(),
+    trackName: z.string(),
+    duration: z.number(),
+  }),
+  lines: z.array(
+    z.object({ idx: z.number(), startMs: z.number(), endMs: z.number(), textEn: z.string() }),
+  ),
+});
+
+function songPaths(videoId: string) {
+  if (!/^[\w-]{11}$/.test(videoId)) throw new Error(`Not a YouTube video id: ${videoId}`);
+  const base = `scripts/content/data/songs/${videoId}`;
+  return { videoId, source: `${base}/source.json`, translation: `${base}/translation.json` };
+}
+
+/** Lyric lines as the translator's input: one "verse" per line. */
+const lineVerses = (s: z.infer<typeof SongSource>) =>
+  s.lines.map((l) => ({ ref: `${s.videoId}.${l.idx}`, n: l.idx + 1, textEn: l.textEn }));
+
+async function fetchJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) });
+  if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+  return res.json();
+}
+
+async function songIngest(link: string, lrclibId: string) {
+  const videoId = parseYouTubeId(link);
+  if (!videoId) throw new Error(`Not a YouTube video link: ${link}`);
+  const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  const video = z
+    .object({ title: z.string(), author_name: z.string() })
+    .parse(
+      await fetchJson(
+        `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(videoUrl)}`,
+      ),
+    );
+  const url = `https://lrclib.net/api/get/${z.coerce.number().int().positive().parse(lrclibId)}`;
+  const lyrics = z
+    .object({
+      id: z.number(),
+      artistName: z.string(),
+      trackName: z.string(),
+      duration: z.number(),
+      syncedLyrics: z.string().nullable(),
+    })
+    .parse(await fetchJson(url, { "User-Agent": LRCLIB_AGENT }));
+  if (!lyrics.syncedLyrics) throw new Error(`LRCLIB ${lyrics.id} has no synced lyrics`);
+  const lines = parseLrc(lyrics.syncedLyrics, Math.round(lyrics.duration * 1000));
+  const files = songPaths(videoId);
+  await saveJson(files.source, {
+    videoId,
+    videoUrl,
+    videoTitle: video.title,
+    channelTitle: video.author_name,
+    fetchedAt: new Date(),
+    lrclib: {
+      id: lyrics.id,
+      url,
+      artistName: lyrics.artistName,
+      trackName: lyrics.trackName,
+      duration: lyrics.duration,
+    },
+    lines,
+  });
+  console.log(`${lyrics.artistName} - ${lyrics.trackName}: ${lines.length} lines (${videoId})`);
+}
+
+async function songTranslate(videoId: string) {
+  const files = songPaths(videoId);
+  if (await exists(files.translation))
+    throw new Error(`${files.translation} exists. Move it away first to translate again.`);
+  const source = await load(SongSource, files.source);
+  const glossary = await load(Glossary, "scripts/content/glossary.json");
+  const { unique, spread } = repeatsOnce(lineVerses(source));
+  const result = await translateVerses(unique, glossary, await claudeTranslator(glossary));
+  const translations = spread(result.translations);
+  console.log(`Translation cost: US$${result.costUsd.toFixed(3)} (${result.model})`);
+  await saveJson(files.translation, {
+    method: "llm",
+    model: result.model || TRANSLATOR,
+    promptVersion: PROMPT_VERSION,
+    verses: translations,
+  });
+  for (const f of result.failures)
+    console.log(`  Not translated ${f.ref}: ${f.problems.join(", ")}`);
+}
+
+async function buildSong(videoId: string): Promise<Song> {
+  const files = songPaths(videoId);
+  const source = await load(SongSource, files.source);
+  const { verses: translated, ...origin } = await load(TranslationFile, files.translation);
+  const glossary = await load(Glossary, "scripts/content/glossary.json");
+  const problems: string[] = [];
+  const lines = lineVerses(source).map((verse, i) => {
+    const t = translated.find((x) => x.ref === verse.ref);
+    for (const p of problemsOf(verse, t, glossary)) problems.push(`${verse.ref}: ${p}`);
+    const { idx, startMs, endMs, textEn } = source.lines[i];
+    return {
+      idx,
+      startMs,
+      endMs,
+      textEn,
+      textEs: t?.textEs ?? "",
+      phrasePairs: t?.phrasePairs ?? [],
+      translation: { ...origin, reviewed: false },
+    };
+  });
+  if (problems.length) throw new Error(`Song not publishable:\n  ${problems.join("\n  ")}`);
+  return Song.parse({
+    _id: videoId,
+    youtubeVideoId: videoId,
+    title: source.lrclib.trackName,
+    artist: source.lrclib.artistName,
+    channelTitle: source.channelTitle,
+    offsetMs: 0,
+    lines,
+    lyrics: {
+      source: "lrclib",
+      lrclibId: source.lrclib.id,
+      url: source.lrclib.url,
+      fetchedAt: source.fetchedAt,
+      license: "Copyrighted by its authors and publishers. Personal study use only.",
+    },
+    video: { url: source.videoUrl, title: source.videoTitle, fetchedAt: source.fetchedAt },
+  });
+}
+
+const songSteps: Record<string, (videoId: string) => Promise<unknown>> = {
+  "song-translate": songTranslate,
+  "song-check": async (id) => console.log(`Valid: ${(await buildSong(id)).lines.length} lines`),
+  "song-publish": async (id) => {
+    const song = await buildSong(id);
+    await ensureIndexes();
+    await publishSong(song);
+    console.log(
+      `Published ${song.title}: ${song.lines.length} lines, ${JSON.stringify(song).length} bytes`,
+    );
+  },
+};
+
 const steps: Record<string, (files: Files) => Promise<unknown>> = {
   "ingest-text": ingestText,
   "ingest-audio": ingestAudio,
@@ -280,6 +438,8 @@ const steps: Record<string, (files: Files) => Promise<unknown>> = {
 };
 const [command, target, range] = process.argv.slice(2);
 if (command === "book" && target) await book(target, range);
+else if (command === "song-ingest" && target && range) await songIngest(target, range);
+else if (songSteps[command] && target) await songSteps[command](target);
 else if (steps[command] && target) await steps[command](paths(target));
 else
   throw new Error(

@@ -42,16 +42,16 @@ Idempotent commands keyed by chapter or song (`pnpm content <cmd>`):
 Route Handlers (Node runtime):
 - `GET /api/audio/[file]` — local recordings with byte ranges (the only endpoint in v1)
 - Planned: `GET /api/versions`, `GET /api/chapters/[id]` (verses + ES + timings + audio URL + attribution)
-- `GET /api/songs`, `POST /api/songs` (validated YouTube URL), `GET /api/songs/[id]`
+- Songs are added by the content pipeline (`song-ingest`, `song-translate`, `song-check`, `song-publish`), not by an endpoint.
 - `GET /api/review/queue`, `GET /api/stats`
-Server Actions: `mineVerse`, `mineLyricLine`, `deleteCard`, `gradeCard(cardId, rating, hintUsed)`, `updateSongOffset`, `fixTranslation`.
+Server Actions: `mineVerse`, `mineLyricLine`, `deleteCard`, `gradeCard(cardId, rating, hintUsed)`, `saveSongOffset` (built, S-011), `fixTranslation`.
 Auth v1: single user (owner); all mutating actions require a session (simple auth before any public deploy — S-018). Documents keep `userId` for future multi-user.
 
 ### UI (`src/app/`)
 - Layout — sidebar with reviews, Bible books and songs; a menu button opens it under 1024 px.
 - `/` — pending reviews and books. `/bible/[version]/[book]` — chapters of a book.
 - `/read/[version]/[chapter]` — synchronized reader (Language Reactor-like).
-- `/songs`, `/songs/[id]` — YouTube embed + synced lyric lines.
+- `/songs/[id]` — YouTube embed (always visible, at least 200×200) + synced EN/ES lyric lines + lyric offset. Songs are listed in the sidebar and on `/`. YouTube refuses embeds on pages opened by IP address, so the app is opened as `localhost`.
 - `/review` — review session (stage-aware card UI).
 - `/stats` — progress.
 - Audio sync driven by `HTMLAudioElement.currentTime` (Bible) or `YT.Player.getCurrentTime()` (songs) sampled with `requestAnimationFrame`.
@@ -59,7 +59,9 @@ Auth v1: single user (owner); all mutating actions require a session (simple aut
 ## Data model
 Defined in ADR-0008 (collections `versions`, `chapters` with embedded verses, `songs` with embedded lines,
 `cards` with embedded SRS state and content snapshot, `review_logs`, `app_config`). Zod schemas in
-`src/schemas/` are the source of truth; this section must match them.
+`src/schemas/` are the source of truth; this section must match them. The `songs` row in ADR-0008 is
+the first sketch: the built shape (`channelTitle`, `lyrics{…}`, `video{…}`, translation provenance on
+each line, S-011) is `Song` in `src/schemas/content.ts`.
 
 ## Cross-cutting
 - **Provenance & attribution:** every content response includes the license's attribution text; the UI renders it.

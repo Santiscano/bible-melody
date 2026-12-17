@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { MobileMenu, SidebarNav } from "@/components/nav/Sidebar";
 import { es } from "@/i18n/es";
 import { listBooks } from "@/server/services/content";
+import { listSongLinks } from "@/server/services/songs";
 import "./globals.css";
 
 const literata = Literata({ variable: "--font-literata", subsets: ["latin"] });
@@ -13,16 +14,18 @@ const atkinson = Atkinson_Hyperlegible_Next({ variable: "--font-atkinson", subse
 
 export const metadata: Metadata = { title: es.app.name, description: es.app.description };
 
-const loadBooks = () =>
+/** Loads after the page starts streaming; null if the database fails, so the menu still shows. */
+const forMenu = <T,>(what: string, load: () => Promise<T>) =>
   connection().then(() =>
-    listBooks().catch((error: unknown) => {
-      console.error("The menu could not load the books", error);
+    load().catch((error: unknown) => {
+      console.error(`The menu could not load the ${what}`, error);
       return null;
     }),
   );
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  const books = loadBooks();
+  const books = forMenu("books", listBooks);
+  const songs = forMenu("songs", listSongLinks);
   return (
     <html lang="es" className={`${literata.variable} ${atkinson.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans lg:flex-row">
@@ -34,7 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <header className="sticky top-0 z-10 flex items-center gap-1 border-b border-ink/15 bg-paper px-2 py-1 lg:hidden">
           <Suspense fallback={<div className="size-11" />}>
-            <MobileMenu books={books} />
+            <MobileMenu books={books} songs={songs} />
           </Suspense>
           <Link href="/" className="flex min-h-11 items-center px-1 text-lg font-semibold">
             {es.app.name}
@@ -46,7 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {es.app.name}
           </Link>
           <Suspense>
-            <SidebarNav books={books} />
+            <SidebarNav books={books} songs={songs} />
           </Suspense>
         </aside>
         <main id="contenido" tabIndex={-1} className="outline-none flex min-w-0 flex-1 flex-col">

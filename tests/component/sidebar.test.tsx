@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobileMenu, SidebarNav } from "@/components/nav/Sidebar";
 import { groupByBook, type Book } from "@/lib/library";
 import { controlOwnsKey } from "@/lib/media";
+import type { SongLink } from "@/schemas/content";
 
 let pathname = "/";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
@@ -13,8 +14,11 @@ const books = groupByBook([
   { versionId: "TEST", ref: "JHN.2", title: "Juan 2" },
   { versionId: "TEST", ref: "ACT.1", title: "Hechos 1" },
 ]);
-const show = (View: typeof SidebarNav, list: Book[] | null = books) =>
-  act(async () => render(<View books={Promise.resolve(list)} />));
+const show = (
+  View: typeof SidebarNav,
+  list: Book[] | null = books,
+  songs: SongLink[] | null = [],
+) => act(async () => render(<View books={Promise.resolve(list)} songs={Promise.resolve(songs)} />));
 const link = (name: string) => screen.queryByRole("link", { name });
 
 beforeEach(() => {
@@ -65,7 +69,7 @@ describe("S-022 sidebar", () => {
     expect(bible.getAttribute("aria-current")).toBe("true");
   });
   it("shows the rest of the menu while the books load, or if they fail", async () => {
-    render(<SidebarNav books={new Promise(() => {})} />);
+    render(<SidebarNav books={new Promise(() => {})} songs={new Promise(() => {})} />);
     expect(link("Repasar")).toBeTruthy();
     cleanup();
     await show(SidebarNav, null);
@@ -77,6 +81,20 @@ describe("S-022 sidebar", () => {
   it("AC4 says there are no songs yet", async () => {
     await show(SidebarNav);
     expect(screen.getByText("Todavía no hay canciones.")).toBeTruthy();
+  });
+  it("S-011 AC5 lists one entry per song and marks the current one", async () => {
+    pathname = "/songs/AAAAAAAAAAA";
+    const songs = [
+      { title: "Test Song", href: "/songs/AAAAAAAAAAA" },
+      { title: "Other Song", href: "/songs/BBBBBBBBBBB" },
+    ];
+    await show(SidebarNav, books, songs);
+    expect(link("Test Song")?.getAttribute("aria-current")).toBe("page");
+    expect(link("Other Song")?.hasAttribute("aria-current")).toBe(false);
+    expect(screen.queryByText("Todavía no hay canciones.")).toBeNull();
+    cleanup();
+    await show(SidebarNav, books, null);
+    expect(screen.getByText(/No se pudieron cargar las canciones/)).toBeTruthy();
   });
 });
 

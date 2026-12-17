@@ -5,9 +5,10 @@ import { Suspense, use, useEffect, useId, useRef, useState, type ReactNode } fro
 import { Icon } from "@/components/player/icons";
 import { es } from "@/i18n/es";
 import type { Book } from "@/lib/library";
+import type { SongLink } from "@/schemas/content";
 
-/** A promise, so the rest of the menu does not wait for the database. Null: they could not be loaded. */
-type Props = { books: Promise<Book[] | null> };
+/** Promises, so the rest of the menu does not wait for the database. Null: could not be loaded. */
+type Props = { books: Promise<Book[] | null>; songs: Promise<SongLink[] | null> };
 
 const row =
   "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-mist aria-[current=page]:bg-ink aria-[current=page]:font-semibold aria-[current=page]:text-paper aria-[current=true]:font-semibold";
@@ -52,7 +53,7 @@ function Section({
   );
 }
 
-function BookList({ books: loading, pathname }: Props & { pathname: string }) {
+function BookList({ books: loading, pathname }: { books: Props["books"]; pathname: string }) {
   const books = use(loading);
   if (!books?.length) return <p className={note}>{books ? es.nav.noBooks : es.nav.booksFailed}</p>;
   return (
@@ -91,7 +92,23 @@ function BookList({ books: loading, pathname }: Props & { pathname: string }) {
   );
 }
 
-export function SidebarNav({ books }: Props) {
+function SongList({ songs: loading, pathname }: { songs: Props["songs"]; pathname: string }) {
+  const songs = use(loading);
+  if (!songs?.length) return <p className={note}>{songs ? es.nav.noSongs : es.nav.songsFailed}</p>;
+  return (
+    <ul>
+      {songs.map((song) => (
+        <li key={song.href}>
+          <Link href={song.href} className={row} aria-current={currentPage(pathname, song.href)}>
+            {song.title}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function SidebarNav({ books, songs }: Props) {
   const pathname = usePathname();
   return (
     <nav aria-label={es.nav.label}>
@@ -113,15 +130,17 @@ export function SidebarNav({ books }: Props) {
             <BookList books={books} pathname={pathname} />
           </Suspense>
         </Section>
-        <Section icon="songs" title={es.nav.songs}>
-          <p className={note}>{es.nav.noSongs}</p>
+        <Section icon="songs" title={es.nav.songs} active={pathname.startsWith("/songs/")}>
+          <Suspense fallback={<p className={note}>{es.loading}</p>}>
+            <SongList songs={songs} pathname={pathname} />
+          </Suspense>
         </Section>
       </ul>
     </nav>
   );
 }
 
-export function MobileMenu({ books }: Props) {
+export function MobileMenu({ books, songs }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
   const pathname = usePathname();
@@ -165,7 +184,7 @@ export function MobileMenu({ books }: Props) {
               <Icon name="close" />
             </button>
           </div>
-          <SidebarNav books={books} />
+          <SidebarNav books={books} songs={songs} />
         </div>
       </dialog>
     </>

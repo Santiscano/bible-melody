@@ -62,6 +62,22 @@ pnpm content check JHN.1          # valida traducción y tiempos
 pnpm content publish JHN.1
 ```
 
+### Una canción
+
+Necesitas el enlace de YouTube y el número de la letra sincronizada en LRCLIB (lrclib.net).
+Las letras tienen derechos de autor: se guardan solo en `scripts/content/data/songs/` (ignorado por git)
+y en tu base de datos privada.
+
+```bash
+pnpm content song-ingest "https://www.youtube.com/watch?v=30M5uTsY04k" 33264183
+pnpm content song-translate 30M5uTsY04k   # API de Claude
+pnpm content song-check 30M5uTsY04k
+pnpm content song-publish 30M5uTsY04k
+```
+
+Abre la app como `http://localhost:3000`: YouTube no reproduce videos insertados en páginas
+abiertas como `http://127.0.0.1`.
+
 ### Comprobar cambios
 
 `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm e2e` (la primera vez: `pnpm exec playwright install chromium`)

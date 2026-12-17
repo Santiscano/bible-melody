@@ -3,10 +3,15 @@ import { connection } from "next/server";
 import { es } from "@/i18n/es";
 import { listBooks } from "@/server/services/content";
 import { getReviewSession } from "@/server/services/learning";
+import { listSongLinks } from "@/server/services/songs";
 
 export default async function HomePage() {
   await connection();
-  const [books, { cards }] = await Promise.all([listBooks(), getReviewSession(new Date())]);
+  const [books, songs, { cards }] = await Promise.all([
+    listBooks(),
+    listSongLinks(),
+    getReviewSession(new Date()),
+  ]);
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pt-8 pb-20 sm:px-8 sm:pt-12">
       <h1 className="max-w-[24ch] font-reading text-3xl leading-tight font-semibold text-balance sm:text-4xl">
@@ -35,6 +40,22 @@ export default async function HomePage() {
               >
                 <span className="font-reading text-2xl">{book.title}</span>
                 <span>{es.book.chapters(book.chapters.length)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="mt-10">
+        <h2 className="text-lg font-semibold">{es.nav.songs}</h2>
+        {songs.length === 0 && <p className="mt-3 text-olive">{es.nav.noSongs}</p>}
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {songs.map((song) => (
+            <li key={song.href}>
+              <Link
+                href={song.href}
+                className="flex min-h-24 items-center rounded-2xl bg-mist px-6 font-reading text-2xl hover:bg-lamp hover:text-night"
+              >
+                {song.title}
               </Link>
             </li>
           ))}

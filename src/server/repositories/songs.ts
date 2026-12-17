@@ -1,0 +1,55 @@
+import "server-only";
+import { Song, type LyricLine } from "@/schemas/content";
+import { songs } from "../db/collections";
+
+export async function listSongs(): Promise<Pick<Song, "_id" | "title" | "artist">[]> {
+  return (await songs())
+    .find({}, { projection: { title: 1, artist: 1 } })
+    .sort({ title: 1 })
+    .collation({ locale: "en" })
+    .toArray();
+}
+
+/** Only what the song page shows: no phrase pairs or provenance. */
+export type SongPage = Pick<
+  Song,
+  "_id" | "youtubeVideoId" | "title" | "artist" | "channelTitle" | "offsetMs"
+> & {
+  video: Pick<Song["video"], "title">;
+  lines: Pick<LyricLine, "idx" | "startMs" | "endMs" | "textEn" | "textEs">[];
+};
+
+export async function findSong(id: string): Promise<SongPage | null> {
+  return (await songs()).findOne<SongPage>(
+    { _id: id },
+    {
+      projection: {
+        youtubeVideoId: 1,
+        title: 1,
+        artist: 1,
+        channelTitle: 1,
+        offsetMs: 1,
+        "video.title": 1,
+        "lines.idx": 1,
+        "lines.startMs": 1,
+        "lines.endMs": 1,
+        "lines.textEn": 1,
+        "lines.textEs": 1,
+      },
+    },
+  );
+}
+
+/** Used by the content scripts. Keeps the learner's offset when the song is published again. */
+export async function publishSong(song: Song): Promise<void> {
+  const { _id, offsetMs, ...fields } = Song.parse(song);
+  await (
+    await songs()
+  ).updateOne({ _id }, { $set: fields, $setOnInsert: { offsetMs } }, { upsert: true });
+}
+
+/** Returns false when the song does not exist. */
+export async function setSongOffset(id: string, offsetMs: number): Promise<boolean> {
+  const { matchedCount } = await (await songs()).updateOne({ _id: id }, { $set: { offsetMs } });
+  return matchedCount === 1;
+}

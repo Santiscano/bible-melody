@@ -28,7 +28,9 @@ type ChapterSource = {
 };
 
 /** Verses per chapter of John: ingestion fails if the source has a different number. */
-const JOHN_VERSES = [51, 25, 36, 54, 47, 71, 53, 59, 41, 42, 57, 50, 38, 31, 27];
+const JOHN_VERSES = [
+  51, 25, 36, 54, 47, 71, 53, 59, 41, 42, 57, 50, 38, 31, 27, 33, 26, 40, 42, 31, 25,
+];
 
 /** The BSB leaves John 5:4 empty, as the oldest manuscripts do not have it. */
 const JOHN_OMITTED: Record<number, number[]> = { 5: [4] };

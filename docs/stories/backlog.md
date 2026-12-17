@@ -1,0 +1,46 @@
+# Backlog
+
+Priority top → bottom. Only `S-000` is written in full; the others are seeds that
+`/new-story` will turn into full stories when their turn comes.
+
+## Epic 0 — Foundations
+| ID | Title | Type | Status |
+|----|-------|------|--------|
+| S-000 | Spike: validate Bible version, audio source, timings and licenses | spike | approved |
+| S-001 | Scaffold Next.js app + MongoDB Atlas connection + content scripts folder, local run, CI | chore | seed |
+| S-002 | Ingest John 1 text (chosen version) with provenance | feature | seed |
+| S-003 | Ingest John 1 audio location (ADR: provider URL vs object storage) + verse timings | feature | seed |
+| S-004 | Spanish mirror translation of John 1 with phrase pairs | feature | seed |
+
+## Epic 1 — Reader (input)
+| ID | Title | Type | Status |
+|----|-------|------|--------|
+| S-005 | Reader: play John 1 with EN verse highlight, prev/next, repeat verse, speed | feature | seed |
+| S-006 | Reader: ES line toggle, EN toggle, phrase-pair highlight | feature | seed |
+| S-007 | Mine a verse into the deck from the Reader | feature | seed |
+
+## Epic 2 — Learn (SRS)
+| ID | Title | Type | Status |
+|----|-------|------|--------|
+| S-008 | Scheduler module: FSRS + stage ladder (pure, fully tested) | feature | seed |
+| S-009 | Review session UI: stage 1–3 cards, grading, daily queue | feature | seed |
+| S-010 | Listening drill mode (auto-advance, no grading) | feature | seed |
+
+## Epic 3 — Songs
+| ID | Title | Type | Status |
+|----|-------|------|--------|
+| S-011 | Add a song by YouTube URL; embed; fetch LRCLIB synced lyrics (first: TAYA) | feature | seed |
+| S-012 | Song lyrics translation + synced EN/ES display + offset control | feature | seed |
+| S-013 | Mine lyric lines into the deck (merge short lines, dedup chorus) | feature | seed |
+
+## Epic 4 — Scale & polish
+| ID | Title | Type | Status |
+|----|-------|------|--------|
+| S-014 | Pipeline: full Gospel of John + Psalms batch run with reports | feature | seed |
+| S-015 | Timing correction UI (nudge verse boundaries) | feature | seed |
+| S-016 | Translation review/fix UI | feature | seed |
+| S-017 | Progress dashboard (cards per stage, streak, minutes listened) | feature | seed |
+| S-018 | Single-user auth + deploy (ADR: hosting) | chore | seed |
+
+## Done
+(empty)

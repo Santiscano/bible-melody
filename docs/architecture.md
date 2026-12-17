@@ -1,0 +1,70 @@
+# Architecture
+
+Owner: `architect` agent. Keep this document in sync with accepted ADRs (main one: ADR-0008).
+
+## Overview
+
+```
+       ┌──────────────── local / offline (owner's machine) ────────────────┐
+       │ scripts/content (TypeScript, run with tsx)                         │
+Sources│ ingest ─▶ normalize ─▶ align (timings) ─▶ translate (ES) ─▶ publish │──▶ MongoDB Atlas (free)
+YouVersion  raw cache on disk   whisper.cpp/ffmpeg    LLM / MT                 │    text · ES · timings
+Audio prov └─────────────────────────────────────────────────────────────────┘    cards · reviews
+LRCLIB                                                                            
+                              ┌─────────── one Next.js app ───────────┐        Object storage / provider URL
+                              │ Pages (Reader, Review, Songs, Stats)   │◀────── chapter audio (never in MongoDB)
+                              │ Server Actions · Route Handlers /api   │
+                              │ src/server: services → repositories    │──▶ MongoDB
+                              │ src/server/domain (pure: FSRS, ladder) │
+                              └────────────────────────────────────────┘
+                                 YouTube IFrame player (songs, client side)
+```
+
+Key ideas:
+- **Content is precomputed** by local scripts (alignment, translation) and stored. The app only serves cached data and manages learning state.
+- **One Next.js app** is frontend and backend. Shared Zod schemas are the contract.
+- **MongoDB free cluster budget:** text and state only; audio elsewhere.
+
+## Components
+
+### Content scripts (`scripts/content/`)
+Idempotent commands keyed by chapter or song (`pnpm content <cmd>`):
+- `ingest-text --version EASY --chapter JHN.1` → verses with provenance (raw payload cached on disk).
+- `ingest-audio --version EASY --chapter JHN.1` → audio location (provider URL or uploaded to object storage).
+- `align --chapter JHN.1` → verse timings (provider timings if available, else forced alignment).
+- `translate --chapter JHN.1` → mirror translations + phrase pairs, `reviewed=false`.
+- `ingest-song --youtube-url ...` → song metadata + LRCLIB lyric lines + translation.
+- `publish` → `bulkWrite` upsert into MongoDB; report of low-confidence timings / unreviewed translations.
+- `scripts/db/ensure-indexes.ts`, `scripts/db/backup.ts`.
+
+### Server (`src/server/`, `src/app/api/`)
+Route Handlers (Node runtime):
+- `GET /api/versions`, `GET /api/chapters/[id]` (verses + ES + timings + audio URL + attribution)
+- `GET /api/songs`, `POST /api/songs` (validated YouTube URL), `GET /api/songs/[id]`
+- `GET /api/review/queue`, `GET /api/stats`
+Server Actions: `mineVerse`, `mineLyricLine`, `deleteCard`, `gradeCard(cardId, rating, hintUsed)`, `updateSongOffset`, `fixTranslation`.
+Auth v1: single user (owner); all mutating actions require a session (simple auth before any public deploy — S-018). Documents keep `userId` for future multi-user.
+
+### UI (`src/app/`)
+- `/read/[version]/[chapter]` — synchronized reader (Language Reactor-like).
+- `/songs`, `/songs/[id]` — YouTube embed + synced lyric lines.
+- `/review` — review session (stage-aware card UI).
+- `/stats` — progress.
+- Audio sync driven by `HTMLAudioElement.currentTime` (Bible) or `YT.Player.getCurrentTime()` (songs) sampled with `requestAnimationFrame`.
+
+## Data model
+Defined in ADR-0008 (collections `versions`, `chapters` with embedded verses, `songs` with embedded lines,
+`cards` with embedded SRS state and content snapshot, `review_logs`, `app_config`). Zod schemas in
+`src/schemas/` are the source of truth; this section must match them.
+
+## Cross-cutting
+- **Provenance & attribution:** every content response includes the license's attribution text; the UI renders it.
+- **Config over code:** ladder thresholds and daily limits live in `app_config`.
+- **Storage budget:** stories that add content state the estimated MongoDB growth.
+- **Logging:** structured JSON logs on the server (`pino`); never log secrets or full lyrics.
+- **Testing:** see skill `testing-conventions`.
+
+## Open questions (tracked as stories/ADRs)
+- Final English version + audio source (S-000 → ADR-0003).
+- Audio hosting: provider URL vs object storage free tier (ADR in S-003).
+- Hosting of the app and auth (S-018).

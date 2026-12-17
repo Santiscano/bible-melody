@@ -211,4 +211,26 @@ describe("S-009 review session", () => {
     start([card(1, 1)]);
     expect(await screen.findByText(/No se pudo cargar el audio/)).toBeTruthy();
   });
+
+  it("AC6 an ignored click does not leave the keyboard on a grade button", async () => {
+    start([card(1, 1)]);
+    await userEvent.click(button(/Bien/));
+    expect(grade).not.toHaveBeenCalled();
+    expect(document.activeElement?.tagName).toBe("ARTICLE");
+  });
+  it("AC6 holding Space never presses a clicked button", async () => {
+    start([card(1, 1)]);
+    button(/Bien/).focus();
+    fireEvent.pointerDown(button(/Bien/));
+    expect(fireEvent.keyDown(button(/Bien/), { key: " ", repeat: true })).toBe(false);
+    fireEvent.keyDown(button(/Bien/), { key: " " });
+    expect(document.activeElement?.tagName).toBe("ARTICLE");
+  });
+  it("moves focus to the closing message after the last card", async () => {
+    start([card(1, 1)]);
+    settle();
+    await userEvent.click(button(/Bien/));
+    const done = await screen.findByRole("heading", { name: "¡Terminaste por hoy!" });
+    expect(document.activeElement).toBe(done);
+  });
 });

@@ -111,6 +111,22 @@ describe("S-005 details", () => {
     await userEvent.keyboard(" ");
     expect(repeat.getAttribute("aria-pressed")).toBe("false");
   });
+  it("keeps keyboard focus when a letter shortcut is used", async () => {
+    const next = button("Versículo siguiente");
+    for (let i = 0; i < 40 && document.activeElement !== next; i++) await userEvent.tab();
+    await userEvent.keyboard("s");
+    expect(document.activeElement).toBe(next);
+  });
+  it("says so when the verse is already in the deck", async () => {
+    media.at(3600);
+    await userEvent.keyboard("a");
+    expect(
+      await screen.findByRole("button", { name: "El versículo 2 está en tu mazo" }),
+    ).toBeTruthy();
+    await userEvent.keyboard("a");
+    expect(mine).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toBe("El versículo 2 está en tu mazo");
+  });
   it("stops when leaving the page", () => {
     media.pause.mockClear();
     cleanup();

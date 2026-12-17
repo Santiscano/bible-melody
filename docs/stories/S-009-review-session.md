@@ -59,3 +59,5 @@ Server page builds the queue; client session component; `gradeCard` action with 
 ### code-reviewer, loop 1 (2026-12-17): CHANGES_REQUESTED for the S-001..S-009 commit
 - Fixed (major): a double click or held key could grade a card not yet heard. Also: focus stays on the card, shortcuts for listen and reveal. Not covered by tests: the frame loop that stops the clip on time.
 - Implemented by the orchestrator, not by the assigned agents.
+### code-reviewer, loop 2 (2026-12-17): APPROVE
+- Minor findings fixed afterwards by the orchestrator, each with a test: an ignored click or a held Space cannot grade; the closing message takes focus.

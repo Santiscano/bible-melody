@@ -56,3 +56,5 @@ Server page loads the chapter; one client Reader component; pure time logic in `
 ### code-reviewer, loop 1 (2026-12-17): CHANGES_REQUESTED for the S-001..S-009 commit
 - Fixed: a broken audio file is explained after a full load; Space plays or pauses after using the mouse. Not covered by tests: auto-scroll and the lead-in guard.
 - Implemented by the orchestrator, not by the assigned agents.
+### code-reviewer, loop 2 (2026-12-17): APPROVE
+- Minor findings fixed afterwards by the orchestrator, each with a test: letter shortcuts keep keyboard focus.

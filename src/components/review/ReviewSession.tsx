@@ -30,6 +30,7 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
   const shownAt = useRef(0);
   const audioRef = useRef<HTMLAudioElement>(null);
   const articleRef = useRef<HTMLElement>(null);
+  const closingRef = useRef<HTMLHeadingElement>(null);
   const changedAt = useRef(0);
   const card = queue[0] as ReviewCard | undefined;
 
@@ -71,7 +72,7 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
   // Keeps keyboard and screen reader users on the card when it changes or is revealed.
   useLayoutEffect(() => {
     changedAt.current = performance.now();
-    articleRef.current?.focus({ preventScroll: true });
+    (articleRef.current ?? closingRef.current)?.focus({ preventScroll: true });
   }, [card, support]);
 
   const canGrade = card !== undefined && (card.stage === 1 || support !== "none");
@@ -79,7 +80,10 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
   const grade = useCallback(
     async (rating: Rating) => {
       if (!card || !canGrade || busy.current || (support === "hint" && rating > 2)) return;
-      if (performance.now() - changedAt.current < SETTLE_MS) return;
+      if (performance.now() - changedAt.current < SETTLE_MS) {
+        articleRef.current?.focus({ preventScroll: true }); // off the grade button just clicked
+        return;
+      }
       busy.current = true;
       setMessage("");
       const result = await gradeCard({
@@ -105,8 +109,13 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (controlOwnsKey(event)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || controlOwnsKey(event)) return;
+      // Releasing Space would press the button clicked before, and a grade cannot be undone.
+      if (event.key === " ") {
+        event.preventDefault();
+        articleRef.current?.focus({ preventScroll: true });
+      }
+      if (event.repeat) return;
       const rating = RATINGS.find((r) => String(r) === event.key);
       if (rating) void grade(rating);
       else if (event.key === " ") listen();
@@ -121,7 +130,11 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
   if (!card) {
     return (
       <div className="mx-auto max-w-xl px-6 py-20">
-        <h1 className="font-reading text-4xl font-semibold">
+        <h1
+          ref={closingRef}
+          tabIndex={-1}
+          className="font-reading text-4xl font-semibold outline-none"
+        >
           {hasCards ? es.review.done : es.review.emptyTitle}
         </h1>
         {message && (

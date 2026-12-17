@@ -119,7 +119,8 @@ export function Reader({ chapter, mineVerse }: Props) {
   const mine = useCallback(
     async (target: number) => {
       const verse = verses[target];
-      if (!verse || mined.has(verse.ref) || saving.has(verse.ref)) return;
+      if (!verse || saving.has(verse.ref)) return;
+      if (mined.has(verse.ref)) return setMessage(es.player.addedVerse(verse.n));
       setSaving((refs) => new Set(refs).add(verse.ref));
       setMessage("");
       const result = await mineVerse({ chapterId: chapter.id, verseRef: verse.ref }).catch(
@@ -153,7 +154,9 @@ export function Reader({ chapter, mineVerse }: Props) {
       if (!action) return;
       event.preventDefault();
       // Otherwise releasing Space would also press the button clicked before.
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      if (event.key === " " && document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
       action();
     };
     window.addEventListener("keydown", onKey);

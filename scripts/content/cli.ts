@@ -7,7 +7,7 @@ import { closeDb } from "../../src/server/db/client";
 import { ensureIndexes } from "../../src/server/db/indexes";
 import { publishChapter } from "../../src/server/repositories/chapters";
 import { BSB, CHAPTERS } from "./catalog";
-import { alignVerses, checkTimings, tokens } from "./lib/align";
+import { alignVerses, checkTimings, snapToSilence, tokens } from "./lib/align";
 import { parseBsbChapter } from "./lib/bsb";
 import { MODEL, recognize } from "./lib/recognize";
 import { validateTranslation } from "./lib/translation";
@@ -65,13 +65,14 @@ async function download(url: string): Promise<Uint8Array> {
 
 async function ingestText() {
   const raw = await download(BSB.textUrl);
-  const { bookName, bookCode, chapter, verses } = source;
+  const { bookName, bookCode, chapter, verses, omitted } = source;
   const parsed = parseBsbChapter(
     new TextDecoder().decode(raw),
     bookName,
     bookCode,
     chapter,
     verses,
+    omitted,
   );
   await save(files.raw, raw);
   await saveJson(files.text, { fetchedAt: new Date(), verses: parsed });
@@ -86,8 +87,9 @@ async function ingestAudio() {
 async function align() {
   const { verses } = await load(TextFile, files.text);
   console.log("Recognizing speech locally. This takes a few minutes…");
-  const { words, durationMs } = await recognize(files.audio);
-  const { timings, differences } = alignVerses(verses, words, durationMs);
+  const { words, durationMs, levels } = await recognize(files.audio);
+  const { timings: rough, differences } = alignVerses(verses, words, durationMs);
+  const timings = snapToSilence(rough, levels);
   await saveJson(files.align, { model: MODEL, durationMs, timings, differences, words });
 
   const low = timings.filter((t) => t.confidence < 0.8);
@@ -96,6 +98,8 @@ async function align() {
     `Verses: ${timings.length}. Low confidence: ${low.map((t) => `${t.ref} (${t.confidence})`).join(", ") || "none"}`,
   );
   console.log(`Gaps over 3 s before: ${gaps.map((t) => t.ref).join(", ") || "none"}`);
+  const joined = timings.filter((t, i) => i > 0 && t.startMs === timings[i - 1].endMs);
+  console.log(`No pause before: ${joined.map((t) => t.ref).join(", ") || "none"}`);
   console.log(`First verse starts at ${timings[0].startMs} ms`);
   console.log("Words heard differently (check them: audio and text must match):");
   for (const d of differences) console.log(`  ${d.ref}: text "${d.expected}" / heard "${d.heard}"`);

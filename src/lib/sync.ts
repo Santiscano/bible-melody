@@ -3,6 +3,8 @@ type Span = { startMs: number; endMs: number };
 const HYSTERESIS_MS = 50;
 const PAD_START_MS = 150;
 const PAD_END_MS = 250;
+/** Players notice the end of a clip some milliseconds late: never leave that to the next verse. */
+const GUARD_MS = 80;
 
 /**
  * Index of the last verse that has started at `timeMs`, or -1 before the first one.
@@ -31,7 +33,7 @@ export function currentVerseIndex(verses: readonly Span[], timeMs: number, previ
 export function clipBounds(verses: readonly Span[], index: number): Span {
   const verse = verses[index];
   const before = index > 0 ? verses[index - 1].endMs : 0;
-  const after = index < verses.length - 1 ? verses[index + 1].startMs : Infinity;
+  const after = index < verses.length - 1 ? verses[index + 1].startMs - GUARD_MS : Infinity;
   return {
     startMs: Math.max(verse.startMs - PAD_START_MS, Math.min(before, verse.startMs)),
     endMs: Math.min(verse.endMs + PAD_END_MS, Math.max(after, verse.endMs)),

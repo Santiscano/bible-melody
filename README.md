@@ -34,12 +34,12 @@ pnpm start
 
 ### Publicar el contenido
 
-Los textos, audios y traducciones no están en el repositorio.
+Los textos, audios y traducciones no están en el repositorio. Capítulos disponibles: `JHN.1` a `JHN.6`.
 
 ```powershell
 pnpm content ingest-text JHN.1    # texto BSB, dominio público
 pnpm content ingest-audio JHN.1   # grabación BSB, dominio público
-pnpm content align JHN.1          # sincroniza en tu equipo; tarda unos minutos
+pnpm content align JHN.1          # sincroniza en tu equipo; tarda 1 o 2 minutos
 pnpm content check JHN.1          # valida traducción y tiempos
 pnpm content publish JHN.1
 ```

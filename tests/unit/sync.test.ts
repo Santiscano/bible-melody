@@ -28,9 +28,17 @@ describe("S-005 AC1 current verse", () => {
 
 describe("S-005 AC3 clip bounds", () => {
   it("pads 150 ms before and 250 ms after, clamped to the neighbours", () => {
-    expect(clipBounds(verses, 0)).toEqual({ startMs: 850, endMs: 3000 });
+    expect(clipBounds(verses, 0)).toEqual({ startMs: 850, endMs: 2920 });
     expect(clipBounds(verses, 1)).toEqual({ startMs: 2900, endMs: 5150 });
     expect(clipBounds(verses, 2)).toEqual({ startMs: 5350, endMs: 7250 });
+  });
+  it("S-019 AC1 stops short of the next verse, but never cuts its own last word", () => {
+    const close = [
+      { startMs: 0, endMs: 1000 },
+      { startMs: 1030, endMs: 2000 },
+    ];
+    expect(clipBounds(close, 0).endMs).toBe(1000);
+    expect(clipBounds([close[0], { startMs: 1200, endMs: 2000 }], 0).endMs).toBe(1120);
   });
   it("never starts before zero", () => {
     expect(clipBounds([{ startMs: 50, endMs: 900 }], 0).startMs).toBe(0);

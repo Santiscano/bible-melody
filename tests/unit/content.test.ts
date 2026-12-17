@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignVerses, checkTimings, tokens } from "../../scripts/content/lib/align";
+import { alignVerses, checkTimings, snapToSilence, tokens } from "../../scripts/content/lib/align";
 import { parseBsbChapter } from "../../scripts/content/lib/bsb";
 import { validateTranslation } from "../../scripts/content/lib/translation";
 
@@ -59,11 +59,19 @@ describe("S-003 align", () => {
     );
     expect(timings[0]).toMatchObject({ startMs: 1200, confidence: 0.5 });
   });
+  it("AC1 a word whose end was heard far too late does not swallow the next verse", () => {
+    const heard = say("the small boat left early wait she said");
+    heard[4].endMs = 3500;
+    heard.splice(5, 0, { text: '."', startMs: 3500, endMs: 3500 }); // stray punctuation
+    const { timings } = alignVerses(verses, heard, 5000);
+    expect(timings[0].endMs).toBe(2000);
+    expect(timings[1]).toMatchObject({ startMs: 2000, confidence: 1 });
+  });
   it("AC1 never lets a verse start before the previous one ends", () => {
     const heard = say("the small boat left early wait she said");
-    heard[4].endMs = 2200; // recognizer overlap
+    heard[5].startMs = 1500; // out of order: the last word of verse 1 goes from 1600 to 1900
     const { timings } = alignVerses(verses, heard, 5000);
-    expect(timings[1].startMs).toBe(2200);
+    expect(timings[1].startMs).toBe(1900);
   });
   it("AC2 reports unusable timings as errors and doubtful ones as warnings", () => {
     const good = { ref: "a", startMs: 0, endMs: 2000, confidence: 1, words: 5 };
@@ -135,5 +143,54 @@ describe("S-004 AC2/AC3 translation validators", () => {
     ],
   ])("rejects %s", (rule, t) => {
     expect(validateTranslation(en, t, glossary)).toContain(rule);
+  });
+});
+
+describe("S-019 AC1 verse limits follow the real silences", () => {
+  /** One loudness value per 10 ms: -20 dB of speech, -90 dB inside the given silences. */
+  const levels = (lengthMs: number, ...silences: [number, number][]): number[] =>
+    Array.from({ length: lengthMs / 10 }, (_, i) =>
+      silences.some(([from, to]) => i * 10 >= from && i * 10 < to) ? -90 : -20,
+    );
+  const timing = (ref: string, startMs: number, endMs: number) => ({
+    ref,
+    startMs,
+    endMs,
+    confidence: 1,
+  });
+  const two = [timing("a", 900, 3000), timing("b", 3100, 5000)];
+
+  it("moves a late start back to the first sound, and the previous end to the last one", () => {
+    const heard = levels(6000, [0, 800], [2500, 2950], [4900, 6000]);
+    expect(snapToSilence(two, heard)).toEqual([timing("a", 800, 2500), timing("b", 2950, 4900)]);
+  });
+  it("prefers the pause between verses to a short one inside a verse", () => {
+    const heard = levels(6000, [0, 800], [2000, 2750], [3180, 3400], [4900, 6000]);
+    const [a, b] = snapToSilence(two, heard);
+    expect([a.endMs, b.startMs]).toEqual([2000, 2750]);
+  });
+  it("ignores a pause that comes after the first word of the verse", () => {
+    const heard = levels(6000, [0, 800], [3300, 3900], [4900, 6000]);
+    const [a, b] = snapToSilence(two, heard);
+    expect(b.startMs).toBeLessThanOrEqual(3100);
+    expect(a.endMs).toBe(b.startMs);
+  });
+  it("uses the quietest moment when the narrator does not pause", () => {
+    const heard = levels(6000, [0, 800], [4900, 6000]);
+    heard[296] = -35;
+    const [a, b] = snapToSilence(two, heard);
+    expect([a.endMs, b.startMs]).toEqual([2960, 2960]);
+  });
+});
+
+describe("S-019 AC3 verses the source omits", () => {
+  const file = "John 5:1\tOne.\nJohn 5:2\t\nJohn 5:3\tThree.\n";
+  it("skips a declared omission and keeps the numbering", () => {
+    const verses = parseBsbChapter(file, "John", "JHN", 5, 3, [2]);
+    expect(verses.map((v) => v.ref)).toEqual(["JHN.5.1", "JHN.5.3"]);
+  });
+  it("still fails on an empty verse nobody declared, or one declared by mistake", () => {
+    expect(() => parseBsbChapter(file, "John", "JHN", 5, 3)).toThrow(/incomplete/);
+    expect(() => parseBsbChapter(file, "John", "JHN", 5, 3, [2, 3])).toThrow(/incomplete/);
   });
 });

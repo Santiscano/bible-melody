@@ -22,17 +22,31 @@ type ChapterSource = {
   bookCode: string;
   chapter: number;
   verses: number;
+  omitted: readonly number[];
   titleEs: string;
   audioFile: string;
 };
 
-export const CHAPTERS: Record<string, ChapterSource> = {
-  "JHN.1": {
-    bookName: "John",
-    bookCode: "JHN",
-    chapter: 1,
-    verses: 51,
-    titleEs: "Juan 1",
-    audioFile: "BSB_43_Jhn_001_D.mp3",
-  },
-};
+/** Verses per chapter of John: ingestion fails if the source has a different number. */
+const JOHN_VERSES = [51, 25, 36, 54, 47, 71];
+
+/** The BSB leaves John 5:4 empty, as the oldest manuscripts do not have it. */
+const JOHN_OMITTED: Record<number, number[]> = { 5: [4] };
+
+export const CHAPTERS: Record<string, ChapterSource> = Object.fromEntries(
+  JOHN_VERSES.map((verses, i) => {
+    const chapter = i + 1;
+    return [
+      `JHN.${chapter}`,
+      {
+        bookName: "John",
+        bookCode: "JHN",
+        chapter,
+        verses,
+        omitted: JOHN_OMITTED[chapter] ?? [],
+        titleEs: `Juan ${chapter}`,
+        audioFile: `BSB_43_Jhn_${String(chapter).padStart(3, "0")}_D.mp3`,
+      },
+    ];
+  }),
+);

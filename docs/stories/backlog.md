@@ -24,6 +24,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 |----|-------|------|--------|
 | S-008 | Scheduler module: FSRS + stage ladder (pure, fully tested) | feature | in-review |
 | S-009 | Review session UI: stage 1–3 cards, grading, daily queue | feature | in-review |
+| S-019 | John 2 to 6, and repeats that never touch the next verse | feature | in-review |
 | S-010 | Listening drill mode (auto-advance, no grading) | feature | seed |
 
 ## Epic 3 — Songs

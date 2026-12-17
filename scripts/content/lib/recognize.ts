@@ -11,7 +11,9 @@ const MIN_FRAMES = 280; // 14 s
 const MAX_FRAMES = 540; // 27 s, under Whisper's 30 s window
 
 /** Word timestamps from local speech recognition. Nothing is uploaded. */
-export async function recognize(path: string): Promise<{ words: HeardWord[]; durationMs: number }> {
+export async function recognize(
+  path: string,
+): Promise<{ words: HeardWord[]; durationMs: number; levels: number[] }> {
   const pcm = await decode(path);
   const asr = await pipeline("automatic-speech-recognition", MODEL, { dtype: "q8" });
   const words: HeardWord[] = [];
@@ -25,7 +27,16 @@ export async function recognize(path: string): Promise<{ words: HeardWord[]; dur
       words.push({ text, startMs: Math.round(offset + start), endMs: Math.round(offset + end) });
     }
   }
-  return { words, durationMs: Math.floor((pcm.length / RATE) * 1000) };
+  return { words, durationMs: Math.floor((pcm.length / RATE) * 1000), levels: loudness(pcm) };
+}
+
+/** Loudness in dB for every 10 ms. */
+function loudness(pcm: Float32Array): number[] {
+  const size = RATE / 100;
+  return Array.from({ length: Math.floor(pcm.length / size) }, (_, f) => {
+    const energy = pcm.subarray(f * size, (f + 1) * size).reduce((sum, x) => sum + x * x, 0);
+    return Math.round(10 * Math.log10(energy / size + 1e-12));
+  });
 }
 
 async function decode(path: string): Promise<Float32Array> {

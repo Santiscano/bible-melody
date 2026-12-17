@@ -161,4 +161,16 @@ describe("S-009 review session", () => {
       code: "stale_card",
     });
   });
+  it("S-019 AC2 corrected timings reach the cards already saved, without touching progress", async () => {
+    await mineVerse(verse(1), now);
+    const [before] = (await getReviewSession(now)).cards;
+    const verses = chapter.verses.map((v, i) => (i === 0 ? { ...v, endMs: v.endMs - 500 } : v));
+    await publishChapter(version, { ...chapter, verses });
+    const [after] = (await getReviewSession(now)).cards;
+    expect(after.snapshot.endMs).toBeLessThan(before.snapshot.endMs);
+    expect(after).toEqual({
+      ...before,
+      snapshot: { ...before.snapshot, endMs: after.snapshot.endMs },
+    });
+  });
 });

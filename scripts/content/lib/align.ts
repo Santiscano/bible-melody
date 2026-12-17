@@ -17,9 +17,13 @@ export function alignVerses(
   durationMs: number,
 ): { timings: Timing[]; differences: Difference[] } {
   const ref = verses.flatMap((v, verse) => tokens(v.textEn).map((word) => ({ word, verse })));
-  const heard = heardWords.flatMap((h) =>
-    tokens(h.text).map((word) => ({ word, startMs: h.startMs, endMs: h.endMs })),
-  );
+  const spoken = heardWords.filter((h) => tokens(h.text).length > 0); // not stray punctuation
+  const heard = spoken.flatMap((h, k) => {
+    // The recognizer sometimes ends a word seconds late, over the following ones.
+    const next = spoken.slice(k + 1).find((w) => w.startMs > h.startMs)?.startMs ?? Infinity;
+    const endMs = Math.min(h.endMs, next);
+    return tokens(h.text).map((word) => ({ word, startMs: h.startMs, endMs }));
+  });
 
   const width = heard.length + 1;
   const cost = new Uint32Array((ref.length + 1) * width);
@@ -92,6 +96,52 @@ export function alignVerses(
     }
   }
   return { timings, differences };
+}
+
+const FRAME_MS = 10;
+const QUIET_DB = -50;
+const MIN_SILENCE_MS = 80;
+/** The recognizer marks words about this much after their first sound. */
+const LAG_MS = 150;
+
+/**
+ * Moves verse limits to the silences really heard, because recognized word times can be some
+ * hundred milliseconds off. `levels` has one loudness value in dB per 10 ms.
+ */
+export function snapToSilence(timings: readonly Timing[], levels: readonly number[]): Timing[] {
+  const silences: { from: number; to: number }[] = [];
+  for (let f = 0, from = -1; f <= levels.length; f++) {
+    const quiet = f < levels.length && levels[f] < QUIET_DB;
+    if (quiet && from < 0) from = f;
+    if (!quiet && from >= 0) {
+      if ((f - from) * FRAME_MS >= MIN_SILENCE_MS)
+        silences.push({ from: from * FRAME_MS, to: f * FRAME_MS });
+      from = -1;
+    }
+  }
+
+  /** The pause before a word: long, ending near its expected first sound, not after the word. */
+  const pauseBefore = (startMs: number) => {
+    const score = (s: { from: number; to: number }) =>
+      s.to - s.from - Math.abs(s.to - (startMs - LAG_MS));
+    const near = silences.filter((s) => s.from <= startMs + 100 && s.to >= startMs - 500);
+    if (near.length) return near.reduce((best, s) => (score(s) > score(best) ? s : best));
+    let quietest = Math.max(0, Math.round((startMs - 2 * LAG_MS) / FRAME_MS));
+    for (let f = quietest; f * FRAME_MS <= startMs && f < levels.length; f++)
+      if (levels[f] < levels[quietest]) quietest = f;
+    return { from: quietest * FRAME_MS, to: quietest * FRAME_MS };
+  };
+
+  const out = timings.map((t) => ({ ...t }));
+  out.forEach((t, i) => {
+    const pause = pauseBefore(timings[i].startMs);
+    t.startMs = pause.to;
+    if (i > 0) out[i - 1].endMs = pause.from;
+  });
+  const last = out[out.length - 1];
+  const ending = silences.find((s) => s.to >= last.endMs && s.from >= last.endMs - 500);
+  if (ending) last.endMs = ending.from;
+  return out;
 }
 
 /** Errors block publishing. Warnings ask for a human to listen. */

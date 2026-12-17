@@ -1,6 +1,6 @@
 # ADR-0003: English Bible version and audio source
 
-- **Status:** Proposed — option C adopted for v1 under the owner's delegated approval (2026-12-17); awaiting the owner's explicit confirmation
+- **Status:** Accepted — option C (BSB). The owner listened to John 1, approved it and asked for more chapters (2026-12-17)
 - **Date:** 2026-12-16
 - **Deciders:** Owner, proposed by `architect` + `licensing-guardian`
 

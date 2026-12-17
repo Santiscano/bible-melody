@@ -9,6 +9,13 @@ description: Project-specific rules for ingesting Bible text from the YouVersion
 If installed, load the official YouVersion skills (`youversion-platform-api`, `youversion-platform-js`) for endpoint details. This skill adds *project* rules on top.
 Docs: https://platform.youversion.com (verify endpoints there; do not guess).
 
+## Where project rules override the official skills
+- App key: always read `YOUVERSION_APP_KEY` from env, server/scripts only. Ignore "app keys are not secrets" and the `YVP_APP_KEY` name.
+- Do not add `@youversion/platform-core` or `jsdom` without an accepted ADR. Use pnpm, never npm.
+- Version 3034 (BSB) is only an example default; the version comes from ADR-0003.
+- `format=text` omits headings and notes; use `format=html` when they must be stored.
+- Never run `scripts/forward_test_skill.py` (upstream Codex test harness).
+
 ## Known gotchas (verify)
 - App key goes in the `X-YVP-App-Key` header; read from env `YOUVERSION_APP_KEY`.
 - Listing Bibles requires a language filter (e.g., `language_ranges[]=en`), otherwise the API returns 422.

@@ -1,0 +1,21 @@
+{
+  "skills": {
+    "youversion-platform-api": {
+      "commit": "a6327277dc4fdb18e93a57ce17968b25ae52fff9",
+      "computedHash": "ebf7112f1118e9bb547a632d24d303cf4b3380e426e31009b62f7d366691102d",
+      "installMode": "copy",
+      "skillPath": "skills/youversion-platform-api/SKILL.md",
+      "source": "youversion/platform-skills",
+      "sourceType": "github"
+    },
+    "youversion-platform-js": {
+      "commit": "a6327277dc4fdb18e93a57ce17968b25ae52fff9",
+      "computedHash": "462c1501578bccbec68b50eb4a98f934535be72d476bccd1e602d78decf53987",
+      "installMode": "copy",
+      "skillPath": "skills/youversion-platform-js/SKILL.md",
+      "source": "youversion/platform-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

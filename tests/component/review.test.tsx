@@ -150,7 +150,7 @@ describe("S-009 review session", () => {
   it("invites to read when the deck is empty", () => {
     start([], false);
     expect(screen.getByText("Tu mazo está vacío")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Ir a los capítulos" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ir a la Biblia" })).toBeTruthy();
   });
 
   it("AC6 a second click does not grade the card that has just appeared", async () => {

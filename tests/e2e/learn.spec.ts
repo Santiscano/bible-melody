@@ -68,7 +68,7 @@ test("a learner listens, saves two verses and reviews them", async ({ page }) =>
   await expect(page.getByText(/Próximo repaso: en \d+ días?\./)).toBeVisible();
 
   // Returning shows the updated state, not the old session
-  await page.getByRole("link", { name: "Ir a los capítulos" }).click();
+  await page.getByRole("link", { name: "Ir a la Biblia" }).click();
   await expect(page.getByText("No tienes repasos pendientes")).toBeVisible();
   expect(errors).toEqual([]);
 });

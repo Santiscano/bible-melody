@@ -38,7 +38,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--ink); /* not currentColor: light text on a dark button would hide it */
   outline-offset: 2px;
 }
 

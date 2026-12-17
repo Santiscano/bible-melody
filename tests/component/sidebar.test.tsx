@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobileMenu, SidebarNav } from "@/components/nav/Sidebar";
-import { groupByBook } from "@/lib/library";
+import { groupByBook, type Book } from "@/lib/library";
 import { controlOwnsKey } from "@/lib/media";
 
 let pathname = "/";
@@ -13,6 +13,8 @@ const books = groupByBook([
   { versionId: "TEST", ref: "JHN.2", title: "Juan 2" },
   { versionId: "TEST", ref: "ACT.1", title: "Hechos 1" },
 ]);
+const show = (View: typeof SidebarNav, list: Book[] | null = books) =>
+  act(async () => render(<View books={Promise.resolve(list)} />));
 const link = (name: string) => screen.queryByRole("link", { name });
 
 beforeEach(() => {
@@ -28,23 +30,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("S-022 sidebar", () => {
-  it("AC1 AC2 lists every section, one entry per book, and marks the current page", () => {
-    render(<SidebarNav books={books} />);
+  it("AC1 AC2 lists every section, one entry per book, and marks the current page", async () => {
+    await show(SidebarNav);
     expect(link("Inicio")?.getAttribute("aria-current")).toBe("page");
     expect(link("Repasar")?.getAttribute("href")).toBe("/review");
     expect(link("Juan")?.getAttribute("href")).toBe("/bible/TEST/JHN");
     expect(link("Hechos")).toBeTruthy();
   });
-  it("AC1 shows the chapters of the book being read, with the current one marked", () => {
+  it("AC1 shows the chapters of the book being read, with the current one marked", async () => {
     pathname = "/read/TEST/JHN.2";
-    render(<SidebarNav books={books} />);
+    await show(SidebarNav);
     expect(link("Juan 2")?.getAttribute("aria-current")).toBe("page");
     expect(link("Juan 1")?.hasAttribute("aria-current")).toBe(false);
     expect(link("Hechos 1")).toBeNull();
     expect(link("Inicio")?.hasAttribute("aria-current")).toBe(false);
   });
   it("AC2 opens and closes a submenu", async () => {
-    render(<SidebarNav books={books} />);
+    await show(SidebarNav);
     const bible = screen.getByRole("button", { name: "Biblia" });
     expect(bible.getAttribute("aria-expanded")).toBe("true");
     await userEvent.click(bible);
@@ -53,8 +55,27 @@ describe("S-022 sidebar", () => {
     await userEvent.click(bible);
     expect(link("Juan")).toBeTruthy();
   });
-  it("AC4 says there are no songs yet", () => {
-    render(<SidebarNav books={books} />);
+  it("AC1 still marks the place when its submenu is closed", async () => {
+    pathname = "/read/TEST/JHN.2";
+    await show(SidebarNav);
+    expect(link("Juan")?.getAttribute("aria-current")).toBe("true");
+    const bible = screen.getByRole("button", { name: "Biblia" });
+    expect(bible.hasAttribute("aria-current")).toBe(false);
+    await userEvent.click(bible);
+    expect(bible.getAttribute("aria-current")).toBe("true");
+  });
+  it("shows the rest of the menu while the books load, or if they fail", async () => {
+    render(<SidebarNav books={new Promise(() => {})} />);
+    expect(link("Repasar")).toBeTruthy();
+    cleanup();
+    await show(SidebarNav, null);
+    expect(screen.getByText(/No se pudieron cargar los libros/)).toBeTruthy();
+    cleanup();
+    await show(SidebarNav, []);
+    expect(screen.getByText("Todavía no hay libros.")).toBeTruthy();
+  });
+  it("AC4 says there are no songs yet", async () => {
+    await show(SidebarNav);
     expect(screen.getByText("Todavía no hay canciones.")).toBeTruthy();
   });
 });
@@ -62,11 +83,10 @@ describe("S-022 sidebar", () => {
 describe("S-022 AC3 phone menu", () => {
   const dialog = () => document.querySelector("dialog")!;
   const open = async () => {
-    const view = render(<MobileMenu books={books} />);
+    await show(MobileMenu);
     expect(dialog().open).toBe(false);
     await userEvent.click(screen.getByRole("button", { name: "Abrir menú" }));
     expect(dialog().open).toBe(true);
-    return view;
   };
   it("opens and closes with its buttons", async () => {
     await open();

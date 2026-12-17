@@ -1,24 +1,30 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Suspense, use, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/player/icons";
 import { es } from "@/i18n/es";
 import type { Book } from "@/lib/library";
 
-/** `books` is null when they could not be loaded. */
-type Props = { books: Book[] | null };
+/** A promise, so the rest of the menu does not wait for the database. Null: they could not be loaded. */
+type Props = { books: Promise<Book[] | null> };
 
 const row =
-  "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-mist aria-[current=page]:bg-ink aria-[current=page]:font-semibold aria-[current=page]:text-paper";
+  "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-mist aria-[current=page]:bg-ink aria-[current=page]:font-semibold aria-[current=page]:text-paper aria-[current=true]:font-semibold";
+const note = "px-3 py-2 text-sm text-olive";
+
+const currentPage = (pathname: string, href: string) => (pathname === href ? "page" : undefined);
 
 function Section({
   icon,
   title,
+  active = false,
   children,
 }: {
   icon: "bible" | "songs";
   title: string;
+  /** The current page is inside: shown on the title while the submenu is closed. */
+  active?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(true);
@@ -29,6 +35,7 @@ function Section({
         type="button"
         className={row}
         aria-expanded={open}
+        aria-current={active && !open ? "true" : undefined}
         aria-controls={id}
         onClick={() => setOpen(!open)}
       >
@@ -45,52 +52,66 @@ function Section({
   );
 }
 
+function BookList({ books: loading, pathname }: Props & { pathname: string }) {
+  const books = use(loading);
+  if (!books?.length) return <p className={note}>{books ? es.nav.noBooks : es.nav.booksFailed}</p>;
+  return (
+    <ul>
+      {books.map((book) => {
+        const reading = book.chapters.some(({ href }) => href === pathname);
+        return (
+          <li key={book.href}>
+            <Link
+              href={book.href}
+              className={row}
+              aria-current={reading ? "true" : currentPage(pathname, book.href)}
+            >
+              {book.title}
+            </Link>
+            {reading && (
+              <ul className="grid grid-cols-4 gap-1 py-1">
+                {book.chapters.map(({ n, title, href }) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      aria-label={title}
+                      aria-current={currentPage(pathname, href)}
+                      className="flex min-h-11 items-center justify-center rounded-lg text-sm tabular-nums hover:bg-mist aria-[current=page]:bg-lamp aria-[current=page]:font-semibold aria-[current=page]:text-night"
+                    >
+                      {n}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function SidebarNav({ books }: Props) {
   const pathname = usePathname();
-  const current = (href: string) => (pathname === href ? "page" : undefined);
-  const note = "px-3 py-2 text-sm text-olive";
   return (
     <nav aria-label={es.nav.label}>
       <ul className="space-y-1">
         <li>
-          <Link href="/" className={row} aria-current={current("/")}>
+          <Link href="/" className={row} aria-current={currentPage(pathname, "/")}>
             <Icon name="home" />
             {es.nav.home}
           </Link>
         </li>
         <li>
-          <Link href="/review" className={row} aria-current={current("/review")}>
+          <Link href="/review" className={row} aria-current={currentPage(pathname, "/review")}>
             <Icon name="review" />
             {es.nav.review}
           </Link>
         </li>
-        <Section icon="bible" title={es.nav.bible}>
-          {!books?.length && <p className={note}>{books ? es.nav.noBooks : es.nav.booksFailed}</p>}
-          <ul>
-            {books?.map((book) => (
-              <li key={book.href}>
-                <Link href={book.href} className={row} aria-current={current(book.href)}>
-                  {book.title}
-                </Link>
-                {book.chapters.some(({ href }) => href === pathname) && (
-                  <ul className="grid grid-cols-4 gap-1 py-1">
-                    {book.chapters.map(({ n, title, href }) => (
-                      <li key={href}>
-                        <Link
-                          href={href}
-                          aria-label={title}
-                          aria-current={current(href)}
-                          className="flex min-h-11 items-center justify-center rounded-lg text-sm tabular-nums hover:bg-mist aria-[current=page]:bg-lamp aria-[current=page]:font-semibold aria-[current=page]:text-night"
-                        >
-                          {n}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
+        <Section icon="bible" title={es.nav.bible} active={/^\/(bible|read)\//.test(pathname)}>
+          <Suspense fallback={<p className={note}>{es.loading}</p>}>
+            <BookList books={books} pathname={pathname} />
+          </Suspense>
         </Section>
         <Section icon="songs" title={es.nav.songs}>
           <p className={note}>{es.nav.noSongs}</p>
@@ -103,6 +124,10 @@ export function SidebarNav({ books }: Props) {
 export function MobileMenu({ books }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
+  const pathname = usePathname();
+
+  // Also covers the browser's back button, which changes the page without touching the menu.
+  useEffect(close, [pathname]);
 
   // On a wide screen the sidebar takes over: an open modal menu would leave the page blocked.
   useEffect(() => {

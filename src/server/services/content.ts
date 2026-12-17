@@ -1,13 +1,13 @@
 import "server-only";
+import { cache } from "react";
 import { groupByBook, type Book } from "@/lib/library";
 import type { ChapterView } from "@/schemas/content";
 import { findMinedRefs } from "../repositories/cards";
 import { findChapter, findVersion, listChapters } from "../repositories/chapters";
 import { OWNER_ID } from "./user";
 
-export async function listBooks(): Promise<Book[]> {
-  return groupByBook(await listChapters());
-}
+/** Cached per request: the menu and the page both need it. */
+export const listBooks = cache(async (): Promise<Book[]> => groupByBook(await listChapters()));
 
 export async function getChapterView(id: string): Promise<ChapterView | null> {
   const chapter = await findChapter(id);

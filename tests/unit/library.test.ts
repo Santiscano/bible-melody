@@ -20,9 +20,10 @@ describe("S-022 AC2 books", () => {
   it("orders books as the Bible does and keeps numbers that belong to the name", () => {
     const books = groupByBook([
       chapter("1JN.1", "1 Juan 1"),
+      chapter("XXX.1", "Otro 1"),
       chapter("JHN.1", "Juan 1"),
       chapter("GEN.1", "Génesis 1"),
     ]);
-    expect(books.map((b) => b.title)).toEqual(["Génesis", "Juan", "1 Juan"]);
+    expect(books.map((b) => b.title)).toEqual(["Génesis", "Juan", "1 Juan", "Otro"]);
   });
 });

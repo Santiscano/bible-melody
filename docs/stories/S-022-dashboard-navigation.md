@@ -60,3 +60,11 @@ Then the audio controls never cover the sidebar, and keys pressed inside the ope
 - Under 1024 px wide (phones and most tablets in portrait) the menu button replaces the sidebar.
 - The chapter being read shows its book's chapters in the sidebar. The list of books refreshes when the page is reloaded.
 - Home now shows one card per book; chapters moved to the page of the book.
+
+## Review
+### code-reviewer (2026-12-17): CHANGES_REQUESTED
+- Fixed (major): the keyboard focus outline could not be seen on the current menu item.
+- Fixed, with tests: the phone menu closes when going back; its button stays on screen; the rest of the menu does not wait for the books; a closed Biblia marks the current place; link to skip the menu; error and empty states.
+- Fixed: one query per page instead of up to three; unknown books go last; architecture document.
+- Not done: two versions of the Bible would show two entries with the same name. Decide it when a second version is added.
+- The fixes were not reviewed again.

@@ -16,12 +16,13 @@ export function groupByBook(chapters: ChapterRef[]): Book[] {
   const books = new Map<string, Book & { order: number }>();
   for (const { versionId, ref, title } of chapters) {
     const [code, n] = ref.split(".");
+    const position = BIBLE_ORDER.indexOf(code);
     const href = `/bible/${versionId}/${code}`;
     const book = books.get(href) ?? {
       title: title.replace(/ \d+$/, ""),
       href,
       chapters: [],
-      order: BIBLE_ORDER.indexOf(code),
+      order: position < 0 ? BIBLE_ORDER.length : position,
     };
     book.chapters.push({ n: Number(n), title, href: `/read/${versionId}/${ref}` });
     books.set(href, book);

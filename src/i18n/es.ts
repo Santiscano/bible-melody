@@ -5,6 +5,7 @@ export const es = {
   app: { name: "Bible Melody", description: "Aprende inglés escuchando la Biblia." },
   nav: {
     label: "Principal",
+    skip: "Saltar al contenido",
     menu: "Menú",
     open: "Abrir menú",
     close: "Cerrar menú",
@@ -74,7 +75,7 @@ export const es = {
     nextReview: (when: string) => `Próximo repaso: en ${when}.`,
     emptyTitle: "Tu mazo está vacío",
     empty: "Abre un capítulo, escúchalo y agrega los versículos que quieras aprender.",
-    goRead: "Ir a los capítulos",
+    goRead: "Ir a la Biblia",
   },
   errors: {
     title: "No se pudo cargar la página",

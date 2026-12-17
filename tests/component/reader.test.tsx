@@ -205,3 +205,13 @@ describe("S-007 mining", () => {
     expect(button("Agregar al mazo el versículo 1")).toBeTruthy();
   });
 });
+
+describe("S-019 AC3 omitted verses", () => {
+  it("explains a verse number that this version leaves out, and only then", () => {
+    expect(screen.queryByText(/no incluye/)).toBeNull();
+    cleanup();
+    const verses = [view.verses[0], view.verses[2]];
+    render(<Reader chapter={{ ...view, verses }} mineVerse={mine} />);
+    expect(screen.getByText("Esta versión de la Biblia no incluye el versículo 2.")).toBeTruthy();
+  });
+});

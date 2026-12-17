@@ -17,7 +17,8 @@ We need `start_ms`/`end_ms` per verse with high reliability. Word-level is out o
 Strategy chain per chapter: **A if available → else B → C as correction UI.**
 - Store `method` (`provider|forced|manual`) and `confidence` (0–1).
 - Forced alignment normalizes text (numbers, punctuation), prepends expected spoken intro if the narrator reads headings, and aligns at word level, then derives verse boundaries.
-- Add 150 ms padding at clip start and 250 ms at end when playing a single verse.
+- Word times are only a first estimate (often 90–390 ms late): verse limits move to the real silence in the recording (S-019).
+- Add 150 ms padding at clip start and 250 ms at end when playing a single verse, always stopping 80 ms before the next verse.
 - Flag verses with confidence < 0.8 or duration anomalies (< 1 s or > 3× median per-word rate) in the pipeline report.
 - Correction UI (later story): nudge start/end ±100 ms in the Reader; saves `method=manual`.
 

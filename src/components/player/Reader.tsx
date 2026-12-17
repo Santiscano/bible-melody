@@ -13,6 +13,11 @@ type Props = { chapter: ChapterView; mineVerse: (input: MineVerseInput) => Promi
 
 export function Reader({ chapter, mineVerse }: Props) {
   const { verses } = chapter;
+  /** Numbers skipped by this version, such as John 5:4 in the BSB. */
+  const omitted = verses.flatMap((v, i) => {
+    const previous = verses[i - 1]?.n ?? 0;
+    return Array.from({ length: v.n - previous - 1 }, (_, k) => previous + 1 + k);
+  });
   const audioRef = useRef<HTMLAudioElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   /** Verse being repeated, or null. A ref because the animation loop reads it on every frame. */
@@ -212,6 +217,9 @@ export function Reader({ chapter, mineVerse }: Props) {
         ))}
       </ol>
       <footer className="mx-auto w-full max-w-5xl px-4 pt-10 pb-56 text-sm leading-relaxed text-olive sm:px-6 sm:pb-40">
+        {omitted.map((n) => (
+          <p key={n}>{es.player.omitted(n)}</p>
+        ))}
         <h2 className="font-semibold text-ink">{es.player.sources}</h2>
         {chapter.attributions.map((text) => (
           <p key={text} className="mt-2 max-w-[75ch]">

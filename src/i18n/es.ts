@@ -32,6 +32,7 @@ export const es = {
     audioError:
       "No se pudo cargar el audio. Revisa que el archivo esté en .data/audio y recarga la página.",
     hiddenText: "Texto oculto. Sigue escuchando.",
+    omitted: (n: number) => `Esta versión de la Biblia no incluye el versículo ${n}.`,
     sources: "Fuentes y licencias",
     aiTranslation:
       "Traducción al español generada con IA a partir del texto en inglés que se muestra. No es una Biblia oficial ni una publicación de Berean Bible.",

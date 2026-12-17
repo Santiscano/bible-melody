@@ -1,7 +1,7 @@
 import "server-only";
 import { Chapter, Version } from "@/schemas/content";
-import { clipBounds } from "@/lib/sync";
 import { cards, chapters, versions } from "../db/collections";
+import { verseSnapshot } from "../domain/snapshot";
 
 export async function findChapter(id: string): Promise<Chapter | null> {
   return (await chapters()).findOne({ _id: id });
@@ -21,7 +21,7 @@ export async function listChapters(): Promise<
 }
 
 /**
- * Validates and upserts a chapter with its version, and gives saved cards the new timings.
+ * Validates and upserts a chapter with its version, and brings corrected text and timings to saved cards.
  * Used by the content scripts.
  */
 export async function publishChapter(version: Version, chapter: Chapter): Promise<void> {
@@ -32,14 +32,11 @@ export async function publishChapter(version: Version, chapter: Chapter): Promis
   await (
     await cards()
   ).bulkWrite(
-    chapter.verses.map(({ ref }, i) => {
-      const { startMs, endMs } = clipBounds(chapter.verses, i);
-      return {
-        updateMany: {
-          filter: { "sourceRef.chapterId": chapterId, "sourceRef.verseRef": ref },
-          update: { $set: { "snapshot.startMs": startMs, "snapshot.endMs": endMs } },
-        },
-      };
-    }),
+    chapter.verses.map(({ ref }, i) => ({
+      updateMany: {
+        filter: { "sourceRef.chapterId": chapterId, "sourceRef.verseRef": ref },
+        update: { $set: { snapshot: verseSnapshot(chapter, i) } },
+      },
+    })),
   );
 }

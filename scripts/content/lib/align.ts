@@ -139,6 +139,7 @@ export function snapToSilence(timings: readonly Timing[], levels: readonly numbe
     if (i > 0) out[i - 1].endMs = pause.from;
   });
   const last = out[out.length - 1];
+  last.endMs = Math.min(last.endMs, levels.length * FRAME_MS);
   const ending = silences.find((s) => s.to >= last.endMs && s.from >= last.endMs - 500);
   if (ending) last.endMs = ending.from;
   return out;

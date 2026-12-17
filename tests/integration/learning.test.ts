@@ -161,16 +161,21 @@ describe("S-009 review session", () => {
       code: "stale_card",
     });
   });
-  it("S-019 AC2 corrected timings reach the cards already saved, without touching progress", async () => {
+  it("S-019 AC2 corrections reach the saved cards of that chapter, without touching progress", async () => {
     await mineVerse(verse(1), now);
-    const [before] = (await getReviewSession(now)).cards;
-    const verses = chapter.verses.map((v, i) => (i === 0 ? { ...v, endMs: v.endMs - 500 } : v));
+    const cards = (await getDb()).collection("cards");
+    const [{ _id, ...copy }] = await cards.find().toArray();
+    const other = { chapterId: "OTHER:JHN.1", verseRef: "JHN.1.1" };
+    await cards.insertOne({ ...copy, sourceRef: other });
+
+    const verses = chapter.verses.map((v, i) =>
+      i === 0 ? { ...v, endMs: v.endMs - 500, textEs: "Texto corregido." } : v,
+    );
     await publishChapter(version, { ...chapter, verses });
-    const [after] = (await getReviewSession(now)).cards;
-    expect(after.snapshot.endMs).toBeLessThan(before.snapshot.endMs);
-    expect(after).toEqual({
-      ...before,
-      snapshot: { ...before.snapshot, endMs: after.snapshot.endMs },
-    });
+    const after = await cards.findOne({ _id });
+    expect(after?.snapshot.endMs).toBeLessThan(copy.snapshot.endMs);
+    expect(after?.snapshot.textEs).toBe("Texto corregido.");
+    expect(after?.srs).toEqual(copy.srs);
+    expect((await cards.findOne({ sourceRef: other }))?.snapshot).toEqual(copy.snapshot);
   });
 });

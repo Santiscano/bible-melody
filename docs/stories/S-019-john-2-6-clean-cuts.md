@@ -25,12 +25,12 @@ Then nothing of the next verse is heard, and its own last word is complete
 
 AC2 — Saved cards
 Given a verse already in the deck
-When its chapter is published again with corrected timings
-Then the card uses the new timings and keeps its progress
+When its chapter is published again with corrections
+Then the card uses the corrected timings and translation, and keeps its progress
 
 AC3 — Verses the version omits
 Given a verse the BSB leaves empty on purpose (John 5:4)
-Then it is skipped without renumbering, and any other empty verse stops the ingestion
+Then it is skipped without renumbering, the Reader says so, and any other empty verse stops the ingestion
 
 AC4 — Content
 Given John 2 to 6
@@ -61,3 +61,7 @@ Then each chapter passes `pnpm content check` and can be opened from the home pa
 - Follow-up for S-014: the home page sorts chapters as text, so John 10 would come before John 2.
 
 ## Review
+### code-reviewer (2026-12-17): APPROVE
+- Minor findings and nits fixed afterwards by the orchestrator, with tests: corrected translations reach saved cards; five Spanish corrections (3:10, 5:33, 6:2, 6:6, 6:14); limits never pass the end of the recording; a note for omitted verses.
+- The reviewer read the Spanish of the 232 new verses against the English. This does not replace the human review.
+- Deferred to S-018: an index on `sourceRef.chapterId` for the card update (harmless with one user).

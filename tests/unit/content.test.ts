@@ -169,6 +169,36 @@ describe("S-019 AC1 verse limits follow the real silences", () => {
     const [a, b] = snapToSilence(two, heard);
     expect([a.endMs, b.startMs]).toEqual([2000, 2750]);
   });
+  it.each<[string, [number, number][], number]>([
+    [
+      "a longer pause far before",
+      [
+        [2200, 2620],
+        [2800, 2950],
+      ],
+      2950,
+    ],
+    [
+      "a nearer but tiny one",
+      [
+        [2000, 2750],
+        [2860, 2950],
+      ],
+      2750,
+    ],
+  ])("is not misled by %s", (_, pauses, expected) => {
+    const heard = levels(6000, [0, 800], ...pauses, [4900, 6000]);
+    expect(snapToSilence(two, heard)[1].startMs).toBe(expected);
+  });
+  it("does not take the gap inside a word for a pause", () => {
+    const [a, b] = snapToSilence(two, levels(6000, [0, 800], [2920, 2960], [4900, 6000]));
+    expect([a.endMs, b.startMs]).toEqual([2920, 2920]);
+  });
+  it("never ends the last verse after the recording", () => {
+    const late = [two[0], timing("b", 3100, 6080)];
+    expect(snapToSilence(late, levels(6000, [0, 800], [2500, 2950]))[1].endMs).toBe(6000);
+    expect(snapToSilence(late, levels(6000, [2500, 2950], [5700, 6000]))[1].endMs).toBe(5700);
+  });
   it("ignores a pause that comes after the first word of the verse", () => {
     const heard = levels(6000, [0, 800], [3300, 3900], [4900, 6000]);
     const [a, b] = snapToSilence(two, heard);

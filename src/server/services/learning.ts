@@ -1,5 +1,4 @@
 import "server-only";
-import { clipBounds } from "@/lib/sync";
 import {
   GradeCardInput,
   MineVerseInput,
@@ -10,6 +9,7 @@ import {
 } from "@/schemas/learning";
 import { buildQueue, startOfDay } from "../domain/queue";
 import { newSrs, previewMinutes, reviewCard } from "../domain/scheduler";
+import { verseSnapshot } from "../domain/snapshot";
 import {
   countReviewsSince,
   findCard,
@@ -35,19 +35,11 @@ export async function mineVerse(input: unknown, now: Date): Promise<MineResult> 
   const index = chapter?.verses.findIndex((v) => v.ref === verseRef) ?? -1;
   if (!chapter || index < 0) return { ok: false, code: "verse_not_found" };
 
-  const { n, textEn, textEs, phrasePairs } = chapter.verses[index];
   const created = await insertCardOnce({
     userId: OWNER_ID,
     kind: "verse",
     sourceRef: { chapterId, verseRef },
-    snapshot: {
-      title: `${chapter.title}:${n}`,
-      textEn,
-      textEs,
-      phrasePairs,
-      ...clipBounds(chapter.verses, index),
-      audioUrl: chapter.audio.url,
-    },
+    snapshot: verseSnapshot(chapter, index),
     srs: newSrs(now),
     createdAt: now,
     suspended: false,

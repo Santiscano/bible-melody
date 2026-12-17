@@ -1,0 +1,109 @@
+import "server-only";
+import { clipBounds } from "@/lib/sync";
+import {
+  GradeCardInput,
+  MineVerseInput,
+  type GradeResult,
+  type LearningConfig,
+  type MineResult,
+  type ReviewCard,
+} from "@/schemas/learning";
+import { buildQueue, startOfDay } from "../domain/queue";
+import { newSrs, previewMinutes, reviewCard } from "../domain/scheduler";
+import {
+  countReviewsSince,
+  findCard,
+  findDueCards,
+  findNextDueAt,
+  insertCardOnce,
+  insertReviewLog,
+  updateSrs,
+  type StoredCard,
+} from "../repositories/cards";
+import { findChapter } from "../repositories/chapters";
+import { getLearningConfig } from "../repositories/config";
+import { OWNER_ID } from "./user";
+
+/** A card due again within this time comes back in the same session. */
+const SAME_SESSION_MS = 20 * 60_000;
+
+export async function mineVerse(input: unknown, now: Date): Promise<MineResult> {
+  const parsed = MineVerseInput.safeParse(input);
+  if (!parsed.success) return { ok: false, code: "invalid_input" };
+  const { chapterId, verseRef } = parsed.data;
+  const chapter = await findChapter(chapterId);
+  const index = chapter?.verses.findIndex((v) => v.ref === verseRef) ?? -1;
+  if (!chapter || index < 0) return { ok: false, code: "verse_not_found" };
+
+  const { n, textEn, textEs, phrasePairs } = chapter.verses[index];
+  const created = await insertCardOnce({
+    userId: OWNER_ID,
+    kind: "verse",
+    sourceRef: { chapterId, verseRef },
+    snapshot: {
+      title: `${chapter.title}:${n}`,
+      textEn,
+      textEs,
+      phrasePairs,
+      ...clipBounds(chapter.verses, index),
+      audioUrl: chapter.audio.url,
+    },
+    srs: newSrs(now),
+    createdAt: now,
+    suspended: false,
+  });
+  return { ok: true, created };
+}
+
+export async function getReviewSession(now: Date): Promise<{
+  cards: ReviewCard[];
+  hasCards: boolean;
+  nextReviewMinutes: number | null;
+}> {
+  const [cfg, due, today, nextDueAt] = await Promise.all([
+    getLearningConfig(),
+    findDueCards(OWNER_ID, now),
+    countReviewsSince(OWNER_ID, startOfDay(now)),
+    findNextDueAt(OWNER_ID),
+  ]);
+  return {
+    cards: buildQueue(due, cfg, today).map((c) => toReviewCard(c, now, cfg)),
+    hasCards: nextDueAt !== null,
+    nextReviewMinutes: minutesUntil(nextDueAt, now),
+  };
+}
+
+export async function gradeCard(input: unknown, now: Date): Promise<GradeResult> {
+  const parsed = GradeCardInput.safeParse(input);
+  if (!parsed.success) return { ok: false, code: "invalid_input" };
+  const { cardId, expectedReps, rating, hintUsed, elapsedMs } = parsed.data;
+
+  const card = await findCard(OWNER_ID, cardId);
+  if (!card || card.srs.fsrs.reps !== expectedReps) return { ok: false, code: "stale_card" };
+  const cfg = await getLearningConfig();
+  const { srs, log } = reviewCard(card.srs, rating, hintUsed, now, cfg);
+  if (!(await updateSrs(card, srs))) return { ok: false, code: "stale_card" };
+  await insertReviewLog({ ...log, cardId, userId: OWNER_ID, reviewedAt: now, elapsedMs });
+
+  const soon = srs.dueAt.getTime() - now.getTime() <= SAME_SESSION_MS;
+  return {
+    ok: true,
+    repeat: soon ? toReviewCard({ ...card, srs }, srs.dueAt, cfg) : null,
+    nextReviewMinutes: minutesUntil(await findNextDueAt(OWNER_ID), now),
+  };
+}
+
+function minutesUntil(date: Date | null, now: Date): number | null {
+  return date && date > now ? Math.ceil((date.getTime() - now.getTime()) / 60_000) : null;
+}
+
+function toReviewCard(card: StoredCard, now: Date, cfg: LearningConfig): ReviewCard {
+  return {
+    id: card._id.toHexString(),
+    verseRef: card.sourceRef.verseRef,
+    reps: card.srs.fsrs.reps,
+    stage: card.srs.stage,
+    snapshot: card.snapshot,
+    preview: previewMinutes(card.srs, now, cfg),
+  };
+}

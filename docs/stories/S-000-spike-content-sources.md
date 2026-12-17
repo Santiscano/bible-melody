@@ -2,7 +2,7 @@
 id: S-000
 title: "Spike: validate Bible version, audio source, timings and licenses"
 type: spike
-status: approved
+status: in-review
 size: M
 epic: Foundations
 depends_on: []
@@ -254,5 +254,9 @@ Exact text. Show it in the Reader, next to or below the chapter, and on a credit
 Bible Brain: no request drafted. Wait for the key, then check the rights of the specific fileset.
 
 ## Handoffs
+### orchestrator — 2026-12-17
+- Gate 2 delegated by the owner. T1–T3 and T6–T7 were run by the orchestrator instead of their owner agents.
+- Results: `docs/research/content-sources.md`, `docs/research/level-check.md`, ADR-0003.
+- Open: nobody has listened to the chapter; Bible Brain key pending; ADR-0003 needs the owner's confirmation.
 
 ## Review

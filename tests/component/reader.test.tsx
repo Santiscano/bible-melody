@@ -1,0 +1,137 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Reader } from "@/components/player/Reader";
+import type { ChapterView } from "@/schemas/content";
+import { chapter as doc, version } from "../helpers/fixtures";
+import { fakeMedia } from "../helpers/media";
+
+const view: ChapterView = {
+  id: doc._id,
+  title: doc.title,
+  versionName: version.name,
+  audio: doc.audio,
+  attributions: [version.attribution, doc.audio.attribution],
+  verses: doc.verses,
+  minedRefs: ["JHN.1.3"],
+};
+const mine = vi.fn();
+let media: ReturnType<typeof fakeMedia>;
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const current = () =>
+  document.querySelector('[aria-current="true"]')?.getAttribute("data-ref") ?? null;
+
+beforeEach(() => {
+  media = fakeMedia();
+  Element.prototype.scrollIntoView = vi.fn();
+  mine.mockReset().mockResolvedValue({ ok: true, created: true });
+  render(<Reader chapter={view} mineVerse={mine} />);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("S-005 reader playback", () => {
+  it("AC1 marks the verse being narrated", () => {
+    expect(current()).toBeNull();
+    media.at(1200);
+    expect(current()).toBe("JHN.1.1");
+    media.at(3600);
+    expect(current()).toBe("JHN.1.2");
+  });
+  it("AC2 moves with next, previous and by choosing a verse", async () => {
+    media.at(1200);
+    await userEvent.click(button("Versículo siguiente"));
+    expect(media.nowMs()).toBe(3350);
+    media.at(3600);
+    await userEvent.click(button("Versículo anterior"));
+    expect(media.nowMs()).toBe(850);
+    await userEvent.click(button("Escuchar versículo 3"));
+    expect(media.nowMs()).toBe(5850);
+    expect(media.play).toHaveBeenCalled();
+  });
+  it("AC3 replays the verse while repeat is on", async () => {
+    media.at(3600);
+    await userEvent.click(button("Repetir versículo"));
+    expect(button("Repetir versículo").getAttribute("aria-pressed")).toBe("true");
+    media.at(5760);
+    expect(media.nowMs()).toBe(3350);
+    await userEvent.click(button("Repetir versículo"));
+    media.at(5760);
+    expect(media.nowMs()).toBe(5760);
+  });
+  it("AC3 moves the repetition to the verse chosen afterwards", async () => {
+    media.at(3600);
+    await userEvent.click(button("Repetir versículo"));
+    await userEvent.click(button("Versículo siguiente"));
+    media.at(8260);
+    expect(media.nowMs()).toBe(5850);
+  });
+  it("AC4 starts at 0.75 and changes speed", async () => {
+    expect(media.audio().playbackRate).toBe(0.75);
+    await userEvent.click(screen.getByRole("radio", { name: "0,9×" }));
+    expect(media.audio().playbackRate).toBe(0.9);
+  });
+  it("AC5 shows text, audio and AI translation attributions", () => {
+    for (const text of [version.attribution, doc.audio.attribution, /generada con IA/]) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+  });
+  it("supports the keyboard", async () => {
+    media.at(1200);
+    await userEvent.keyboard("{ArrowRight}");
+    expect(media.nowMs()).toBe(3350);
+    await userEvent.keyboard(" ");
+    expect(media.pause).toHaveBeenCalled();
+  });
+});
+
+describe("S-006 toggles", () => {
+  it("AC1 hides and restores Spanish", async () => {
+    expect(screen.queryByText("salió temprano.")).toBeTruthy();
+    await userEvent.click(button("Español"));
+    expect(screen.queryByText("salió temprano.")).toBeNull();
+    await userEvent.click(button("Español"));
+    expect(screen.queryByText("salió temprano.")).toBeTruthy();
+  });
+  it("AC2 hides English without stopping the audio", async () => {
+    await userEvent.click(button("Reproducir"));
+    media.pause.mockClear();
+    await userEvent.click(button("Inglés"));
+    expect(screen.queryByText("left early.")).toBeNull();
+    expect(media.pause).not.toHaveBeenCalled();
+  });
+  it("AC3 highlights the matching Spanish phrase", async () => {
+    await userEvent.click(button("left early."));
+    expect(screen.getByText("salió temprano.").getAttribute("data-active")).toBe("true");
+    expect(screen.getByText("El barco pequeño").getAttribute("data-active")).toBe("false");
+  });
+});
+
+describe("S-007 mining", () => {
+  const verse = (n: number) =>
+    within(document.querySelector(`[data-ref="JHN.1.${n}"]`) as HTMLElement);
+  it("AC1 adds the verse and shows it as added", async () => {
+    await userEvent.click(button("Agregar al mazo el versículo 2"));
+    expect(mine).toHaveBeenCalledWith({ chapterId: "TEST:JHN.1", verseRef: "JHN.1.2" });
+    expect(await verse(2).findByText("En tu mazo")).toBeTruthy();
+  });
+  it("AC2 shows verses that were already in the deck", () => {
+    expect(verse(3).getByText("En tu mazo")).toBeTruthy();
+    expect(verse(3).queryByRole("button", { name: /Agregar/ })).toBeNull();
+  });
+  it.each([
+    [
+      "a rejected result",
+      () => mine.mockResolvedValue({ ok: false, code: "verse_not_found" }),
+      /ya no existe/,
+    ],
+    ["a network failure", () => mine.mockRejectedValue(new Error("offline")), /Revisa la conexión/],
+  ])("AC3 explains %s and keeps the button", async (_name, arrange, message) => {
+    arrange();
+    await userEvent.click(button("Agregar al mazo el versículo 1"));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(button("Agregar al mazo el versículo 1")).toBeTruthy();
+  });
+});

@@ -1,0 +1,110 @@
+import { z } from "zod";
+import { PhrasePair } from "./content";
+
+export const Stage = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+export const Rating = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
+
+/** Our own copy of the FSRS card, so stored documents do not depend on the library's field names. */
+export const FsrsState = z.object({
+  stability: z.number(),
+  difficulty: z.number(),
+  scheduledDays: z.number(),
+  learningSteps: z.number(),
+  reps: z.number().int(),
+  lapses: z.number().int(),
+  state: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  lastReviewAt: z.date().nullable(),
+});
+
+export const Srs = z.object({
+  stage: Stage,
+  fsrs: FsrsState,
+  dueAt: z.date(),
+  consecutiveAgain: z.number().int(),
+  lastRatings: z.array(Rating).max(3),
+  mastered: z.boolean(),
+});
+
+export const CardDoc = z.object({
+  userId: z.string(),
+  kind: z.literal("verse"),
+  sourceRef: z.object({ chapterId: z.string(), verseRef: z.string() }),
+  snapshot: z.object({
+    title: z.string(),
+    textEn: z.string(),
+    textEs: z.string(),
+    phrasePairs: z.array(PhrasePair),
+    startMs: z.number().int(),
+    endMs: z.number().int(),
+    audioUrl: z.string(),
+  }),
+  srs: Srs,
+  createdAt: z.date(),
+  suspended: z.boolean(),
+});
+
+export const ReviewLogDoc = z.object({
+  cardId: z.string(),
+  userId: z.string(),
+  reviewedAt: z.date(),
+  rating: Rating,
+  stageAtReview: Stage,
+  hintUsed: z.boolean(),
+  wasNew: z.boolean(),
+  elapsedMs: z.number().int().nonnegative(),
+});
+
+export const LearningConfig = z.object({
+  promote1to2MinStabilityDays: z.number().positive().default(7),
+  promote2to3MinStabilityDays: z.number().positive().default(21),
+  promoteRequiredRecentGood: z.number().int().positive().max(3).default(2),
+  demoteConsecutiveAgain: z.number().int().positive().default(2),
+  masteredMinStabilityDays: z.number().positive().default(60),
+  newPerDay: z.number().int().nonnegative().default(10),
+  maxReviewsPerDay: z.number().int().nonnegative().default(100),
+  desiredRetention: z.number().min(0.7).max(0.99).default(0.9),
+});
+
+export const MineVerseInput = z.object({
+  chapterId: z.string().regex(/^[A-Z0-9]+:[A-Z0-9]{3}\.\d+$/),
+  verseRef: z.string().regex(/^[A-Z0-9]{3}\.\d+\.\d+$/),
+});
+
+export const GradeCardInput = z.object({
+  cardId: z.string().regex(/^[a-f0-9]{24}$/),
+  /** Reviews the client had seen. Rejects a second grade sent from a stale screen. */
+  expectedReps: z.number().int().nonnegative(),
+  rating: Rating,
+  hintUsed: z.boolean(),
+  elapsedMs: z.number().int().nonnegative().max(86_400_000),
+});
+
+export type Stage = z.infer<typeof Stage>;
+export type Rating = z.infer<typeof Rating>;
+export type FsrsState = z.infer<typeof FsrsState>;
+export type Srs = z.infer<typeof Srs>;
+export type CardDoc = z.infer<typeof CardDoc>;
+export type ReviewLogDoc = z.infer<typeof ReviewLogDoc>;
+export type LearningConfig = z.infer<typeof LearningConfig>;
+export type MineVerseInput = z.infer<typeof MineVerseInput>;
+export type GradeCardInput = z.infer<typeof GradeCardInput>;
+
+/** What the review screen receives. Plain data, safe to pass to the client. */
+export type ReviewCard = {
+  id: string;
+  verseRef: string;
+  reps: number;
+  stage: Stage;
+  snapshot: CardDoc["snapshot"];
+  /** Next interval in minutes for each rating, shown on the grade buttons. */
+  preview: Record<Rating, number>;
+};
+
+export type MineResult =
+  | { ok: true; created: boolean }
+  | { ok: false; code: "invalid_input" | "verse_not_found" | "server_error" };
+
+export type GradeResult =
+  /** `repeat` is set when the card is due again within the same session. */
+  | { ok: true; repeat: ReviewCard | null; nextReviewMinutes: number | null }
+  | { ok: false; code: "invalid_input" | "stale_card" | "server_error" };

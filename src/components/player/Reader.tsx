@@ -1,0 +1,288 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { es } from "@/i18n/es";
+import { clipBounds, currentVerseIndex } from "@/lib/sync";
+import type { ChapterView } from "@/schemas/content";
+import type { MineResult, MineVerseInput } from "@/schemas/learning";
+import { Icon } from "./icons";
+import { DEFAULT_SPEED, SpeedPicker, type Speed } from "./SpeedPicker";
+import { VerseItem } from "./VerseItem";
+
+type Props = { chapter: ChapterView; mineVerse: (input: MineVerseInput) => Promise<MineResult> };
+
+export function Reader({ chapter, mineVerse }: Props) {
+  const { verses } = chapter;
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  /** Verse being repeated, or null. A ref because the animation loop reads it on every frame. */
+  const repeating = useRef<number | null>(null);
+  /** Verse we jumped to: stays current during the short lead-in before its first word. */
+  const jumpedTo = useRef<number | null>(null);
+
+  const [index, setIndex] = useState(-1);
+  const [playing, setPlaying] = useState(false);
+  const [repeat, setRepeat] = useState(false);
+  const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
+  const [showEn, setShowEn] = useState(true);
+  const [showEs, setShowEs] = useState(true);
+  const [mined, setMined] = useState<ReadonlySet<string>>(() => new Set(chapter.minedRefs));
+  const [saving, setSaving] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const [audioFailed, setAudioFailed] = useState(false);
+
+  const play = useCallback(() => {
+    // A rejected play() (autoplay rules, a quick pause) leaves the button on "Reproducir".
+    audioRef.current?.play().catch(() => {});
+  }, []);
+
+  const seek = useCallback(
+    (target: number) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      audio.currentTime = clipBounds(verses, target).startMs / 1000;
+      jumpedTo.current = target;
+      setIndex(target);
+    },
+    [verses],
+  );
+
+  const goTo = useCallback(
+    (target: number) => {
+      const next = Math.min(Math.max(target, 0), verses.length - 1);
+      if (repeating.current !== null) repeating.current = next;
+      seek(next);
+      play();
+    },
+    [play, seek, verses.length],
+  );
+
+  const tick = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const time = audio.currentTime * 1000;
+    if (repeating.current !== null && time >= clipBounds(verses, repeating.current).endMs) {
+      seek(repeating.current);
+      return;
+    }
+    const target = jumpedTo.current;
+    if (target !== null && time < verses[target].startMs) return;
+    jumpedTo.current = null;
+    setIndex((previous) => currentVerseIndex(verses, time, previous));
+
+    const now = verses[currentVerseIndex(verses, time)];
+    const progress = now ? Math.min(1, (time - now.startMs) / (now.endMs - now.startMs)) : 0;
+    listRef.current?.style.setProperty("--progress", String(progress));
+  }, [seek, verses]);
+
+  useEffect(() => {
+    if (!playing) return;
+    let frame = requestAnimationFrame(function loop() {
+      tick();
+      frame = requestAnimationFrame(loop);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [playing, tick]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.defaultPlaybackRate = speed;
+    audio.playbackRate = speed;
+  }, [speed]);
+
+  // Next.js keeps the page mounted but hidden after navigating: stop the sound then.
+  useEffect(() => {
+    const audio = audioRef.current;
+    return () => audio?.pause();
+  }, []);
+
+  useEffect(() => {
+    if (index < 0 || !playing) return;
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    listRef.current?.children[index]?.scrollIntoView({
+      block: "center",
+      behavior: calm ? "auto" : "smooth",
+    });
+  }, [index, playing]);
+
+  const togglePlay = useCallback(() => {
+    if (audioRef.current?.paused) play();
+    else audioRef.current?.pause();
+  }, [play]);
+
+  const toggleRepeat = useCallback(() => {
+    const on = repeating.current === null;
+    repeating.current = on ? Math.max(index, 0) : null;
+    setRepeat(on);
+  }, [index]);
+
+  const mine = useCallback(
+    async (target: number) => {
+      const verse = verses[target];
+      if (!verse || saving) return;
+      setSaving(verse.ref);
+      setMessage("");
+      const result = await mineVerse({ chapterId: chapter.id, verseRef: verse.ref }).catch(
+        (): MineResult => ({ ok: false, code: "server_error" }),
+      );
+      setSaving(null);
+      if (result.ok) {
+        setMined((refs) => new Set(refs).add(verse.ref));
+        setMessage(es.player.nowAdded(verse.n));
+      } else {
+        setMessage(es.errors[result.code]);
+      }
+    },
+    [chapter.id, mineVerse, saving, verses],
+  );
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const onControl =
+        event.target instanceof Element && event.target.closest("button, a, input, summary");
+      const actions: Record<string, () => void> = {
+        " ": togglePlay,
+        ArrowLeft: () => goTo(index - 1),
+        ArrowRight: () => goTo(index + 1),
+        r: toggleRepeat,
+        e: () => setShowEn((v) => !v),
+        s: () => setShowEs((v) => !v),
+        a: () => void mine(index),
+      };
+      const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+      // Space activates a focused button, and arrows move between radio options.
+      if (!action || (onControl && event.key === " ")) return;
+      if (event.target instanceof HTMLInputElement && event.key.startsWith("Arrow")) return;
+      event.preventDefault();
+      action();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [goTo, index, mine, togglePlay, toggleRepeat]);
+
+  const round =
+    "flex size-11 items-center justify-center rounded-full hover:bg-mist aria-pressed:bg-ink aria-pressed:text-paper";
+  const pill =
+    "min-h-11 rounded-full px-3 text-sm aria-pressed:bg-mist aria-pressed:font-semibold not-aria-pressed:line-through not-aria-pressed:opacity-70";
+
+  return (
+    <>
+      <audio
+        ref={audioRef}
+        src={chapter.audio.url}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onTimeUpdate={tick}
+        onEnded={() => {
+          if (repeating.current !== null) goTo(repeating.current);
+        }}
+        onError={() => setAudioFailed(true)}
+      />
+      <header className="mx-auto w-full max-w-5xl px-4 pt-8 pb-4 sm:px-6">
+        <h1 className="font-reading text-4xl font-semibold text-ink sm:text-5xl">
+          {chapter.title}
+        </h1>
+        <p className="mt-2 text-olive" lang="en">
+          {chapter.versionName}
+        </p>
+        {audioFailed && (
+          <p role="alert" className="mt-4 font-semibold">
+            {es.player.audioError}
+          </p>
+        )}
+      </header>
+      <ol ref={listRef} className="mx-auto w-full max-w-5xl px-1 sm:px-4">
+        {verses.map((verse, i) => (
+          <VerseItem
+            key={verse.ref}
+            verse={verse}
+            index={i}
+            current={i === index}
+            mined={mined.has(verse.ref)}
+            saving={saving === verse.ref}
+            showEn={showEn}
+            showEs={showEs}
+            onListen={goTo}
+            onMine={mine}
+          />
+        ))}
+      </ol>
+      <footer className="mx-auto w-full max-w-5xl px-4 pt-10 pb-56 text-sm leading-relaxed text-olive sm:px-6 sm:pb-40">
+        <h2 className="font-semibold text-ink">{es.player.sources}</h2>
+        {chapter.attributions.map((text) => (
+          <p key={text} className="mt-2 max-w-[75ch]">
+            {text}
+          </p>
+        ))}
+        <p className="mt-2 max-w-[75ch]">{es.player.aiTranslation}</p>
+        <p className="mt-6 hidden max-w-[75ch] sm:block">{es.player.shortcuts}</p>
+      </footer>
+      <section
+        aria-label={es.player.controls}
+        className="fixed inset-x-0 bottom-0 border-t border-ink/15 bg-paper pb-[env(safe-area-inset-bottom)]"
+      >
+        <p role="status" className="px-4 text-center text-sm font-semibold not-empty:pt-2">
+          {message}
+        </p>
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-5 gap-y-1 px-2 py-2 sm:justify-between sm:px-6">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              className={round}
+              aria-label={es.player.previous}
+              onClick={() => goTo(index - 1)}
+            >
+              <Icon name="previous" />
+            </button>
+            <button
+              type="button"
+              aria-label={playing ? es.player.pause : es.player.play}
+              onClick={togglePlay}
+              className="flex size-14 items-center justify-center rounded-full bg-lamp text-night hover:brightness-95"
+            >
+              <Icon name={playing ? "pause" : "play"} />
+            </button>
+            <button
+              type="button"
+              className={round}
+              aria-label={es.player.next}
+              onClick={() => goTo(index + 1)}
+            >
+              <Icon name="next" />
+            </button>
+            <button
+              type="button"
+              className={round}
+              aria-label={es.player.repeat}
+              aria-pressed={repeat}
+              onClick={toggleRepeat}
+            >
+              <Icon name="repeat" />
+            </button>
+          </div>
+          <SpeedPicker value={speed} onChange={setSpeed} />
+          <div className="flex gap-1">
+            <button
+              type="button"
+              className={pill}
+              aria-pressed={showEn}
+              onClick={() => setShowEn(!showEn)}
+            >
+              {es.player.english}
+            </button>
+            <button
+              type="button"
+              className={pill}
+              aria-pressed={showEs}
+              onClick={() => setShowEs(!showEs)}
+            >
+              {es.player.spanish}
+            </button>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,143 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { getDb } from "@/server/db/client";
+import { ensureIndexes } from "@/server/db/indexes";
+import { publishChapter } from "@/server/repositories/chapters";
+import { getChapterView } from "@/server/services/content";
+import { getReviewSession, gradeCard, mineVerse } from "@/server/services/learning";
+import { chapter, version } from "../helpers/fixtures";
+import { setupTestDb } from "../helpers/db";
+
+setupTestDb();
+const now = new Date("2026-01-10T12:00:00Z");
+const later = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+const verse = (n: number) => ({ chapterId: chapter._id, verseRef: `JHN.1.${n}` });
+const count = async (name: string) => (await getDb()).collection(name).countDocuments();
+
+beforeEach(() => publishChapter(version, chapter));
+
+describe("S-001 AC4 indexes", () => {
+  it("is idempotent and creates the ADR-0008 indexes", async () => {
+    await ensureIndexes();
+    const indexes = await (await getDb()).collection("cards").indexes();
+    expect(indexes).toContainEqual(expect.objectContaining({ key: { userId: 1, "srs.dueAt": 1 } }));
+    expect(indexes).toContainEqual(
+      expect.objectContaining({
+        key: { userId: 1, "sourceRef.chapterId": 1, "sourceRef.verseRef": 1 },
+        unique: true,
+      }),
+    );
+  });
+});
+
+describe("S-007 mine a verse", () => {
+  it("AC1 creates a stage 1 card with a snapshot", async () => {
+    expect(await mineVerse(verse(2), now)).toEqual({ ok: true, created: true });
+    const card = await (await getDb()).collection("cards").findOne({});
+    const v = chapter.verses[1];
+    expect(card).toMatchObject({
+      kind: "verse",
+      srs: { stage: 1 },
+      snapshot: {
+        title: "Juan 1:2",
+        textEn: v.textEn,
+        textEs: v.textEs,
+        audioUrl: chapter.audio.url,
+      },
+    });
+    // The clip is padded but stays between the neighbouring verses.
+    expect(card?.snapshot).toMatchObject({ startMs: 3350, endMs: 5750 });
+    expect((await getChapterView(chapter._id))?.minedRefs).toEqual(["JHN.1.2"]);
+  });
+  it("AC2 keeps one card when mined twice, even at the same time", async () => {
+    const results = await Promise.all([mineVerse(verse(1), now), mineVerse(verse(1), now)]);
+    expect(results.every((r) => r.ok)).toBe(true);
+    expect(results.filter((r) => r.ok && r.created)).toHaveLength(1);
+    expect(await count("cards")).toBe(1);
+  });
+  it("AC2 does not reset a card that was already reviewed", async () => {
+    await mineVerse(verse(1), now);
+    const [card] = (await getReviewSession(now)).cards;
+    await gradeCard(
+      { cardId: card.id, expectedReps: 0, rating: 3, hintUsed: false, elapsedMs: 1 },
+      now,
+    );
+    await mineVerse(verse(1), later(1));
+    const doc = await (await getDb()).collection("cards").findOne({});
+    expect(doc?.srs.fsrs.reps).toBe(1);
+  });
+  it("AC3 rejects unknown verses and malformed input", async () => {
+    expect(await mineVerse(verse(99), now)).toEqual({ ok: false, code: "verse_not_found" });
+    expect(await mineVerse({ chapterId: { $ne: "" }, verseRef: "x" }, now)).toEqual({
+      ok: false,
+      code: "invalid_input",
+    });
+    expect(await count("cards")).toBe(0);
+  });
+});
+
+describe("S-009 review session", () => {
+  const grade = (card: { id: string; reps: number }, rating: number, at = now) =>
+    gradeCard(
+      { cardId: card.id, expectedReps: card.reps, rating, hintUsed: false, elapsedMs: 900 },
+      at,
+    );
+
+  it("AC4 stores the schedule and one log, and returns the card when it is due again soon", async () => {
+    await mineVerse(verse(1), now);
+    const [card] = (await getReviewSession(now)).cards;
+    expect(card).toMatchObject({ stage: 1, reps: 0, verseRef: "JHN.1.1" });
+    const result = await grade(card, 3);
+    expect(result).toMatchObject({
+      ok: true,
+      repeat: { id: card.id, reps: 1 },
+      nextReviewMinutes: 10,
+    });
+    const log = await (await getDb()).collection("review_logs").findOne({});
+    expect(log).toMatchObject({
+      rating: 3,
+      stageAtReview: 1,
+      hintUsed: false,
+      wasNew: true,
+      elapsedMs: 900,
+    });
+    expect((await getReviewSession(now)).cards).toEqual([]);
+    expect((await getReviewSession(later(60))).cards).toHaveLength(1);
+  });
+  it("AC4 does not repeat a card scheduled for another day", async () => {
+    await mineVerse(verse(1), now);
+    const [card] = (await getReviewSession(now)).cards;
+    expect(await grade(card, 4)).toMatchObject({ ok: true, repeat: null });
+  });
+  it("AC6 stores only the first of two grades from the same screen", async () => {
+    await mineVerse(verse(1), now);
+    const [card] = (await getReviewSession(now)).cards;
+    const results = await Promise.all([grade(card, 3), grade(card, 1)]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.find((r) => !r.ok)).toEqual({ ok: false, code: "stale_card" });
+    expect(await count("review_logs")).toBe(1);
+  });
+  it("applies the daily limit of new cards and the stored configuration", async () => {
+    for (const n of [1, 2, 3]) await mineVerse(verse(n), later(n));
+    await (
+      await getDb()
+    )
+      .collection<{ _id: string; value: unknown }>("app_config")
+      .insertOne({ _id: "learning", value: { newPerDay: 2 } });
+    const t = later(10);
+    const first = (await getReviewSession(t)).cards;
+    expect(first.map((c) => c.verseRef)).toEqual(["JHN.1.1", "JHN.1.2"]);
+    await grade(first[0], 4, t);
+    expect((await getReviewSession(t)).cards.map((c) => c.verseRef)).toEqual(["JHN.1.2"]);
+  });
+  it("rejects invalid grades and unknown cards", async () => {
+    expect(await grade({ id: "zz", reps: 0 }, 3)).toEqual({ ok: false, code: "invalid_input" });
+    expect(await grade({ id: "a".repeat(24), reps: 0 }, 9)).toEqual({
+      ok: false,
+      code: "invalid_input",
+    });
+    expect(await grade({ id: "a".repeat(24), reps: 0 }, 3)).toEqual({
+      ok: false,
+      code: "stale_card",
+    });
+  });
+});

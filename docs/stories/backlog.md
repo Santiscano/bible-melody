@@ -6,24 +6,24 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 ## Epic 0 — Foundations
 | ID | Title | Type | Status |
 |----|-------|------|--------|
-| S-000 | Spike: validate Bible version, audio source, timings and licenses | spike | approved |
-| S-001 | Scaffold Next.js app + MongoDB Atlas connection + content scripts folder, local run, CI | chore | seed |
-| S-002 | Ingest John 1 text (chosen version) with provenance | feature | seed |
-| S-003 | Ingest John 1 audio location (ADR: provider URL vs object storage) + verse timings | feature | seed |
-| S-004 | Spanish mirror translation of John 1 with phrase pairs | feature | seed |
+| S-000 | Spike: validate Bible version, audio source, timings and licenses | spike | in-review |
+| S-001 | Scaffold Next.js app + MongoDB Atlas connection + content scripts folder, local run, CI | chore | in-review |
+| S-002 | Ingest John 1 text (chosen version) with provenance | feature | in-review |
+| S-003 | Ingest John 1 audio location (ADR: provider URL vs object storage) + verse timings | feature | in-review |
+| S-004 | Spanish mirror translation of John 1 with phrase pairs | feature | in-review |
 
 ## Epic 1 — Reader (input)
 | ID | Title | Type | Status |
 |----|-------|------|--------|
-| S-005 | Reader: play John 1 with EN verse highlight, prev/next, repeat verse, speed | feature | seed |
-| S-006 | Reader: ES line toggle, EN toggle, phrase-pair highlight | feature | seed |
-| S-007 | Mine a verse into the deck from the Reader | feature | seed |
+| S-005 | Reader: play John 1 with EN verse highlight, prev/next, repeat verse, speed | feature | in-review |
+| S-006 | Reader: ES line toggle, EN toggle, phrase-pair highlight | feature | in-review |
+| S-007 | Mine a verse into the deck from the Reader | feature | in-review |
 
 ## Epic 2 — Learn (SRS)
 | ID | Title | Type | Status |
 |----|-------|------|--------|
-| S-008 | Scheduler module: FSRS + stage ladder (pure, fully tested) | feature | seed |
-| S-009 | Review session UI: stage 1–3 cards, grading, daily queue | feature | seed |
+| S-008 | Scheduler module: FSRS + stage ladder (pure, fully tested) | feature | in-review |
+| S-009 | Review session UI: stage 1–3 cards, grading, daily queue | feature | in-review |
 | S-010 | Listening drill mode (auto-advance, no grading) | feature | seed |
 
 ## Epic 3 — Songs

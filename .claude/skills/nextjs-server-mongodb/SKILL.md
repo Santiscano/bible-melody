@@ -22,7 +22,7 @@ scripts/db/ensure-indexes.ts · scripts/db/backup.ts
 ```
 
 ## Rules
-- Every server module starts with `import "server-only"` (except scripts). Route handlers set `export const runtime = "nodejs"`.
+- Every server module starts with `import "server-only"` (except scripts). Route handlers must not export `runtime`: Cache Components rejects it and always uses Node.js.
 - Validate **all** inputs with Zod (`schema.parse`) at the edge (route handler / action). Validate documents read back from MongoDB in tests, not on every read.
 - Types come from `z.infer<typeof Schema>`; no duplicate hand-written interfaces.
 - Repositories are the only place that imports the driver. Services never build queries.

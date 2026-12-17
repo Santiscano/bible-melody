@@ -1,6 +1,6 @@
-# Bible English (nombre provisional)
+# Bible Melody
 
-App web personal para aprender inglés (A1→B1) escuchando la Biblia y canciones de adoración
+App web gratuita y de código abierto para aprender inglés (A1→B1) escuchando la Biblia y canciones de adoración
 en inglés, con texto sincronizado en inglés y español, y repaso espaciado por frases con
 desvanecimiento progresivo de apoyos (audio+EN+ES → audio+EN → solo audio).
 
@@ -8,15 +8,58 @@ Este repositorio se construye con **Agent-Driven Development (ADD)** usando Clau
 
 **Stack:** una sola app en Next.js (frontend y backend) + MongoDB Atlas (clúster gratuito). Ver `docs/adr/0008-nextjs-fullstack-mongodb.md`.
 
+## Usar la app en tu computador
+
+Necesitas Node 24 (`.nvmrc`) y pnpm. La app solo acepta conexiones de tu propio equipo.
+
+```powershell
+nvm use 24.24.0
+corepack enable pnpm
+pnpm install
+Copy-Item .env.example .env.local   # solo la primera vez, si no existe
+```
+
+Deja la base de datos abierta en una terminal (los datos quedan en `.data/`):
+
+```powershell
+pnpm db:local
+```
+
+Y la app en otra; después abre http://localhost:3000:
+
+```powershell
+pnpm build
+pnpm start
+```
+
+### Publicar el contenido
+
+Los textos, audios y traducciones no están en el repositorio.
+
+```powershell
+pnpm content ingest-text JHN.1    # texto BSB, dominio público
+pnpm content ingest-audio JHN.1   # grabación BSB, dominio público
+pnpm content align JHN.1          # sincroniza en tu equipo; tarda unos minutos
+pnpm content check JHN.1          # valida traducción y tiempos
+pnpm content publish JHN.1
+```
+
+`check` y `publish` necesitan `scripts/content/data/BSB/JHN.1/translation.json`, que hoy genera
+Claude Code con las reglas de `scripts/content/prompts/translate_v1.md`.
+
+### Comprobar cambios
+
+`pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm e2e` (la primera vez: `pnpm exec playwright install chromium`)
+
 ## Cómo arrancar el ecosistema
 
 1. Instala Claude Code y ábrelo en la raíz del repo (`claude`). Leerá `CLAUDE.md` automáticamente.
 2. Instala las skills oficiales de YouVersion Platform (verifica el comando actual en
    https://platform.youversion.com antes de ejecutarlo; el paquete publicado es `youversion/platform-skills`):
    ```bash
-   npx skills add youversion/platform-skills --agent claude-code
+   npx skills add youversion/platform-skills --agent claude-code   # requiere Node 22.20+
    ```
-3. Crea cuentas/llaves (no se suben al repo; van en `.env`):
+3. Crea cuentas/llaves (no se suben al repo; van en `.env.local`):
    - `YOUVERSION_APP_KEY` — https://platform.youversion.com
    - `BIBLE_BRAIN_API_KEY` — https://www.faithcomesbyhearing.com/bible-brain (si se usa como fuente de audio)
    - `ANTHROPIC_API_KEY` (traducción con LLM) y/u opcional `DEEPL_API_KEY`
@@ -56,41 +99,3 @@ al inicio mientras se sacan del backlog se puede utilizar el siguiente comando:
 > Nota sobre idioma: las instrucciones de agentes y la documentación técnica están en inglés
 > porque los modelos siguen instrucciones técnicas con más precisión en ese idioma y porque el
 > código estará en inglés. La interfaz para el estudiante estará en español.
-
-
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
-## Getting Started
-
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

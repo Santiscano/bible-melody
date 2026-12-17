@@ -1,0 +1,13 @@
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { Reader } from "@/components/player/Reader";
+import { getChapterView } from "@/server/services/content";
+import { mineVerseAction } from "./actions";
+
+export default async function ReadPage({ params }: PageProps<"/read/[version]/[chapter]">) {
+  await connection();
+  const { version, chapter } = await params;
+  const view = await getChapterView(`${version}:${chapter}`);
+  if (!view) notFound();
+  return <Reader key={view.id} chapter={view} mineVerse={mineVerseAction} />;
+}

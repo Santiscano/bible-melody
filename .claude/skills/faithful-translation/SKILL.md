@@ -28,7 +28,7 @@ Context provided: previous and next units (read-only, for pronouns/references), 
   "notes": "string|null"
 }
 ```
-`phrase_pairs` split the English into 2–6 meaningful chunks (clauses/phrases), in order, covering all of it.
+Stored in camelCase (`textEs`, `phrasePairs`). `phrasePairs` split the English into 1–6 meaningful chunks (clauses/phrases), in order, covering all of it.
 
 ## Validators (all must pass)
 1. Schema valid.
@@ -39,7 +39,7 @@ Context provided: previous and next units (read-only, for pronouns/references), 
 6. No forbidden patterns: brackets with explanations, "es decir", footnote markers.
 Fail → retry once with the validator error appended → still failing → review queue.
 
-## Glossary (`scripts/content/glossary.yaml`)
+## Glossary (`scripts/content/glossary.json`)
 Names (Jesus→Jesús, Moses→Moisés, John→Juan…), key terms (Lord→Señor, kingdom of God→reino de Dios…). Owner can edit.
 
 ## Fallback / cross-check

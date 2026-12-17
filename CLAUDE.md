@@ -55,7 +55,7 @@ Lifecycle of every change (details in `docs/workflow-add.md`):
 5. **The Spanish text translates the exact English text shown.** It is never a different Spanish Bible version. See `docs/adr/0004-translation-strategy.md`.
 6. **Audio and text must be the same version.** If the audio narrates version X, the text shown is version X.
 7. **Licensing is a first-class check.** Any new content source passes the `licensing-guardian` agent before use.
-8. **Secrets live in env vars only.** Never commit keys. See `.env.example` (to be created in S-001).
+8. **Secrets live in env vars only.** Never commit keys. See `.env.example`.
 9. **Small vertical slices.** Prefer a story that works end-to-end for one chapter over a layer built for the whole Bible.
 10. **Update docs in the same PR** when behavior, data model or decisions change.
 
@@ -63,7 +63,7 @@ Lifecycle of every change (details in `docs/workflow-add.md`):
 
 **One Next.js application** is the whole product: frontend and backend. No separate API service, no Python.
 
-- **Framework:** Next.js (App Router) + TypeScript `strict` + Tailwind. Package manager: pnpm. Runtime: Node.js (not Edge) for anything touching the DB.
+- **Framework:** Next.js (App Router) + TypeScript `strict` + Tailwind. Package manager: pnpm. Runtime: Node.js 24 (`.nvmrc`); Cache Components is on, so routes must not export `runtime`.
 - **Backend:** Next.js Route Handlers (`src/app/api/**/route.ts`) for HTTP endpoints and Server Actions for UI mutations. Server-only code lives in `src/server/` (marked `import "server-only"`).
 - **Database:** MongoDB Atlas **free cluster** (512 MB storage, ~100 ops/s). Official `mongodb` Node driver + **Zod** schemas as the single source of truth for document shapes and request validation.
 - **Storage budget rule:** MongoDB holds text, translations, timings and learning state only. **No audio, video or raw API dumps in MongoDB** (see ADR-0008).
@@ -121,7 +121,8 @@ Agents never spawn other agents. The main session (orchestrator) delegates and i
 - Commits: Conventional Commits, scope = area, story in footer (`Refs: S-012`).
 - Branches: `story/S-012-short-slug`.
 - Bible references use OSIS-style book codes (`JHN.3.16`) internally.
-- Times are integers in milliseconds (`start_ms`, `end_ms`).
+- Times are integers in milliseconds. Code and MongoDB use camelCase (`startMs`, `endMs`, `versionId`).
+- Next.js here differs from older versions: follow @AGENTS.md before writing Next.js code.
 - Per-area conventions: skills `nextjs-conventions`, `nextjs-server-mongodb`, `testing-conventions`.
 
 ## 8. Where to look

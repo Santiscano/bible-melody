@@ -1,26 +1,70 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --paper: #f3f6f7;
+  --mist: #e1e9eb;
+  --ink: #12323c;
+  --olive: #475b28;
+  --lamp: #ffd35c;
+  --lamp-soft: #fff0c2;
+  --night: #12262d;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #0f2229;
+    --mist: #1b343d;
+    --ink: #e6eef0;
+    --olive: #b9cc8f;
+    color-scheme: dark;
   }
 }
 
+@theme inline {
+  --color-paper: var(--paper);
+  --color-mist: var(--mist);
+  --color-ink: var(--ink);
+  --color-olive: var(--olive);
+  --color-lamp: var(--lamp);
+  --color-night: var(--night);
+  --font-sans: var(--font-atkinson), sans-serif;
+  --font-reading: var(--font-literata), serif;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+/* The verse being read is lit, and the light advances with the voice. */
+.verse[aria-current="true"] {
+  --ink: #12323c;
+  --olive: #475b28;
+  --mist: #f5dc94;
+  color: var(--ink);
+  background: linear-gradient(
+    90deg,
+    var(--lamp) calc(var(--progress, 0) * 100%),
+    var(--lamp-soft) calc(var(--progress, 0) * 100% + 10%)
+  );
+}
+
+.phrase {
+  border-radius: 0.2em;
+  text-decoration: underline transparent 2px;
+  text-underline-offset: 0.22em;
+}
+
+.phrase[data-active="true"] {
+  text-decoration-color: currentColor;
 }

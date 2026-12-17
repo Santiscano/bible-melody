@@ -29,17 +29,18 @@ Key ideas:
 
 ### Content scripts (`scripts/content/`)
 Idempotent commands keyed by chapter or song (`pnpm content <cmd>`):
-- `ingest-text --version EASY --chapter JHN.1` → verses with provenance (raw payload cached on disk).
-- `ingest-audio --version EASY --chapter JHN.1` → audio location (provider URL or uploaded to object storage).
-- `align --chapter JHN.1` → verse timings (provider timings if available, else forced alignment).
-- `translate --chapter JHN.1` → mirror translations + phrase pairs, `reviewed=false`.
+- `ingest-text JHN.1` → verses with provenance (raw payload cached on disk).
+- `ingest-audio JHN.1` → recording saved in `.data/audio/` (ADR-0009).
+- `align JHN.1` → verse timings (provider timings if available, else forced alignment).
+- `translation.json` → mirror translations + phrase pairs, `reviewed=false`; written by Claude, checked by `check` (API client pending).
 - `ingest-song --youtube-url ...` → song metadata + LRCLIB lyric lines + translation.
 - `publish` → `bulkWrite` upsert into MongoDB; report of low-confidence timings / unreviewed translations.
 - `scripts/db/ensure-indexes.ts`, `scripts/db/backup.ts`.
 
 ### Server (`src/server/`, `src/app/api/`)
 Route Handlers (Node runtime):
-- `GET /api/versions`, `GET /api/chapters/[id]` (verses + ES + timings + audio URL + attribution)
+- `GET /api/audio/[file]` — local recordings with byte ranges (the only endpoint in v1)
+- Planned: `GET /api/versions`, `GET /api/chapters/[id]` (verses + ES + timings + audio URL + attribution)
 - `GET /api/songs`, `POST /api/songs` (validated YouTube URL), `GET /api/songs/[id]`
 - `GET /api/review/queue`, `GET /api/stats`
 Server Actions: `mineVerse`, `mineLyricLine`, `deleteCard`, `gradeCard(cardId, rating, hintUsed)`, `updateSongOffset`, `fixTranslation`.
@@ -65,6 +66,5 @@ Defined in ADR-0008 (collections `versions`, `chapters` with embedded verses, `s
 - **Testing:** see skill `testing-conventions`.
 
 ## Open questions (tracked as stories/ADRs)
-- Final English version + audio source (S-000 → ADR-0003).
-- Audio hosting: provider URL vs object storage free tier (ADR in S-003).
+- Object storage for audio when the app is deployed (ADR-0009, S-018).
 - Hosting of the app and auth (S-018).

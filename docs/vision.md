@@ -8,7 +8,8 @@ no faithful Spanish mirror of a *simple* English text).
 
 ## Target user (v1)
 - One user: the owner. Native Spanish speaker, A1–A2 English, uses the app daily on web (desktop + mobile browser).
-- Free, personal, non-commercial use. Multi-user is explicitly **out of scope** for v1 but the data model must not prevent it.
+- Free, non-commercial, open-source code. v1 is private and single-user; a free public release is planned later. Multi-user is **out of scope** for v1 but the data model must not prevent it.
+- Content (Bible text, audio, lyrics, translations) is never part of the repository.
 
 ## Value proposition
 "Listen to the Word in simple English, understand every sentence through a faithful Spanish

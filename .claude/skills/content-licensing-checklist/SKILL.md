@@ -1,11 +1,12 @@
 ---
 name: content-licensing-checklist
-description: Checklist and verdict format for reviewing licenses and terms of Bible text, Bible audio, derived translations, song lyrics, YouTube embeds and third-party APIs in this private, free, personal app. Use when a story adds or changes any content source or attribution.
+description: Checklist and verdict format for reviewing licenses and terms of Bible text, Bible audio, derived translations, song lyrics, YouTube embeds and third-party APIs in this free, open-source app (private v1, public release later). Use when a story adds or changes any content source or attribution.
 ---
 
 # Content licensing checklist
 
-Context: free, private, single-user, non-commercial app. Re-evaluate everything before any public or multi-user release.
+Context: free, non-commercial, open-source app. v1 is private and single-user; a free public release comes later.
+Give **two verdicts** per source: private v1 and free public release. A source that only works privately may be used in v1 but is recorded as a blocker for the public release.
 
 ## Per source, answer with links
 1. Who owns the content (publisher / narrator / label)?
@@ -24,7 +25,7 @@ Context: free, private, single-user, non-commercial app. Re-evaluate everything 
 - **LLM/MT providers**: check data-use terms for submitted text.
 
 ## Verdict format (in story `## Licensing`)
-| Item | Source | Terms link (checked YYYY-MM-DD) | Allowed? | Conditions | Verdict |
+| Item | Source | Terms link (checked YYYY-MM-DD) | Conditions | Private v1 | Public release |
 Verdicts: `OK` · `OK-personal-only` · `NEEDS-PERMISSION` · `BLOCKED`.
 
 ## Permission request template (English)

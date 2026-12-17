@@ -15,7 +15,7 @@ created_at: 2026-12-16
 
 ## User story
 As the owner, I want to know exactly which simple-English Bible version I can use with matching audio,
-verse timings and a license compatible with personal use, so that the content pipeline is built on solid ground.
+verse timings and a license compatible with private use now and a free public release later, so that the content pipeline is built on solid ground.
 
 ## Context
 ADR-0003 proposes EasyEnglish Bible (EASY) with BSB and TTS as fallbacks. Facts must be verified before writing product code.
@@ -44,7 +44,7 @@ Then each gets an estimated CEFR level and a recommendation for an A1–A2 learn
 AC5 — Licensing verdicts
 Given the shortlisted sources
 When `licensing-guardian` reviews them
-Then each has a verdict (OK / OK-personal-only / NEEDS-PERMISSION / BLOCKED) with links, and drafted permission emails where needed
+Then each has **two** verdicts, private v1 and free public release (OK / OK-personal-only / NEEDS-PERMISSION / BLOCKED), with links, and drafted permission emails where needed
 
 AC6 — Decision proposal
 Given AC1–AC5

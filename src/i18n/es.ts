@@ -3,11 +3,25 @@ import type { Stage } from "@/schemas/learning";
 /** Every text the learner sees. */
 export const es = {
   app: { name: "Bible Melody", description: "Aprende inglés escuchando la Biblia." },
-  nav: { label: "Principal", home: "Inicio", review: "Repasar" },
+  nav: {
+    label: "Principal",
+    menu: "Menú",
+    open: "Abrir menú",
+    close: "Cerrar menú",
+    home: "Inicio",
+    review: "Repasar",
+    bible: "Biblia",
+    noBooks: "Todavía no hay libros.",
+    booksFailed: "No se pudieron cargar los libros. Recarga la página.",
+    songs: "Canciones",
+    noSongs: "Todavía no hay canciones.",
+  },
+  book: {
+    chapters: (n: number) => (n === 1 ? "1 capítulo" : `${n} capítulos`),
+    choose: "Elige un capítulo para escucharlo.",
+  },
   home: {
     title: "Escucha, entiende y repite hasta entender de oído.",
-    chapters: "Capítulos",
-    open: (title: string) => `Escuchar ${title}`,
     noChapters: "Todavía no hay capítulos. Publica uno con: pnpm content publish",
     due: (n: number) => (n === 1 ? "Tienes 1 repaso para hoy" : `Tienes ${n} repasos para hoy`),
     nothingDue: "No tienes repasos pendientes",
@@ -66,7 +80,7 @@ export const es = {
     title: "No se pudo cargar la página",
     body: "Revisa que la base de datos esté encendida (pnpm db:local) y vuelve a intentarlo.",
     retry: "Reintentar",
-    notFound: "Ese capítulo no está publicado.",
+    notFound: "Esa página no existe o todavía no está publicada.",
     verse_not_found: "Ese versículo ya no existe. Recarga la página.",
     invalid_input: "No se pudo guardar. Recarga la página e inténtalo de nuevo.",
     stale_card: "Esa tarjeta ya estaba calificada en otra ventana. Seguimos con la siguiente.",

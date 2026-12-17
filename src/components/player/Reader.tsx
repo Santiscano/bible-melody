@@ -231,7 +231,7 @@ export function Reader({ chapter, mineVerse }: Props) {
       </footer>
       <section
         aria-label={es.player.controls}
-        className="fixed inset-x-0 bottom-0 border-t border-ink/15 bg-paper pb-[env(safe-area-inset-bottom)]"
+        className="fixed inset-x-0 bottom-0 lg:left-64 border-t border-ink/15 bg-paper pb-[env(safe-area-inset-bottom)]"
       >
         <p role="status" className="px-4 text-center text-sm font-semibold not-empty:pt-2">
           {message}

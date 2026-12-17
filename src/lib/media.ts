@@ -20,9 +20,10 @@ if (typeof window !== "undefined") {
 
 /**
  * True when a key press belongs to the focused control. A control focused with the mouse does not
- * keep the keyboard, so Space still plays after clicking a button.
+ * keep the keyboard, so Space still plays after clicking a button. An open menu keeps every key.
  */
 export function controlOwnsKey(event: KeyboardEvent): boolean {
+  if (document.querySelector("dialog[open]")) return true;
   const control =
     event.target instanceof Element && event.target.closest("button, a, input, [role=button]");
   if (!control || focusedByPointer) return false;

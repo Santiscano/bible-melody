@@ -1,10 +1,13 @@
 import "server-only";
+import { groupByBook, type Book } from "@/lib/library";
 import type { ChapterView } from "@/schemas/content";
 import { findMinedRefs } from "../repositories/cards";
 import { findChapter, findVersion, listChapters } from "../repositories/chapters";
 import { OWNER_ID } from "./user";
 
-export { listChapters };
+export async function listBooks(): Promise<Book[]> {
+  return groupByBook(await listChapters());
+}
 
 export async function getChapterView(id: string): Promise<ChapterView | null> {
   const chapter = await findChapter(id);

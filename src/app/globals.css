@@ -42,6 +42,11 @@ body {
   outline-offset: 2px;
 }
 
+/* The page stays still behind the open menu. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
 button:not(:disabled) {
   cursor: pointer;
 }

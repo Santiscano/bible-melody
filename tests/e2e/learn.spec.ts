@@ -7,7 +7,8 @@ test("a learner listens, saves two verses and reviews them", async ({ page }) =>
 
   await page.goto("/");
   await expect(page.getByText("No tienes repasos pendientes")).toBeVisible();
-  await page.getByRole("link", { name: /Escuchar Juan 1/ }).click();
+  await page.getByRole("main").getByRole("link", { name: /Juan/ }).click();
+  await page.getByRole("main").getByRole("link", { name: "Juan 1", exact: true }).click();
 
   // S-005: the highlight follows the audio
   await page.getByRole("radio", { name: "1×", exact: true }).check({ force: true });
@@ -74,12 +75,12 @@ test("a learner listens, saves two verses and reviews them", async ({ page }) =>
 
 test("an unknown chapter explains itself", async ({ page }) => {
   await page.goto("/read/TEST/XXX.9");
-  await expect(page.getByText("Ese capítulo no está publicado.")).toBeVisible();
+  await expect(page.getByText(/Esa página no existe/)).toBeVisible();
 });
 
 test("works on a phone without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const path of ["/", "/read/TEST/JHN.1", "/review"]) {
+  for (const path of ["/", "/bible/TEST/JHN", "/read/TEST/JHN.1", "/review"]) {
     await page.goto(path);
     await expect(page.getByRole("heading").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

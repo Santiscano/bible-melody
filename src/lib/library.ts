@@ -1,4 +1,5 @@
-type ChapterRef = { versionId: string; ref: string; title: string };
+/** `bookTitle` is missing on chapters published before it existed. */
+type ChapterRef = { versionId: string; ref: string; title: string; bookTitle?: string };
 
 export type Book = {
   title: string;
@@ -14,12 +15,12 @@ const BIBLE_ORDER =
 /** Published chapters as books, in the order of the Bible. */
 export function groupByBook(chapters: ChapterRef[]): Book[] {
   const books = new Map<string, Book & { order: number }>();
-  for (const { versionId, ref, title } of chapters) {
+  for (const { versionId, ref, title, bookTitle } of chapters) {
     const [code, n] = ref.split(".");
     const position = BIBLE_ORDER.indexOf(code);
     const href = `/bible/${versionId}/${code}`;
     const book = books.get(href) ?? {
-      title: title.replace(/ \d+$/, ""),
+      title: bookTitle ?? title.replace(/ \d+$/, ""),
       href,
       chapters: [],
       order: position < 0 ? BIBLE_ORDER.length : position,

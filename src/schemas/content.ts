@@ -42,6 +42,8 @@ export const Chapter = z.object({
   versionId: z.string(),
   ref: z.string(),
   title: z.string(),
+  /** Spanish name of the book, such as "Salmos" for "Salmo 23". */
+  bookTitle: z.string().optional(),
   audio: z.object({
     url: z.string().startsWith("/api/audio/"),
     durationMs: z.number().int().positive(),

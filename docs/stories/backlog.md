@@ -28,6 +28,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-020 | John 7 to 15 | feature | in-review |
 | S-021 | John 16 to 21: the Gospel complete | feature | in-review |
 | S-022 | Dashboard layout with a sidebar | feature | in-review |
+| S-023 | One command per book, with the Claude API translating | feature | in-review |
 | S-010 | Listening drill mode (auto-advance, no grading) | feature | seed |
 
 ## Epic 3 — Songs

@@ -36,16 +36,31 @@ pnpm start
 
 Los textos, audios y traducciones no están en el repositorio. Capítulos disponibles: `JHN.1` a `JHN.21` (el Evangelio completo).
 
+Un libro entero, o parte de él, con un solo comando:
+
+```powershell
+pnpm content book MRK          # todo Marcos
+pnpm content book PSA 1-10     # Salmos 1 a 10
+```
+
+Hace todos los pasos de cada capítulo, salta los que ya están hechos y no publica un capítulo con
+problemas. Al final escribe en `scripts/content/data/reports/MRK.md` qué conviene revisar y cuánto
+costó traducir. Los libros usan los códigos de tres letras (`GEN`, `PSA`, `MAT`, `1CO`…).
+
+La traducción usa la API de Claude (`claude-opus-5-5`) y se paga por uso. Necesita
+`ANTHROPIC_API_KEY` en `.env.local`. Una traducción que sigue sin pasar las reglas tras un segundo
+intento queda fuera y se informa, para traducirla a mano.
+
+Los pasos sueltos de un capítulo:
+
 ```powershell
 pnpm content ingest-text JHN.1    # texto BSB, dominio público
 pnpm content ingest-audio JHN.1   # grabación BSB, dominio público
 pnpm content align JHN.1          # sincroniza en tu equipo; tarda unos minutos
+pnpm content translate JHN.1      # API de Claude; no reemplaza una traducción existente
 pnpm content check JHN.1          # valida traducción y tiempos
 pnpm content publish JHN.1
 ```
-
-`check` y `publish` necesitan `scripts/content/data/BSB/JHN.1/translation.json`, que hoy genera
-Claude Code con las reglas de `scripts/content/prompts/translate_v1.md`.
 
 ### Comprobar cambios
 

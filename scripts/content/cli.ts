@@ -1,31 +1,38 @@
-// Content pipeline, run locally: pnpm content <ingest-text|ingest-audio|align|check|publish> [JHN.1]
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+// Content pipeline, run locally:
+//   pnpm content <ingest-text|ingest-audio|align|translate|check|publish> JHN.1
+//   pnpm content book JHN [1-21]   every step for each chapter, skipping finished ones, plus a report
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { z } from "zod";
 import { Chapter, PhrasePair } from "../../src/schemas/content";
 import { closeDb } from "../../src/server/db/client";
 import { ensureIndexes } from "../../src/server/db/indexes";
 import { publishChapter } from "../../src/server/repositories/chapters";
-import { BSB, CHAPTERS } from "./catalog";
+import { BSB, chapterSource, type ChapterSource } from "./catalog";
 import { alignVerses, checkTimings, snapToSilence, tokens } from "./lib/align";
 import { parseBsbChapter } from "./lib/bsb";
+import { claudeTranslator, MODEL as TRANSLATOR, PROMPT_VERSION } from "./lib/claude";
 import { MODEL, recognize } from "./lib/recognize";
+import { translateVerses } from "./lib/translate";
 import { validateTranslation } from "./lib/translation";
 
-const [command, chapterRef = "JHN.1"] = process.argv.slice(2);
-const source = CHAPTERS[chapterRef];
-if (!source)
-  throw new Error(`Unknown chapter ${chapterRef}. Known: ${Object.keys(CHAPTERS).join(", ")}`);
+const RAW = "scripts/content/data/raw/bsb.txt";
 
-const base = `scripts/content/data/BSB/${chapterRef}`;
-const files = {
-  raw: "scripts/content/data/raw/bsb.txt",
-  text: `${base}/text.json`,
-  audioMeta: `${base}/audio.json`,
-  align: `${base}/align.json`,
-  translation: `${base}/translation.json`,
-  audio: `${process.env.AUDIO_DIR || ".data/audio"}/${source.audioFile}`,
-};
+function paths(chapterRef: string) {
+  const source = chapterSource(chapterRef);
+  if (!source) throw new Error(`Unknown chapter ${chapterRef}. Use a book code and number: JHN.3`);
+  const base = `scripts/content/data/BSB/${chapterRef}`;
+  return {
+    ref: chapterRef,
+    source,
+    text: `${base}/text.json`,
+    audioMeta: `${base}/audio.json`,
+    align: `${base}/align.json`,
+    translation: `${base}/translation.json`,
+    audio: `${process.env.AUDIO_DIR || ".data/audio"}/${source.audioFile}`,
+  };
+}
+type Files = ReturnType<typeof paths>;
 
 const TextFile = z.object({
   fetchedAt: z.coerce.date(),
@@ -37,6 +44,9 @@ const AlignFile = z.object({
   timings: z.array(
     z.object({ ref: z.string(), startMs: z.number(), endMs: z.number(), confidence: z.number() }),
   ),
+  differences: z
+    .array(z.object({ ref: z.string(), expected: z.string(), heard: z.string() }))
+    .default([]),
 });
 const TranslationFile = z.object({
   method: z.enum(["llm", "mt", "manual"]),
@@ -47,6 +57,12 @@ const TranslationFile = z.object({
   ),
 });
 const Glossary = z.array(z.object({ en: z.string(), es: z.array(z.string()).min(1) }));
+
+const exists = (path: string) =>
+  access(path).then(
+    () => true,
+    () => false,
+  );
 
 async function save(path: string, data: string | Uint8Array) {
   await mkdir(dirname(path), { recursive: true });
@@ -63,28 +79,25 @@ async function download(url: string): Promise<Uint8Array> {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-async function ingestText() {
-  const raw = await download(BSB.textUrl);
-  const { bookName, bookCode, chapter, verses, omitted } = source;
-  const parsed = parseBsbChapter(
-    new TextDecoder().decode(raw),
-    bookName,
-    bookCode,
-    chapter,
-    verses,
-    omitted,
-  );
-  await save(files.raw, raw);
-  await saveJson(files.text, { fetchedAt: new Date(), verses: parsed });
+/** The whole BSB text, downloaded once. */
+async function bsbText(): Promise<string> {
+  if (!(await exists(RAW))) await save(RAW, await download(BSB.textUrl));
+  return readFile(RAW, "utf8");
 }
 
-async function ingestAudio() {
-  const url = BSB.audioBaseUrl + source.audioFile;
+async function ingestText(files: Files) {
+  const { bookName, bookCode, chapter } = files.source;
+  const verses = parseBsbChapter(await bsbText(), bookName, bookCode, chapter);
+  await saveJson(files.text, { fetchedAt: new Date(), verses });
+}
+
+async function ingestAudio(files: Files) {
+  const url = BSB.audioBaseUrl + files.source.audioFile;
   await save(files.audio, await download(url));
   await saveJson(files.audioMeta, { fetchedAt: new Date(), url });
 }
 
-async function align() {
+async function align(files: Files) {
   const { verses } = await load(TextFile, files.text);
   console.log("Recognizing speech locally. This takes a few minutes…");
   const { words, durationMs, levels } = await recognize(files.audio);
@@ -105,8 +118,28 @@ async function align() {
   for (const d of differences) console.log(`  ${d.ref}: text "${d.expected}" / heard "${d.heard}"`);
 }
 
+/** Translates with the Claude API. Verses that keep breaking a rule are left out and listed. */
+async function translate(files: Files) {
+  if (await exists(files.translation))
+    throw new Error(`${files.translation} exists. Move it away first to translate again.`);
+  const { verses } = await load(TextFile, files.text);
+  const glossary = await load(Glossary, "scripts/content/glossary.json");
+  const result = await translateVerses(verses, glossary, await claudeTranslator(glossary));
+  console.log(`Translation cost: US$${result.costUsd.toFixed(3)} (${result.model})`);
+  await saveJson(files.translation, {
+    method: "llm",
+    // A fallback model may have answered: record the one that did.
+    model: result.model || TRANSLATOR,
+    promptVersion: PROMPT_VERSION,
+    verses: result.translations,
+  });
+  for (const f of result.failures)
+    console.log(`  Not translated ${f.ref}: ${f.problems.join(", ")}`);
+  return result;
+}
+
 /** Builds the chapter document, failing on any translation that breaks a rule. */
-async function build(): Promise<Chapter> {
+async function build(files: Files): Promise<Chapter> {
   const text = await load(TextFile, files.text);
   const audio = await load(AudioFile, files.audioMeta);
   const aligned = await load(AlignFile, files.align);
@@ -147,12 +180,13 @@ async function build(): Promise<Chapter> {
     license: `Public domain (${BSB.licenseUrl})`,
   };
   return Chapter.parse({
-    _id: `BSB:${chapterRef}`,
+    _id: `BSB:${files.ref}`,
     versionId: "BSB",
-    ref: chapterRef,
-    title: source.titleEs,
+    ref: files.ref,
+    title: files.source.titleEs,
+    bookTitle: files.source.bookTitleEs,
     audio: {
-      url: `/api/audio/${source.audioFile}`,
+      url: `/api/audio/${files.source.audioFile}`,
       durationMs: aligned.durationMs,
       narrator: BSB.narrator,
       attribution: BSB.audioAttribution,
@@ -168,23 +202,87 @@ async function build(): Promise<Chapter> {
   });
 }
 
-async function publish() {
-  const chapter = await build();
+async function publish(files: Files) {
+  const chapter = await build(files);
   await ensureIndexes();
   await publishChapter(BSB.version, chapter);
   console.log(
     `Published ${chapter._id}: ${chapter.verses.length} verses, ${JSON.stringify(chapter).length} bytes`,
   );
-  await closeDb();
 }
 
-const commands: Record<string, () => Promise<unknown>> = {
+/** Number of chapters of a book in the BSB text. */
+async function chaptersOf(source: ChapterSource): Promise<number> {
+  const prefix = `${source.bookName} `;
+  let last = 0;
+  for (const line of (await bsbText()).split(/\r?\n/)) {
+    if (!line.startsWith(prefix)) continue;
+    const chapter = /^(\d+):/.exec(line.slice(prefix.length));
+    if (chapter) last = Math.max(last, Number(chapter[1]));
+  }
+  return last;
+}
+
+/**
+ * Every step for each chapter, skipping the ones already done, then a report of what a person
+ * should check. A chapter with any problem is not published.
+ */
+async function book(code: string, range?: string) {
+  const first = chapterSource(`${code}.1`);
+  if (!first) throw new Error(`Unknown book ${code}`);
+  const total = await chaptersOf(first);
+  const [from, to = from] = range ? range.split("-").map(Number) : [1, total];
+  const report = [`# ${first.bookTitleEs} ${from}-${to}`, ""];
+  let cost = 0;
+  for (let n = from; n <= to; n++) {
+    const files = paths(`${code}.${n}`);
+    console.log(`\n## ${files.ref}`);
+    try {
+      if (!(await exists(files.text))) await ingestText(files);
+      if (!(await exists(files.audio))) await ingestAudio(files);
+      if (!(await exists(files.align))) await align(files);
+      if (!(await exists(files.translation))) {
+        const result = await translate(files);
+        cost += result.costUsd;
+        if (result.failures.length) {
+          const refs = result.failures.map((f) => f.ref).join(", ");
+          report.push(`- ${files.ref}: not published, translate by hand: ${refs}`);
+          continue;
+        }
+      }
+      const { timings, differences } = await load(AlignFile, files.align);
+      const low = timings.filter((t) => t.confidence < 0.8).map((t) => t.ref);
+      const joined = timings
+        .filter((t, i) => i > 0 && t.startMs === timings[i - 1].endMs)
+        .map((t) => t.ref);
+      await publish(files);
+      report.push(
+        `- ${files.ref}: published. Low confidence: ${low.join(", ") || "none"}. ` +
+          `No pause before: ${joined.join(", ") || "none"}. Words heard differently: ${differences.length}.`,
+      );
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      report.push(`- ${files.ref}: stopped. ${reason}`);
+    }
+  }
+  report.push("", `Translation cost of this run: US$${cost.toFixed(2)}`);
+  await save(`scripts/content/data/reports/${code}.md`, `${report.join("\n")}\n`);
+  console.log(`\n${report.join("\n")}`);
+}
+
+const steps: Record<string, (files: Files) => Promise<unknown>> = {
   "ingest-text": ingestText,
   "ingest-audio": ingestAudio,
   align,
-  check: async () => console.log(`Valid: ${(await build()).verses.length} verses`),
+  translate,
+  check: async (files) => console.log(`Valid: ${(await build(files)).verses.length} verses`),
   publish,
 };
-if (!commands[command])
-  throw new Error(`Usage: pnpm content <${Object.keys(commands).join("|")}> [chapter]`);
-await commands[command]();
+const [command, target, range] = process.argv.slice(2);
+if (command === "book" && target) await book(target, range);
+else if (steps[command] && target) await steps[command](paths(target));
+else
+  throw new Error(
+    `Usage: pnpm content <${Object.keys(steps).join("|")}> JHN.1, or pnpm content book JHN [1-21]`,
+  );
+await closeDb();

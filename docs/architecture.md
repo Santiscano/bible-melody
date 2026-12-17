@@ -32,7 +32,8 @@ Idempotent commands keyed by chapter or song (`pnpm content <cmd>`):
 - `ingest-text JHN.1` → verses with provenance (raw payload cached on disk).
 - `ingest-audio JHN.1` → recording saved in `.data/audio/` (ADR-0009).
 - `align JHN.1` → verse timings (provider timings if available, else forced alignment).
-- `translation.json` → mirror translations + phrase pairs, `reviewed=false`; written by Claude, checked by `check` (API client pending).
+- `translation.json` → mirror translations + phrase pairs, `reviewed=false`; written by `translate` (Claude API, structured output, one retry for verses that break a rule), checked by `check`.
+- `book <CODE> [from-to]` → every step per chapter, skipping finished ones; report in `scripts/content/data/reports/`.
 - `ingest-song --youtube-url ...` → song metadata + LRCLIB lyric lines + translation.
 - `publish` → `bulkWrite` upsert into MongoDB; report of low-confidence timings / unreviewed translations.
 - `scripts/db/ensure-indexes.ts`, `scripts/db/backup.ts`.

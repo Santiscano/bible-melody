@@ -26,4 +26,8 @@ describe("S-022 AC2 books", () => {
     ]);
     expect(books.map((b) => b.title)).toEqual(["Génesis", "Juan", "1 Juan", "Otro"]);
   });
+  it("S-023 uses the name of the book when a chapter has its own", () => {
+    const psalm = { ...chapter("PSA.23", "Salmo 23"), bookTitle: "Salmos" };
+    expect(groupByBook([psalm])[0].title).toBe("Salmos");
+  });
 });

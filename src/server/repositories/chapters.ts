@@ -12,10 +12,10 @@ export async function findVersion(id: string): Promise<Version | null> {
 }
 
 export async function listChapters(): Promise<
-  Pick<Chapter, "_id" | "versionId" | "ref" | "title">[]
+  Pick<Chapter, "_id" | "versionId" | "ref" | "title" | "bookTitle">[]
 > {
   return (await chapters())
-    .find({}, { projection: { versionId: 1, ref: 1, title: 1 } })
+    .find({}, { projection: { versionId: 1, ref: 1, title: 1, bookTitle: 1 } })
     .sort({ _id: 1 })
     .collation({ locale: "en", numericOrdering: true }) // chapter 10 goes after chapter 2
     .toArray();

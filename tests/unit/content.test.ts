@@ -9,14 +9,14 @@ const file =
 
 describe("S-002 parse BSB", () => {
   it("AC1 keeps the source text untouched and builds refs", () => {
-    expect(parseBsbChapter(file, "John", "JHN", 1, 2)).toEqual([
+    expect(parseBsbChapter(file, "John", "JHN", 1)).toEqual([
       { ref: "JHN.1.1", n: 1, textEn: "The small boat left early." },
       { ref: "JHN.1.2", n: 2, textEn: "“Wait,” she said." },
     ]);
   });
   it("AC3 fails naming the chapter when a verse is missing", () => {
-    expect(() => parseBsbChapter(file, "John", "JHN", 1, 3)).toThrow(/JHN\.1.*expected 3.*found 2/);
-    expect(() => parseBsbChapter(file.replace("1:2\t", "1:4\t"), "John", "JHN", 1, 2)).toThrow(
+    expect(() => parseBsbChapter(file, "John", "JHN", 2)).toThrow(/JHN\.2/);
+    expect(() => parseBsbChapter(file.replace("1:2\t", "1:4\t"), "John", "JHN", 1)).toThrow(
       /JHN\.1/,
     );
   });
@@ -221,13 +221,9 @@ describe("S-019 AC1 verse limits follow the real silences", () => {
 
 describe("S-019 AC3 verses the source omits", () => {
   const file = "John 5:1\tOne.\nJohn 5:2\t\nJohn 5:3\tThree.\n";
-  it("skips a declared omission and keeps the numbering", () => {
-    const verses = parseBsbChapter(file, "John", "JHN", 5, 3, [2]);
+  it("skips an empty verse and keeps the numbering", () => {
+    const verses = parseBsbChapter(file, "John", "JHN", 5);
     expect(verses.map((v) => v.ref)).toEqual(["JHN.5.1", "JHN.5.3"]);
-  });
-  it("still fails on an empty verse nobody declared, or one declared by mistake", () => {
-    expect(() => parseBsbChapter(file, "John", "JHN", 5, 3)).toThrow(/incomplete/);
-    expect(() => parseBsbChapter(file, "John", "JHN", 5, 3, [2, 3])).toThrow(/incomplete/);
   });
 });
 

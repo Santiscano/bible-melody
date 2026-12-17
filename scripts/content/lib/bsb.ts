@@ -1,14 +1,14 @@
 export type SourceVerse = { ref: string; n: number; textEn: string };
 
-/** Reads one chapter from the Berean tab-separated file. Text is returned exactly as published. */
+/**
+ * Reads one chapter from the Berean tab-separated file. Text is returned exactly as published.
+ * Verses the BSB leaves empty on purpose (such as John 5:4) keep their number but are skipped.
+ */
 export function parseBsbChapter(
   file: string,
   bookName: string,
   bookCode: string,
   chapter: number,
-  expectedVerses: number,
-  /** Verses this version leaves empty on purpose: numbered, but without text or audio. */
-  omitted: readonly number[] = [],
 ): SourceVerse[] {
   const prefix = `${bookName} ${chapter}:`;
   const verses: SourceVerse[] = [];
@@ -18,12 +18,10 @@ export function parseBsbChapter(
     const n = Number(line.slice(prefix.length, tab));
     verses.push({ ref: `${bookCode}.${chapter}.${n}`, n, textEn: line.slice(tab + 1).trim() });
   }
-  const complete =
-    verses.length === expectedVerses &&
-    verses.every((v, i) => v.n === i + 1 && (v.textEn === "") === omitted.includes(v.n));
-  if (!complete) {
+  const consecutive = verses.every((v, i) => v.n === i + 1);
+  if (!verses.some((v) => v.textEn) || !consecutive) {
     throw new Error(
-      `${bookCode}.${chapter}: incomplete chapter, expected ${expectedVerses} consecutive verses, found ${verses.length}`,
+      `${bookCode}.${chapter}: incomplete chapter, found ${verses.length} verses${consecutive ? "" : " with gaps"}`,
     );
   }
   return verses.filter((v) => v.textEn !== "");

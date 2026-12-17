@@ -17,6 +17,7 @@
     "content": "tsx --conditions=react-server --env-file=.env.local scripts/content/cli.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "mongodb": "^7.10.1",
     "next": "16.5.3",
     "react": "19.3.1",

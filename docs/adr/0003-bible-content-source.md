@@ -1,6 +1,6 @@
 # ADR-0003: English Bible version and audio source
 
-- **Status:** Proposed — pending spike S-000
+- **Status:** Proposed — option C adopted for v1 under the owner's delegated approval (2026-12-17); awaiting the owner's explicit confirmation
 - **Date:** 2026-12-16
 - **Deciders:** Owner, proposed by `architect` + `licensing-guardian`
 
@@ -31,13 +31,23 @@ Known facts at time of writing (to be verified in S-000):
 - Pros: guarantees audio == text; exact timings from TTS word boundaries.
 - Cons: synthetic voice; TTS cost; still needs a licensed simple text.
 
-## Proposed decision (to confirm after S-000)
-**Option A for the MVP**, with C as the licensing-safe fallback and D as a fallback if EASY audio access is not possible.
-Text through the YouVersion Platform API (if EASY is available to Platform apps) or directly from the publisher with permission; audio with written permission from MissionAssist for personal use; verse timings via forced alignment (ADR-0005).
+## Findings from S-000 (2026-12-17)
+Evidence: `docs/research/content-sources.md` and the Licensing section of S-000.
+- EASY returns 403 for our key and has no YouVersion audio. Text, audio and a Spanish derivative need MissionAssist's permission.
+- YouVersion does document an audio endpoint, but its text may not be stored permanently, and its AI clause may
+  restrict showing AI translations. The product therefore does not use YouVersion.
+- BSB text and audio are public domain, downloadable and storable, for private and public use.
+- The "david" BSB recording matches the text of John 1 word for word; "hays" differs in one word (v34).
+
+## Decision
+**Option C (BSB) for v1.** Text from `bereanbible.com/bsb.txt`; audio from `openbible.com/audio/david/`;
+verse timings by local forced alignment (ADR-0005).
+EASY (option A) remains the goal for an easier text and can be added as another version once permission is granted.
 
 ## Consequences
-- S-000 must produce: availability matrix (version × text × audio × timings × license), permission status, and one sample chapter.
-- Attribution text for EASY must appear in the UI.
+- The text is harder than A1–A2, so support comes from the Spanish mirror, slower playback and the stage ladder.
+- Any new recording must pass the word-by-word match before use.
+- Attribution for BSB, the recording and the AI-generated Spanish appears in the Reader.
 
 ## Verification
-John 1 in the chosen version renders with audio and timings in S-003/S-005.
+John 1 renders with audio and timings in S-003/S-005.

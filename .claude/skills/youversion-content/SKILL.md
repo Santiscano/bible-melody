@@ -9,6 +9,10 @@ description: Project-specific rules for ingesting Bible text from the YouVersion
 If installed, load the official YouVersion skills (`youversion-platform-api`, `youversion-platform-js`) for endpoint details. This skill adds *project* rules on top.
 Docs: https://platform.youversion.com (verify endpoints there; do not guess).
 
+## Storage limit
+YouVersion forbids storing its Bible text permanently. The v1 source is BSB from `bereanbible.com` (ADR-0003).
+Steps 2 and 5 below apply only to sources whose Licensing verdict allows storage.
+
 ## Where project rules override the official skills
 - App key: always read `YOUVERSION_APP_KEY` from env, server/scripts only. Ignore "app keys are not secrets" and the `YVP_APP_KEY` name.
 - Do not add `@youversion/platform-core` or `jsdom` without an accepted ADR. Use pnpm, never npm.

@@ -54,3 +54,9 @@ Pipeline fix (AC3): `scripts/content/lib/recognize-parts.ts`, a pure loop with t
 - Not run: `pnpm e2e` (no UI change).
 
 ## Review
+### code-reviewer (2026-12-17): CHANGES_REQUESTED
+- Read all 161 translations: no omissions, no vosotros, key terms consistent across the six chapters.
+- Fixed (major): 3:25 "atoning sacrifice" was "sacrificio para perdón de pecados" (added explanation); it is now "sacrificio de expiación".
+- Fixed (translations): 1:12, 1:14 (necios), 1:16 (a todo el que cree / al judío), 1:18 (suprimen), 2:12 (perecerán), 3:4, 3:7 (veracidad), 3:16 (a su paso), 4:6 (dicha), 4:25, 6:4, 6:9 (fue resucitado), 5:14 (transgredió), 5:15 and 5:19 (los muchos).
+- Fixed (code): each half is checked against its own range, so a first-half word placed after the cut is rejected; no retry for parts under 200 ms; one console line per retry; `RATE` and `FRAME` defined once. Two new tests (a later part is shifted; a first-half word past the cut is rejected).
+- All 161 verses validated again and the six chapters published again. The corrections were not reviewed again.

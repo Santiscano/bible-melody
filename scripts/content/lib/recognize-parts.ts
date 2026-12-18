@@ -1,7 +1,7 @@
 import type { HeardWord } from "./align";
 
-const RATE = 16_000;
-const FRAME = 800; // 50 ms
+export const RATE = 16_000;
+export const FRAME = 800; // 50 ms
 /** Room for a last word that ends right at the cut. */
 const SLACK_MS = 500;
 
@@ -31,17 +31,20 @@ async function recognizePart(
   ask: AskChunk,
 ): Promise<HeardWord[]> {
   const first = toWords(await ask(pcm.slice(from, to)), from);
-  if (fits(first, from, to)) return first;
+  // A part of a few frames is too short to cut in two.
+  if (fits(first, from, to) || to - from < 4 * FRAME) return first;
   const cut = quietest(
     pcm,
     from + Math.floor((to - from) * 0.3),
     from + Math.floor((to - from) * 0.7),
   );
-  const halves = [
-    ...toWords(await ask(pcm.slice(from, cut)), from),
-    ...toWords(await ask(pcm.slice(cut, to)), cut),
-  ];
-  return fits(halves, from, to) ? halves : first;
+  const a = toWords(await ask(pcm.slice(from, cut)), from);
+  const b = toWords(await ask(pcm.slice(cut, to)), cut);
+  const fixed = fits(a, from, cut) && fits(b, cut, to);
+  console.warn(
+    `Heard the part at ${from / RATE} s again in two halves: ${fixed ? "fixed" : "still impossible"}`,
+  );
+  return fixed ? [...a, ...b] : first;
 }
 
 function toWords(chunks: Chunk[], from: number): HeardWord[] {

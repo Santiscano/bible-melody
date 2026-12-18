@@ -2,12 +2,10 @@ import { readFile } from "node:fs/promises";
 import { env, pipeline } from "@huggingface/transformers";
 import { MPEGDecoder } from "mpg123-decoder";
 import type { HeardWord } from "./align";
-import { recognizeParts, type Chunk } from "./recognize-parts";
+import { FRAME, RATE, recognizeParts, type Chunk } from "./recognize-parts";
 
 export const MODEL = "onnx-community/whisper-small.en_timestamped";
 env.cacheDir = ".data/models"; // the default path is too long for Windows
-const RATE = 16_000;
-const FRAME = 800; // 50 ms
 const MIN_FRAMES = 280; // 14 s
 const MAX_FRAMES = 540; // 27 s, under Whisper's 30 s window
 

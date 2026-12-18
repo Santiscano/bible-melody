@@ -35,6 +35,32 @@ describe("S-027 recognizer retries impossible output", () => {
     expect(Math.floor(cut / 1000) % 2).toBe(1);
   });
 
+  it("AC3 shifts the words of a later part by where it starts", async () => {
+    const ask: AskChunk = async () => [{ text: " Hi", timestamp: [1, 1.4] }];
+    const words = await recognizeParts(
+      pcm,
+      [
+        [0, 8 * RATE],
+        [8 * RATE, 16 * RATE],
+      ],
+      ask,
+    );
+    expect(words.map((w) => w.startMs)).toEqual([1000, 9000]);
+  });
+
+  it("AC3 rejects halves when a word of the first half falls after the cut", async () => {
+    const ask: AskChunk = async (chunk) => {
+      const seconds = chunk.length / RATE;
+      if (seconds === 16) return [{ text: " Audio", timestamp: [28.2, 28.2] }];
+      // A first half that ends near 5 s answering at 7 s: inside the part, past the cut.
+      return seconds < 8
+        ? [{ text: " Late", timestamp: [7, 7.4] }]
+        : [{ text: " Word", timestamp: [0.2, 0.6] }];
+    };
+    const words = await recognizeParts(pcm, [[0, 16 * RATE]], ask);
+    expect(words).toEqual([{ text: " Audio", startMs: 28200, endMs: 28200 }]);
+  });
+
   it("AC3 keeps the first answer if the halves are impossible too", async () => {
     const ask: AskChunk = async () => [{ text: " Audio", timestamp: [99, 99] }];
     const words = await recognizeParts(pcm, [[0, 16 * RATE]], ask);

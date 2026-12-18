@@ -25,7 +25,7 @@
   { "en": "Nicodemus", "es": ["Nicodemo"] },
   { "en": "Pharisees", "es": ["fariseos"] },
   { "en": "Jews", "es": ["judíos"] },
-  { "en": "Samaritan", "es": ["samaritano", "samaritana"] },
+  { "en": "Samaritan", "es": ["samaritano", "samaritana", "samaritanas"] },
   { "en": "Samaritans", "es": ["samaritanos"] },
   { "en": "Jerusalem", "es": ["Jerusalén"] },
   { "en": "Capernaum", "es": ["Capernaúm"] },
@@ -89,5 +89,18 @@
   { "en": "Sapphira", "es": ["Safira"] },
   { "en": "Sadducees", "es": ["saduceos"] },
   { "en": "Samaria", "es": ["Samaria"] },
-  { "en": "Israel", "es": ["Israel"] }
+  { "en": "Israel", "es": ["Israel"] },
+  { "en": "Saul", "es": ["Saulo", "Saúl"] },
+  { "en": "Egypt", "es": ["Egipto"] },
+  { "en": "Pharaoh", "es": ["Faraón"] },
+  { "en": "Aaron", "es": ["Aarón"] },
+  { "en": "Solomon", "es": ["Salomón"] },
+  { "en": "Sinai", "es": ["Sinaí"] },
+  { "en": "Damascus", "es": ["Damasco"] },
+  { "en": "Tarsus", "es": ["Tarso"] },
+  { "en": "Joppa", "es": ["Jope"] },
+  { "en": "Caesarea", "es": ["Cesarea"] },
+  { "en": "Cornelius", "es": ["Cornelio"] },
+  { "en": "Tabitha", "es": ["Tabita"] },
+  { "en": "Lydda", "es": ["Lida"] }
 ]

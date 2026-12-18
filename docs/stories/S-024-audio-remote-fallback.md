@@ -2,7 +2,7 @@
 id: S-024
 title: "Chapter audio plays without local files (remote fallback)"
 type: feature
-status: in-progress
+status: in-review
 size: S
 epic: Scale & polish
 depends_on: [S-003, S-005]
@@ -172,12 +172,7 @@ All tasks are sequential except where marked. Small story: one PR.
 | AC6 | unit | `tests/unit/repo-hygiene.test.ts` | `.gitignore` contains `/.data/`. `git ls-files "*.mp3"` (via `execFileSync`) is empty. The `Chapter` schema still requires the `/api/audio/` prefix (existing). Code review confirms no repository/publish change. |
 | AC7 | review | code-reviewer | ADR-0009 amendment + `docs/architecture.md` describe local-first, redirect, trade-offs, S-018 leftovers. |
 
-#### orchestrator — 2026-12-17
-- Fixed the live spec defect found in Task 4: the two "no alert" assertions now filter on the Reader's error text (`No se pudo cargar el audio`), because Next's empty route announcer also has `role="alert"`. `E2E_LIVE=1 playwright test --grep @live`: 1 passed.
-- Full local checks on Node 24: typecheck OK; eslint 0 errors (4 warnings in the unrelated `.github/modernize` tooling); prettier clean on src/scripts/tests; vitest 225/225 (17 files); `next build` OK with a dummy `MONGODB_URI` so it cannot reach Atlas; playwright 14 passed, 1 skipped (live).
-- Open for the owner: the Reader error copy (`es.player.audioError`) still says to check `.data/audio`, which is misleading on a deploy. Not changed here (not in the plan).
-
-## Review focus (inputs the ACs imply but do not name)
+### Review focus (inputs the ACs imply but do not name)
 1. Zero-byte or partially downloaded local file: must redirect, not serve 0 bytes. Pinned in AC2 integration (`empty.mp3`).
 2. `stat` errors other than "not found" (a directory, no permission): must redirect, not 500. Pinned (`dir.mp3`).
 3. `Range` header on a missing file: must be 307, not 206/416. Pinned in AC2.
@@ -257,28 +252,28 @@ Send it through the contact form at https://berean.bible/contact.htm. No email a
 - Licensing C1–C5 accepted. C4 recorded on S-018 in the backlog. Follow-up S-025 (review session `preload="auto"`) added as seed.
 
 ## Test map
-Status: RED = fails for the right reason before Task 2; GREEN-PIN = already passes, pins behavior that must not regress; LIVE = opt-in, not run in CI; MANUAL = Task 4; REVIEW = code-reviewer.
+Statuses updated at review 2026-12-17 (all suites green). Legend: RED = fails for the right reason before Task 2; GREEN-PIN = already passes, pins behavior that must not regress; LIVE = opt-in, not run in CI; MANUAL = Task 4; REVIEW = code-reviewer.
 
 | AC | Test | Status |
 |----|------|--------|
-| AC1 | `tests/integration/audio.test.ts` :: S-024 remote fallback > AC1 serves the whole local file from disk, with no redirect | GREEN-PIN |
-| AC1 | same > AC1 serves the requested bytes of the local file, with no redirect | GREEN-PIN |
-| AC1 | `tests/e2e/audio.spec.ts` :: AC1 a local file is served from disk, with no redirect | GREEN-PIN |
-| AC2 | integration > AC2 redirects a missing local file to the original recording | RED (404, expected 307) |
-| AC2 | integration > AC2 redirects a Range request for a missing file instead of answering 206 or 416 | RED (404, expected 307) |
-| AC2 | integration > AC2 redirects empty.mp3 / dir.mp3 (2 cases) | RED (404, expected 307) |
-| AC2 | `tests/e2e/audio.spec.ts` :: AC2 a chapter with no local file redirects to the original recording | RED (404, expected 307) |
-| AC2 | `tests/unit/audio-source.test.ts` :: AC2 declares the openbible base URL | RED (module not found) |
+| AC1 | `tests/integration/audio.test.ts` :: S-024 remote fallback > AC1 serves the whole local file from disk, with no redirect | PASS (2026-12-17) |
+| AC1 | same > AC1 serves the requested bytes of the local file, with no redirect | PASS (2026-12-17) |
+| AC1 | `tests/e2e/audio.spec.ts` :: AC1 a local file is served from disk, with no redirect | PASS (2026-12-17) |
+| AC2 | integration > AC2 redirects a missing local file to the original recording | PASS (2026-12-17) |
+| AC2 | integration > AC2 redirects a Range request for a missing file instead of answering 206 or 416 | PASS (2026-12-17) |
+| AC2 | integration > AC2 redirects empty.mp3 / dir.mp3 (2 cases) | PASS (2026-12-17) |
+| AC2 | `tests/e2e/audio.spec.ts` :: AC2 a chapter with no local file redirects to the original recording | PASS (2026-12-17) |
+| AC2 | `tests/unit/audio-source.test.ts` :: AC2 declares the openbible base URL | PASS (2026-12-17) |
 | AC3 | `tests/e2e/audio-remote.live.spec.ts` :: AC3 @live plays, seeks and repeats a verse through the redirect | LIVE: green 2026-12-17 after narrowing the alert locator to the Reader's error text (the empty Next route announcer also has `role=alert`) |
 | AC3 | manual: real John 3, empty `AUDIO_DIR`, ear check, DevTools 307 then 206 | MANUAL (Task 4): 307 then 206 and sync-by-currentTime verified 2026-12-17; ear check left to owner |
-| AC4 | integration > AC4 answers 404 without a redirect for 12 names (`../x.mp3`, `a.mp3.evil`, `%2f`, `%2fx.mp3`, `http://evil.com/x.mp3`, `//evil.com/x.mp3`, `x.wav`, `secret.txt`, `a.MP3`, `.mp3`, `a b.mp3`, `""`) | GREEN-PIN |
-| AC4 | integration > AC4 always points at the declared provider, whatever the request says | RED (location null, expected provider URL) |
-| AC4 | `tests/unit/audio-source.test.ts` :: AC4 builds a URL on the declared host and path (3), AC4 refuses 5 hostile names, AC4 keeps one source of truth for the catalog | RED (module not found) |
-| AC4 | `tests/e2e/audio.spec.ts` :: AC4 `..%2fx.mp3` and `x.wav` are a 404 with no redirect | GREEN-PIN |
-| AC5 | integration > AC5 redirects an unknown chapter without asking the provider (fetch not called) | RED (404, expected 307) |
-| AC5 | `tests/component/reader.test.tsx` :: AC5 shows the audio error when the audio element fails, and the page keeps working | GREEN-PIN |
-| AC6 | `tests/unit/repo-hygiene.test.ts` :: AC6 keeps .data/ gitignored; AC6 tracks no mp3 file in git | GREEN-PIN |
-| AC7 | ADR-0009 amendment + `docs/architecture.md` | REVIEW |
+| AC4 | integration > AC4 answers 404 without a redirect for 12 names (`../x.mp3`, `a.mp3.evil`, `%2f`, `%2fx.mp3`, `http://evil.com/x.mp3`, `//evil.com/x.mp3`, `x.wav`, `secret.txt`, `a.MP3`, `.mp3`, `a b.mp3`, `""`) | PASS (2026-12-17) |
+| AC4 | integration > AC4 always points at the declared provider, whatever the request says | PASS (2026-12-17) |
+| AC4 | `tests/unit/audio-source.test.ts` :: AC4 builds a URL on the declared host and path (3), AC4 refuses 5 hostile names, AC4 keeps one source of truth for the catalog | PASS (2026-12-17) |
+| AC4 | `tests/e2e/audio.spec.ts` :: AC4 `..%2fx.mp3` and `x.wav` are a 404 with no redirect | PASS (2026-12-17) |
+| AC5 | integration > AC5 redirects an unknown chapter without asking the provider (fetch not called) | PASS (2026-12-17) |
+| AC5 | `tests/component/reader.test.tsx` :: AC5 shows the audio error when the audio element fails, and the page keeps working | PASS (2026-12-17) |
+| AC6 | `tests/unit/repo-hygiene.test.ts` :: AC6 keeps .data/ gitignored; AC6 tracks no mp3 file in git | PASS (2026-12-17) |
+| AC7 | ADR-0009 amendment + `docs/architecture.md` | REVIEW: docs verified present (ADR-0009 Amendment 1, `docs/architecture.md` 307 line); code-reviewer confirms |
 
 ## Handoffs
 ### qa-engineer — 2026-12-17
@@ -311,8 +306,45 @@ Status: RED = fails for the right reason before Task 2; GREEN-PIN = already pass
 - Defect in committed test: `tests/e2e/audio-remote.live.spec.ts` uses `getByRole("alert")`, which also matches Next's empty route announcer, so the live spec fails. Narrow it to `p[role=alert]`. I did not edit it (instructed not to modify committed tests).
 - Owner still needs to check by ear that highlight matches audio on a real chapter.
 
+### orchestrator — 2026-12-17
+- Fixed the live spec defect found in Task 4: the two "no alert" assertions now filter on the Reader's error text (`No se pudo cargar el audio`), because Next's empty route announcer also has `role="alert"`. `E2E_LIVE=1 playwright test --grep @live`: 1 passed.
+- Full local checks on Node 24: typecheck OK; eslint 0 errors (4 warnings in the unrelated `.github/modernize` tooling); prettier clean on src/scripts/tests; vitest 225/225 (17 files); `next build` OK with a dummy `MONGODB_URI` so it cannot reach Atlas; playwright 14 passed, 1 skipped (live).
+- Open for the owner: the Reader error copy (`es.player.audioError`) still says to check `.data/audio`, which is misleading on a deploy. Not changed here (not in the plan).
+
 ## Review
-(code-reviewer)
+(code-reviewer, 2026-12-17) Diff reviewed: `git diff story/S-011-songs...HEAD` (commit 41e7d69), plus the uncommitted status change (`in-progress` → `in-review`) in this story and `backlog.md`.
+
+**Verdict: APPROVE**
+
+Verification I ran (no Atlas access): `vitest run` on the 4 touched suites, 66/66 passed; `tsc --noEmit` OK. I also ran `next start` on the current build with `MONGODB_URI=mongodb://127.0.0.1:1` and an empty `AUDIO_DIR`. Through real Next routing, `GET` and `HEAD /api/audio/BSB_43_Jhn_003_D.mp3` (with and without `Range`) both answered `307`, `location: https://openbible.com/audio/david/BSB_43_Jhn_003_D.mp3`, `cache-control: public, max-age=3600`. Next does not overwrite the header. `..%2fx.mp3` and `%2F%2Fevil.com%2Fx.mp3` both answered `404` with no `location`. I stopped the server afterwards.
+
+Checklist summary:
+- **Traceability:** every change maps to the Plan's §1 table. Nothing unrelated.
+- **Open redirect (AC4):** `SAFE_NAME` (`/^[A-Za-z0-9_-]+\.mp3$/`) runs before any fs access or URL building. `remoteAudioUrl` adds a character deny-list, an exact origin check and an exact `pathname === "/audio/david/" + file` check. The target never comes from the request (no Host, query or env var), and an integration test with hostile `Host`/`X-Forwarded-Host` headers pins this. The `remoteAudioUrl` throw cannot be reached from the route, because `SAFE_NAME` is stricter. That is acceptable as defense in depth.
+- **307 headers:** match Plan §3 and Gate 2. The code uses `new Response(null, …)`, not `Response.redirect()`. Local responses keep `private, max-age=3600` (AC1 test). Confirmed through real Next above.
+- **Import direction:** `src/server/domain/audio-source.ts` has no imports and no `server-only`. `scripts/content/catalog.ts` imports it by relative path. `grep "scripts/" src` returns nothing, so no `src/` → `scripts/` edge exists. `cli.ts:99` still builds the ingest URL from `BSB.audioBaseUrl`: one source of truth (unit test).
+- **S-003 test changes:** only `missing.mp3` and `empty.mp3` left the 404 table, as agreed at Gate 2. They are re-asserted as 307 with the exact `Location`, and `dir.mp3` was added. All traversal and wrong-extension cases are kept and widened (12-name AC4 table). Nothing was weakened.
+- **e2e server vs Atlas:** `tests/e2e/server.ts` sets `MONGODB_URI` (memory server) and `MONGODB_DB=e2e` before any DB call. `client.ts` reads the env lazily inside `getDb()`, so the hoisted imports cannot pick up another URI. The spawned `next start` inherits `process.env`, and Next's env loading never overrides a variable that is already set, so `.env.local` cannot redirect the server to Atlas. The live fixture goes to the same memory DB.
+- **Live alert filter:** `getByRole("alert").filter({ hasText: /No se pudo cargar el audio/ })` matches the Reader's real `<p role="alert">{es.player.audioError}</p>` (`Reader.tsx:198-199`, set by `onError`). It ignores the empty Next route announcer, so it still detects a real audio failure. See finding 2 for the coupling to the copy.
+- **Golden rules / ADR-0008:** no content invented, no document or schema changes, no binaries in MongoDB or git (AC6 tests), no new env var or secret, no index needed (no new query). The licensing verdict is respected (C1 temporary redirect from the constant, C2 no HEAD or prefetch, C3 no proxy, C4/C5 recorded in the backlog and the ADR).
+- **Docs (AC7):** ADR-0009 Amendment 1 matches the code: local first, 307, the exact cache header, constant base, 404 for invalid names, the builder's deny-list, no HEAD check, the provider's 404 reaching the Reader. It records the trade-offs (depends on openbible availability, uses their bandwidth and not ours, 1 h stale redirect, CORS/CSP/COEP constraints) and what S-018 still decides. `docs/architecture.md` is updated too.
+
+Findings (none blocking):
+
+1. **minor**, `src/i18n/es.ts:49` (shown by `Reader.tsx:199` and `ReviewSession.tsx:182`). The copy "Revisa que el archivo esté en .data/audio y recarga la página." gives a developer instruction that is wrong once the app is deployed and the provider fails (the AC5 path). **Opinion on the open item:** AC5 asks for the Reader's *existing* "audio not available" state, so the current behavior meets AC5 as written, and the copy change is not required for this story. Still, S-024 is what makes this message reachable in a deploy, so the copy is now misleading. Fix: either fold a one-line copy change into this PR, or record it as a follow-up that must land before or with S-018 (deploy). Suggested copy: "No se pudo cargar el audio. Recarga la página o inténtalo más tarde." The component test (`/No se pudo cargar el audio/`) and the live spec keep passing as long as that prefix stays. I recommend the follow-up route, because the plan did not include it and the owner should approve the learner-facing copy.
+2. **nit**, `tests/e2e/audio-remote.live.spec.ts:19,37`. The alert filter hard-codes the copy prefix. If finding 1 changes the prefix, the filter matches nothing and the "no error" assertion passes vacuously. Fix: import `es` from `src/i18n/es.ts` and filter on `es.player.audioError`, or keep the prefix stable in finding 1. The component test at `tests/component/reader.test.tsx:222` has the same coupling, but there a changed prefix makes the test fail loudly.
+3. **nit**, `docs/adr/0009-audio-hosting-v1.md:21`. "(Proposed change in the amendment below …)" is stale now that Amendment 1 is accepted (status line 3). Fix: "(Superseded by Amendment 1: with the remote fallback, a deploy without local files still plays audio.)"
+4. **nit**, `docs/architecture.md:43`. The line says local recordings live "in `.data/audio/`". The handler reads `AUDIO_DIR` first (`src/server/services/audio.ts:17-18`). Fix: "in `AUDIO_DIR` (default `.data/audio/`)".
+5. **nit**, `tests/e2e/server.ts:30-36`. The live fixture `TEST:JHN.3` reuses the JHN.1 verses (`data-ref="JHN.1.2"` in the live spec, line 28). This works, but a reader may find it confusing. Fix: add a short comment, or map the verse refs to `JHN.3.*`.
+6. **nit**, story structure. The "orchestrator — 2026-12-17" note sits inside `## Plan` §6 (line 175), and "Review focus" splits §6 from §7. Fix: move the orchestrator note under `## Handoffs`. Also commit the pending `in-review` status change in this file and `backlog.md` with the PR.
+
+AC coverage: AC1 (integration + e2e), AC2 (integration + e2e + unit), AC3 (live spec green + manual 307→206 recorded in `## QA`; the ear check is left to the owner, as Gate 2 accepted), AC4 (integration + unit + e2e), AC5 (integration + component), AC6 (repo-hygiene tests + no repository/schema diff), AC7 (confirmed above).
+
+### Fix loop 1 (orchestrator, 2026-12-17)
+- Nits 2–6 fixed: the live spec filters on `es.player.audioError` imported from `src/i18n/es.ts`; ADR-0009 Consequences now say "Superseded by Amendment 1"; `docs/architecture.md` names `AUDIO_DIR` (default `.data/audio/`); `tests/e2e/server.ts` comments that the live fixture reuses JHN.1 verses; the orchestrator note moved under `## Handoffs`.
+- Finding 1 (error copy mentioning `.data/audio`) left for the owner to decide at Gate 3.
+- Re-run: typecheck OK, prettier clean, `E2E_LIVE=1 playwright test` 15/15 passed.
+- Not run: `security-review` (its diff base would be `main`, which lacks every earlier story) and `code-review:code-review` (no PR, since the repo has no GitHub remote). The code-reviewer checked the open-redirect and header behaviour directly against a running server.
 
 ## QA
 (qa-engineer) Verification run 2026-12-17, Chromium 160.0.8195.19, Playwright 1.66.0, Windows 11.
@@ -327,3 +359,23 @@ Status: RED = fails for the right reason before Task 2; GREEN-PIN = already pass
    - No `p[role=alert]` (audio error message); the only `role=alert` is the empty Next route announcer.
    - Only POST seen was Next's dev `__nextjs_original-stack-frames`; no mining, grading or other mutation was performed. Dev server stopped by PID; scratch scripts live in the scratchpad, not committed.
 3. Not verified: by-ear match of highlight to the heard audio, and repeat-a-verse on the real data (covered only by the fixture live spec). Left to the owner.
+
+### QA review run (qa-engineer, 2026-12-17, Node 24.24.0, Windows 11)
+Commit 41e7d69. No command touched the production DB (build used `MONGODB_URI=mongodb://127.0.0.1:1`; Playwright uses its own mongodb-memory-server).
+
+| Check | Result |
+|-------|--------|
+| `next typegen && tsc --noEmit` | OK |
+| `eslint` | 0 errors, 4 warnings (unrelated `.github/modernize` tooling) |
+| `vitest run` | 17 files, 225/225 passed |
+| `next build` | OK |
+| `playwright test` | 14 passed, 1 skipped (the `@live` spec, opt-in) |
+| `E2E_LIVE=1 playwright test --grep @live` | 1 passed (play, seek, repeat verse through the real redirect to openbible.com) |
+
+AC coverage: AC1, AC2, AC4, AC5, AC6 each map to passing integration, unit, e2e or component tests (see Test map). AC3 is covered by the live spec (green) plus the manual check recorded above (307 then 206, highlight follows currentTime). AC7: ADR-0009 Amendment 1 and the `docs/architecture.md` line exist; final confirmation is the code-reviewer's. AC6: `git ls-files "*.mp3"` is empty and the hygiene tests pass; no repository/publish code changed.
+
+Test quality: every S-024 test is named `AC<n> ...`. Default run uses no live network (AC5 asserts `fetch` is never called; e2e uses `maxRedirects: 0`; the live spec is skipped unless `E2E_LIVE=1`). Fixed data, no clock or random use. The earlier live spec defect (empty Next announcer `role=alert`) is fixed and green.
+
+Remaining, not blocking: by-ear check that highlight matches audio on real John 3 is left to the owner (AC3 manual). The Reader error copy still mentions `.data/audio` (owner follow-up noted above).
+
+**QA verdict: PASS** (all automated suites green, every AC mapped to a passing test or recorded review/manual check).

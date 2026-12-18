@@ -40,7 +40,7 @@ Idempotent commands keyed by chapter or song (`pnpm content <cmd>`):
 
 ### Server (`src/server/`, `src/app/api/`)
 Route Handlers (Node runtime):
-- `GET /api/audio/[file]` — local recordings in `.data/audio/` served with byte ranges (200/206); a valid name with no usable local file gets a `307` redirect to the public-domain recording at `openbible.com` (ADR-0009, Amendment 1); invalid names get `404` (the only endpoint in v1)
+- `GET /api/audio/[file]` — local recordings in `AUDIO_DIR` (default `.data/audio/`) served with byte ranges (200/206); a valid name with no usable local file gets a `307` redirect to the public-domain recording at `openbible.com` (ADR-0009, Amendment 1); invalid names get `404` (the only endpoint in v1)
 - Planned: `GET /api/versions`, `GET /api/chapters/[id]` (verses + ES + timings + audio URL + attribution)
 - Songs are added by the content pipeline (`song-ingest`, `song-translate`, `song-check`, `song-publish`), not by an endpoint.
 - `GET /api/review/queue`, `GET /api/stats`

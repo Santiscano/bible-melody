@@ -18,7 +18,7 @@ Chapters store a relative URL, so moving to option C in S-018 only changes that 
 
 ## Consequences
 - A serverless deploy cannot use this handler; S-018 must choose object storage.
-  (Proposed change in the amendment below: with the remote fallback, a deploy without local files still plays audio.)
+  Superseded by Amendment 1: with the remote fallback, a deploy without local files still plays audio.
 
 ## Verification
 Range requests return 206 and seeking works in the Reader.

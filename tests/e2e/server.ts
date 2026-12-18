@@ -27,6 +27,7 @@ await publishSong(song);
 if (process.env.E2E_LIVE) {
   // S-024 AC3 (opt-in, needs network): a chapter whose audio is NOT in AUDIO_DIR, so the route
   // redirects to the real openbible.com recording. Timings are shorter than that recording.
+  // It reuses the JHN.1 fixture verses (refs stay JHN.1.*): only the audio path matters here.
   await publishChapter(version, {
     ...chapter,
     _id: "TEST:JHN.3",

@@ -41,7 +41,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 ## Epic 4 — Scale & polish
 | ID | Title | Type | Status |
 |----|-------|------|--------|
-| S-024 | Chapter audio plays without local files (remote fallback to openbible, prepares deploy) | feature | in-progress |
+| S-024 | Chapter audio plays without local files (remote fallback to openbible, prepares deploy) | feature | in-review |
 | S-014 | Pipeline: full Gospel of John + Psalms batch run with reports | feature | seed |
 | S-015 | Timing correction UI (nudge verse boundaries) | feature | seed |
 | S-016 | Translation review/fix UI | feature | seed |

@@ -2,6 +2,7 @@
 // Run with: E2E_LIVE=1 playwright test --grep @live  (tests/e2e/server.ts then publishes
 // a John 3 fixture chapter whose audio is not in AUDIO_DIR).
 import { expect, test, type Page } from "@playwright/test";
+import { es } from "../../src/i18n/es";
 
 test.skip(!process.env.E2E_LIVE, "set E2E_LIVE=1 to run against openbible.com");
 test.setTimeout(90_000);
@@ -15,9 +16,7 @@ test("AC3 @live plays, seeks and repeats a verse through the redirect", async ({
 
   await page.getByRole("button", { name: "Reproducir" }).click();
   await expect.poll(() => time(page), { timeout: 30_000 }).toBeGreaterThan(0.5);
-  await expect(
-    page.getByRole("alert").filter({ hasText: /No se pudo cargar el audio/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: es.player.audioError })).toHaveCount(0);
 
   // Choosing verse 2 seeks to its start (fixture startMs 3500) and keeps playing.
   await page.getByRole("button", { name: "Escuchar versículo 2" }).click();
@@ -34,7 +33,5 @@ test("AC3 @live plays, seeks and repeats a verse through the redirect", async ({
     expect(t).toBeGreaterThanOrEqual(3.3);
     expect(t).toBeLessThan(5.8);
   }
-  await expect(
-    page.getByRole("alert").filter({ hasText: /No se pudo cargar el audio/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: es.player.audioError })).toHaveCount(0);
 });

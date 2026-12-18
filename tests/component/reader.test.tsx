@@ -215,3 +215,14 @@ describe("S-019 AC3 omitted verses", () => {
     expect(screen.getByText("Esta versión de la Biblia no incluye el versículo 2.")).toBeTruthy();
   });
 });
+
+describe("S-024 AC5 audio that the provider cannot serve", () => {
+  it("AC5 shows the audio error when the audio element fails, and the page keeps working", async () => {
+    act(() => void media.audio().dispatchEvent(new Event("error")));
+    expect(await screen.findByText(/No se pudo cargar el audio/)).toBeTruthy();
+    expect(screen.getByText("left early.")).toBeTruthy();
+    expect(screen.getByText("by the water.")).toBeTruthy();
+    await userEvent.click(button("Agregar al mazo el versículo 2"));
+    expect(mine).toHaveBeenCalledWith({ chapterId: "TEST:JHN.1", verseRef: "JHN.1.2" });
+  });
+});

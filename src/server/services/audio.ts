@@ -3,10 +3,15 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import { remoteAudioUrl } from "@/server/domain/audio-source";
 
 const SAFE_NAME = /^[A-Za-z0-9_-]+\.mp3$/;
 
-/** Serves a local chapter recording, with byte ranges so the browser can seek (ADR-0009). */
+/**
+ * Serves a local chapter recording, with byte ranges so the browser can seek (ADR-0009).
+ * When the file is missing, empty or unreadable, redirects (307) to the public-domain
+ * recording at openbible.com (ADR-0009, Amendment 1). Invalid names are 404.
+ */
 export async function audioResponse(file: string, range: string | null): Promise<Response> {
   if (!SAFE_NAME.test(file)) return new Response(null, { status: 404 });
   const dir =
@@ -16,7 +21,12 @@ export async function audioResponse(file: string, range: string | null): Promise
     (s) => (s.isFile() ? s.size : null),
     () => null,
   );
-  if (!size) return new Response(null, { status: 404 });
+  if (!size) {
+    return new Response(null, {
+      status: 307,
+      headers: { Location: remoteAudioUrl(file), "Cache-Control": "public, max-age=3600" },
+    });
+  }
 
   const headers = new Headers({
     "Accept-Ranges": "bytes",

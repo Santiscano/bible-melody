@@ -40,7 +40,7 @@ Idempotent commands keyed by chapter or song (`pnpm content <cmd>`):
 
 ### Server (`src/server/`, `src/app/api/`)
 Route Handlers (Node runtime):
-- `GET /api/audio/[file]` — local recordings with byte ranges (the only endpoint in v1)
+- `GET /api/audio/[file]` — local recordings in `.data/audio/` served with byte ranges (200/206); a valid name with no usable local file gets a `307` redirect to the public-domain recording at `openbible.com` (ADR-0009, Amendment 1); invalid names get `404` (the only endpoint in v1)
 - Planned: `GET /api/versions`, `GET /api/chapters/[id]` (verses + ES + timings + audio URL + attribution)
 - Songs are added by the content pipeline (`song-ingest`, `song-translate`, `song-check`, `song-publish`), not by an endpoint.
 - `GET /api/review/queue`, `GET /api/stats`
@@ -71,5 +71,5 @@ each line, S-011) is `Song` in `src/schemas/content.ts`.
 - **Testing:** see skill `testing-conventions`.
 
 ## Open questions (tracked as stories/ADRs)
-- Object storage for audio when the app is deployed (ADR-0009, S-018).
+- Whether to mirror the audio files to object storage for a public release, or keep relying on the openbible.com redirect (ADR-0009 Amendment 1, S-018). Audio already plays in a deploy without it.
 - Hosting of the app and auth (S-018).

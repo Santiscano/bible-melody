@@ -24,6 +24,17 @@ await writeFile(join(audioDir, "fixture.mp3"), Buffer.concat(Array(frames).fill(
 await ensureIndexes();
 await publishChapter(version, chapter);
 await publishSong(song);
+if (process.env.E2E_LIVE) {
+  // S-024 AC3 (opt-in, needs network): a chapter whose audio is NOT in AUDIO_DIR, so the route
+  // redirects to the real openbible.com recording. Timings are shorter than that recording.
+  await publishChapter(version, {
+    ...chapter,
+    _id: "TEST:JHN.3",
+    ref: "JHN.3",
+    title: "Juan 3",
+    audio: { ...chapter.audio, url: "/api/audio/BSB_43_Jhn_003_D.mp3" },
+  });
+}
 await closeDb();
 
 const next = spawn(

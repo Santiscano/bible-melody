@@ -1,3 +1,5 @@
+import { BSB_AUDIO_BASE_URL } from "../../src/server/domain/audio-source";
+
 /** Approved sources (licence verdicts: docs/stories/S-000-spike-content-sources.md). */
 export const BSB = {
   version: {
@@ -10,7 +12,7 @@ export const BSB = {
     source: "https://berean.bible/",
   },
   textUrl: "https://bereanbible.com/bsb.txt",
-  audioBaseUrl: "https://openbible.com/audio/david/",
+  audioBaseUrl: BSB_AUDIO_BASE_URL,
   narrator: "openbible.com/audio/david",
   audioAttribution:
     'Audio: Berean Standard Bible, grabación "david". Public domain. Source: OpenBible.com.',

@@ -41,11 +41,13 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 ## Epic 4 — Scale & polish
 | ID | Title | Type | Status |
 |----|-------|------|--------|
+| S-024 | Chapter audio plays without local files (remote fallback to openbible, prepares deploy) | feature | in-progress |
 | S-014 | Pipeline: full Gospel of John + Psalms batch run with reports | feature | seed |
 | S-015 | Timing correction UI (nudge verse boundaries) | feature | seed |
 | S-016 | Translation review/fix UI | feature | seed |
 | S-017 | Progress dashboard (cards per stage, streak, minutes listened) | feature | seed |
-| S-018 | Single-user auth + deploy (ADR: hosting) | chore | seed |
+| S-018 | Single-user auth + deploy (ADR: hosting). Must carry S-024 licensing C4: before any public access, self-host the aligned mp3s or get OpenBible's OK; until then the deploy stays private behind auth | chore | seed |
+| S-025 | Review session audio: replace `preload="auto"` so each card does not pull a whole chapter mp3 from openbible.com (S-024 licensing C2) | chore | seed |
 
 ## Done
 (empty)

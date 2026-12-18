@@ -1,7 +1,7 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/audio/[file]/route";
 
 let dir: string;
@@ -10,6 +10,8 @@ beforeAll(async () => {
   await writeFile(join(dir, "a.mp3"), "0123456789");
   await writeFile(join(dir, "secret.txt"), "no");
   await writeFile(join(dir, "empty.mp3"), "");
+  await writeFile(join(dir, "BSB_43_Jhn_003_D.mp3"), "0123456789");
+  await mkdir(join(dir, "dir.mp3"));
   process.env.AUDIO_DIR = dir;
 });
 afterAll(() => rm(dir, { recursive: true }));
@@ -42,10 +44,84 @@ describe("S-003 AC4 audio playback", () => {
     expect(res.status).toBe(416);
     expect(res.headers.get("content-range")).toBe("bytes */10");
   });
-  it.each(["missing.mp3", "empty.mp3", "secret.txt", "../a.mp3", "..\\a.mp3", "%2e%2e/a.mp3"])(
+  it.each(["secret.txt", "../a.mp3", "..\\a.mp3", "%2e%2e/a.mp3"])(
     "answers 404 for %s",
     async (file) => {
       expect((await get(file)).status).toBe(404);
     },
   );
+});
+
+const REMOTE = "https://openbible.com/audio/david/";
+const noLocation = (res: Response) => expect(res.headers.get("location")).toBeNull();
+
+describe("S-024 remote fallback", () => {
+  it("AC1 serves the whole local file from disk, with no redirect", async () => {
+    const res = await get("BSB_43_Jhn_003_D.mp3");
+    expect(res.status).toBe(200);
+    noLocation(res);
+    expect(res.headers.get("cache-control")).toBe("private, max-age=3600");
+    expect(await res.text()).toBe("0123456789");
+  });
+  it("AC1 serves the requested bytes of the local file, with no redirect", async () => {
+    const res = await get("BSB_43_Jhn_003_D.mp3", "bytes=2-4");
+    expect(res.status).toBe(206);
+    expect(res.headers.get("content-range")).toBe("bytes 2-4/10");
+    noLocation(res);
+    expect(res.headers.get("cache-control")).toBe("private, max-age=3600");
+    expect(await res.text()).toBe("234");
+  });
+  it("AC2 redirects a missing local file to the original recording", async () => {
+    const res = await get("BSB_43_Jhn_004_D.mp3");
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(`${REMOTE}BSB_43_Jhn_004_D.mp3`);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(await res.text()).toBe("");
+  });
+  it("AC2 redirects a Range request for a missing file instead of answering 206 or 416", async () => {
+    const res = await get("BSB_43_Jhn_004_D.mp3", "bytes=100-");
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(`${REMOTE}BSB_43_Jhn_004_D.mp3`);
+  });
+  it.each(["empty.mp3", "dir.mp3"])(
+    "AC2 redirects %s (empty or not a regular file) instead of serving it",
+    async (file) => {
+      const res = await get(file);
+      expect(res.status).toBe(307);
+      expect(res.headers.get("location")).toBe(`${REMOTE}${file}`);
+    },
+  );
+  it.each([
+    "../x.mp3",
+    "a.mp3.evil",
+    "%2f",
+    "%2fx.mp3",
+    "http://evil.com/x.mp3",
+    "//evil.com/x.mp3",
+    "x.wav",
+    "secret.txt",
+    "a.MP3",
+    ".mp3",
+    "a b.mp3",
+    "",
+  ])("AC4 answers 404 without a redirect for %j", async (file) => {
+    const res = await get(file);
+    expect(res.status).toBe(404);
+    noLocation(res);
+  });
+  it("AC4 always points at the declared provider, whatever the request says", async () => {
+    const req = new Request("http://evil.example/x?next=http://evil.com", {
+      headers: { Host: "evil.example", "X-Forwarded-Host": "evil.example" },
+    });
+    const res = await GET(req, { params: Promise.resolve({ file: "BSB_43_Jhn_005_D.mp3" }) });
+    expect(res.headers.get("location")).toBe(`${REMOTE}BSB_43_Jhn_005_D.mp3`);
+  });
+  it("AC5 redirects an unknown chapter without asking the provider", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const res = await get("BSB_43_Jhn_999_D.mp3");
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(`${REMOTE}BSB_43_Jhn_999_D.mp3`);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
 });

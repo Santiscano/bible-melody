@@ -2,11 +2,10 @@ import { readFile } from "node:fs/promises";
 import { env, pipeline } from "@huggingface/transformers";
 import { MPEGDecoder } from "mpg123-decoder";
 import type { HeardWord } from "./align";
+import { FRAME, RATE, recognizeParts, type Chunk } from "./recognize-parts";
 
 export const MODEL = "onnx-community/whisper-small.en_timestamped";
 env.cacheDir = ".data/models"; // the default path is too long for Windows
-const RATE = 16_000;
-const FRAME = 800; // 50 ms
 const MIN_FRAMES = 280; // 14 s
 const MAX_FRAMES = 540; // 27 s, under Whisper's 30 s window
 
@@ -16,17 +15,10 @@ export async function recognize(
 ): Promise<{ words: HeardWord[]; durationMs: number; levels: number[] }> {
   const pcm = await decode(path);
   const asr = await pipeline("automatic-speech-recognition", MODEL, { dtype: "q8" });
-  const words: HeardWord[] = [];
-  for (const [from, to] of splitAtSilence(pcm)) {
-    const offset = (from / RATE) * 1000;
-    const result = await asr(pcm.slice(from, to), { return_timestamps: "word" });
-    const { chunks = [] } = Array.isArray(result) ? result[0] : result;
-    for (const { text, timestamp } of chunks) {
-      const start = timestamp[0] * 1000;
-      const end = (timestamp[1] ?? timestamp[0] + 0.3) * 1000;
-      words.push({ text, startMs: Math.round(offset + start), endMs: Math.round(offset + end) });
-    }
-  }
+  const words: HeardWord[] = await recognizeParts(pcm, splitAtSilence(pcm), async (part) => {
+    const result = await asr(part, { return_timestamps: "word" });
+    return ((Array.isArray(result) ? result[0] : result).chunks ?? []) as Chunk[];
+  });
   return { words, durationMs: Math.floor((pcm.length / RATE) * 1000), levels: loudness(pcm) };
 }
 

@@ -64,5 +64,11 @@
   { "en": "high priest", "es": ["sumo sacerdote"] },
   { "en": "good shepherd", "es": ["buen pastor"] },
   { "en": "synagogue", "es": ["sinagoga"] },
-  { "en": "Satan", "es": ["Satanás"] }
+  { "en": "Satan", "es": ["Satanás"] },
+  { "en": "Paul", "es": ["Pablo"] },
+  { "en": "Rome", "es": ["Roma"] },
+  { "en": "Gentiles", "es": ["gentiles"] },
+  { "en": "gospel", "es": ["evangelio"] },
+  { "en": "righteousness", "es": ["justicia"] },
+  { "en": "Adam", "es": ["Adán"] }
 ]

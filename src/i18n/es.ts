@@ -45,8 +45,7 @@ export const es = {
     addVerse: (n: number) => `Agregar al mazo el versículo ${n}`,
     addedVerse: (n: number) => `El versículo ${n} está en tu mazo`,
     nowAdded: (n: number) => `Versículo ${n} agregado a tu mazo.`,
-    audioError:
-      "No se pudo cargar el audio. Revisa que el archivo esté en .data/audio y recarga la página.",
+    audioError: "No se pudo cargar el audio. Recarga la página o inténtalo más tarde.",
     hiddenText: "Texto oculto. Sigue escuchando.",
     omitted: (n: number) => `Esta versión de la Biblia no incluye el versículo ${n}.`,
     sources: "Fuentes y licencias",

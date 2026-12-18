@@ -342,7 +342,7 @@ AC coverage: AC1 (integration + e2e), AC2 (integration + e2e + unit), AC3 (live 
 
 ### Fix loop 1 (orchestrator, 2026-12-17)
 - Nits 2–6 fixed: the live spec filters on `es.player.audioError` imported from `src/i18n/es.ts`; ADR-0009 Consequences now say "Superseded by Amendment 1"; `docs/architecture.md` names `AUDIO_DIR` (default `.data/audio/`); `tests/e2e/server.ts` comments that the live fixture reuses JHN.1 verses; the orchestrator note moved under `## Handoffs`.
-- Finding 1 (error copy mentioning `.data/audio`) left for the owner to decide at Gate 3.
+- Finding 1 fixed at the owner's request (Gate 3): `es.player.audioError` is now "No se pudo cargar el audio. Recarga la página o inténtalo más tarde." Re-run: typecheck OK, eslint 0 errors, vitest 225/225, build OK, `E2E_LIVE=1 playwright test` 15/15.
 - Re-run: typecheck OK, prettier clean, `E2E_LIVE=1 playwright test` 15/15 passed.
 - Not run: `security-review` (its diff base would be `main`, which lacks every earlier story) and `code-review:code-review` (no PR, since the repo has no GitHub remote). The code-reviewer checked the open-redirect and header behaviour directly against a running server.
 

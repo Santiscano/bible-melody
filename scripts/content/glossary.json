@@ -143,5 +143,18 @@
   { "en": "Miletus", "es": ["Mileto"] },
   { "en": "Tyre", "es": ["Tiro"] },
   { "en": "Ptolemais", "es": ["Tolemaida"] },
-  { "en": "Agabus", "es": ["Agabo"] }
+  { "en": "Agabus", "es": ["Agabo"] },
+  { "en": "Felix", "es": ["Félix"] },
+  { "en": "Righteous One", "es": ["Justo"] },
+  { "en": "Festus", "es": ["Festo"] },
+  { "en": "Agrippa", "es": ["Agripa"] },
+  { "en": "Bernice", "es": ["Berenice"] },
+  { "en": "Tertullus", "es": ["Tértulo"] },
+  { "en": "Lysias", "es": ["Lisias"] },
+  { "en": "Drusilla", "es": ["Drusila"] },
+  { "en": "Italy", "es": ["Italia"] },
+  { "en": "Julius", "es": ["Julio"] },
+  { "en": "Crete", "es": ["Creta"] },
+  { "en": "Malta", "es": ["Malta"] },
+  { "en": "Publius", "es": ["Publio"] }
 ]

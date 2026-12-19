@@ -70,3 +70,11 @@ export function formatInterval(minutes: number): string {
   if (days < 365) return count(Math.round(days / 30), "mes", "meses");
   return count(Math.round(days / 365), "año", "años");
 }
+
+/** Clock text for a playback position, such as 1:05 or 1:02:05. */
+export function formatClock(ms: number): string {
+  const total = Math.floor(Math.max(0, ms) / 1000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  const [h, m, s] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60];
+  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}

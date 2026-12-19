@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { es } from "@/i18n/es";
 import { controlOwnsKey, playAudio } from "@/lib/media";
-import { clipBounds, currentVerseIndex } from "@/lib/sync";
+import { clipBounds, currentVerseIndex, formatClock } from "@/lib/sync";
 import type { ChapterView } from "@/schemas/content";
 import type { MineResult, MineVerseInput } from "@/schemas/learning";
 import { Icon } from "./icons";
@@ -24,6 +24,9 @@ export function Reader({ chapter, mineVerse }: Props) {
   const repeating = useRef<number | null>(null);
   /** Verse we jumped to: stays current during the short lead-in before its first word. */
   const jumpedTo = useRef<number | null>(null);
+  /** The seek bar was moved: bring the verse into view even while paused. */
+  const scrubbed = useRef(false);
+  const barRef = useRef<HTMLInputElement>(null);
 
   const [index, setIndex] = useState(-1);
   const [playing, setPlaying] = useState(false);
@@ -35,6 +38,22 @@ export function Reader({ chapter, mineVerse }: Props) {
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState("");
   const [audioFailed, setAudioFailed] = useState(false);
+  const [durationMs, setDurationMs] = useState(chapter.audio.durationMs);
+  /** Whole seconds played: the clock only needs to render once per second. */
+  const [second, setSecond] = useState(0);
+
+  /** Moves the seek bar and the narrated-verse progress to `time`, without re-rendering every frame. */
+  const showTime = useCallback(
+    (time: number) => {
+      // An uncontrolled input: React would otherwise re-render the whole chapter on every frame.
+      if (barRef.current) barRef.current.value = String(Math.round(time));
+      setSecond(Math.floor(Math.max(0, time) / 1000));
+      const now = verses[currentVerseIndex(verses, time)];
+      const progress = now ? Math.min(1, (time - now.startMs) / (now.endMs - now.startMs)) : 0;
+      listRef.current?.style.setProperty("--progress", String(progress));
+    },
+    [verses],
+  );
 
   const play = useCallback(() => {
     if (audioRef.current) playAudio(audioRef.current, () => setAudioFailed(true));
@@ -73,11 +92,26 @@ export function Reader({ chapter, mineVerse }: Props) {
     if (target !== null && time < verses[target].startMs) return;
     jumpedTo.current = null;
     setIndex((previous) => currentVerseIndex(verses, time, previous));
+    showTime(time);
+  }, [seek, showTime, verses]);
 
-    const now = verses[currentVerseIndex(verses, time)];
-    const progress = now ? Math.min(1, (time - now.startMs) / (now.endMs - now.startMs)) : 0;
-    listRef.current?.style.setProperty("--progress", String(progress));
-  }, [seek, verses]);
+  /** Jumps to any point of the chapter, keeping the verse, its translation and repeat in step. */
+  const seekTo = useCallback(
+    (ms: number) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      const time = Math.min(Math.max(ms, 0), durationMs);
+      audio.currentTime = time / 1000;
+      // A verse chosen before must not hold the highlight once the learner moved elsewhere.
+      jumpedTo.current = null;
+      const at = currentVerseIndex(verses, time);
+      if (repeating.current !== null) repeating.current = Math.max(at, 0);
+      scrubbed.current = true;
+      setIndex(at);
+      showTime(time);
+    },
+    [durationMs, showTime, verses],
+  );
 
   useEffect(() => {
     if (!playing) return;
@@ -102,7 +136,8 @@ export function Reader({ chapter, mineVerse }: Props) {
   }, []);
 
   useEffect(() => {
-    if (index < 0 || !playing) return;
+    if (index < 0 || !(playing || scrubbed.current)) return;
+    scrubbed.current = false;
     const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     listRef.current?.children[index]?.scrollIntoView({
       block: "center",
@@ -185,6 +220,10 @@ export function Reader({ chapter, mineVerse }: Props) {
         onEnded={() => {
           if (repeating.current !== null) goTo(repeating.current);
         }}
+        onLoadedMetadata={(event) => {
+          const seconds = event.currentTarget.duration;
+          if (Number.isFinite(seconds) && seconds > 0) setDurationMs(Math.round(seconds * 1000));
+        }}
         onError={() => setAudioFailed(true)}
       />
       <header className="mx-auto w-full max-w-5xl px-4 pt-8 pb-4 sm:px-6">
@@ -236,6 +275,35 @@ export function Reader({ chapter, mineVerse }: Props) {
         <p role="status" className="px-4 text-center text-sm font-semibold not-empty:pt-2">
           {message}
         </p>
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 pt-2 text-xs tabular-nums text-olive sm:px-6">
+          <span aria-hidden="true">{formatClock(second * 1000)}</span>
+          <input
+            ref={barRef}
+            type="range"
+            min={0}
+            max={durationMs}
+            step="any"
+            defaultValue={0}
+            aria-label={es.player.position}
+            aria-valuetext={es.player.positionText(
+              formatClock(second * 1000),
+              formatClock(durationMs),
+            )}
+            onChange={(event) => seekTo(Number(event.currentTarget.value))}
+            onKeyDown={(event) => {
+              const step = { ArrowLeft: -5000, ArrowDown: -5000, ArrowRight: 5000, ArrowUp: 5000 }[
+                event.key
+              ];
+              // Only a bar reached with the keyboard keeps the arrows; otherwise they change verse.
+              if (step === undefined || !controlOwnsKey(event.nativeEvent)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              seekTo(Number(event.currentTarget.value) + step);
+            }}
+            className="h-2 min-w-0 flex-1 cursor-pointer accent-lamp"
+          />
+          <span aria-hidden="true">{formatClock(durationMs)}</span>
+        </div>
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-5 gap-y-1 px-2 py-2 sm:justify-between sm:px-6">
           <div className="flex items-center gap-1">
             <button

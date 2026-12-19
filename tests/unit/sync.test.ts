@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { clipBounds, currentVerseIndex, formatInterval, splitPhrases } from "@/lib/sync";
+import {
+  clipBounds,
+  currentVerseIndex,
+  formatClock,
+  formatInterval,
+  splitPhrases,
+} from "@/lib/sync";
 
 const verses = [
   { startMs: 1000, endMs: 2900 },
@@ -70,4 +76,14 @@ describe("S-009 interval labels", () => {
     [30 * 1440, "1 mes"],
     [400 * 1440, "1 año"],
   ])("%i minutes is %s", (m, label) => expect(formatInterval(m)).toBe(label));
+});
+
+describe("formatClock", () => {
+  it.each([
+    [0, "0:00"],
+    [3600, "0:03"],
+    [65_400, "1:05"],
+    [3_725_000, "1:02:05"],
+    [-50, "0:00"],
+  ])("%i ms reads %s", (ms, text) => expect(formatClock(ms)).toBe(text));
 });

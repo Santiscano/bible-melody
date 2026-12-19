@@ -37,6 +37,8 @@ export const es = {
     next: "Versículo siguiente",
     repeat: "Repetir versículo",
     speed: "Velocidad",
+    position: "Posición en el capítulo",
+    positionText: (now: string, total: string) => `${now} de ${total}`,
     english: "Inglés",
     spanish: "Español",
     listenTo: (n: number) => `Escuchar versículo ${n}`,
@@ -52,7 +54,7 @@ export const es = {
     aiTranslation:
       "Traducción al español generada con IA a partir del texto en inglés que se muestra. No es una Biblia oficial ni una publicación de Berean Bible.",
     shortcuts:
-      "Teclado: espacio reproduce o pausa, flechas cambian de versículo, R repite, E inglés, S español, A agrega al mazo.",
+      "Teclado: espacio reproduce o pausa, flechas cambian de versículo (o mueven la barra de tiempo si está seleccionada), R repite, E inglés, S español, A agrega al mazo.",
   },
   songs: {
     controls: "Video y controles",

@@ -30,6 +30,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-022 | Dashboard layout with a sidebar | feature | done |
 | S-023 | One command per book, with the Claude API translating | feature | done |
 | S-027 | Romans 1 to 6 (and a recognizer retry for impossible Whisper output) | feature | in-review |
+| S-033 | Seek bar for Bible chapters (jump anywhere, text stays in sync) | feature | in-review |
 | S-010 | Listening drill mode (auto-advance, no grading) | feature | seed |
 
 ## Epic 3 — Songs

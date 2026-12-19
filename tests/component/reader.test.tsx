@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Reader } from "@/components/player/Reader";
@@ -224,5 +224,64 @@ describe("S-024 AC5 audio that the provider cannot serve", () => {
     expect(screen.getByText("by the water.")).toBeTruthy();
     await userEvent.click(button("Agregar al mazo el versículo 2"));
     expect(mine).toHaveBeenCalledWith({ chapterId: "TEST:JHN.1", verseRef: "JHN.1.2" });
+  });
+});
+
+describe("chapter seek bar", () => {
+  const bar = () => screen.getByRole("slider", { name: "Posición en el capítulo" });
+  const drag = (ms: number) => act(() => void fireEvent.change(bar(), { target: { value: ms } }));
+
+  it("moves the audio to the chosen point and marks the verse narrated there", () => {
+    drag(3600);
+    expect(media.nowMs()).toBe(3600);
+    expect(current()).toBe("JHN.1.2");
+    drag(1200);
+    expect(media.nowMs()).toBe(1200);
+    expect(current()).toBe("JHN.1.1");
+  });
+  it("keeps English and Spanish of the chosen verse together", () => {
+    drag(6500);
+    drag(1200);
+    const verse = document.querySelector('[aria-current="true"]') as HTMLElement;
+    expect(within(verse).getByText("left early.")).toBeTruthy();
+    expect(within(verse).getByText("salió temprano.")).toBeTruthy();
+  });
+  it("follows playback and tells the time", () => {
+    expect(bar().getAttribute("max")).toBe("9000");
+    media.at(3600);
+    expect((bar() as HTMLInputElement).value).toBe("3600");
+    expect(bar().getAttribute("aria-valuetext")).toBe("0:03 de 0:09");
+  });
+  it("is not held back by a verse chosen just before", async () => {
+    await userEvent.click(button("Escuchar versículo 3"));
+    drag(1200);
+    expect(current()).toBe("JHN.1.1");
+    media.at(3600);
+    expect(current()).toBe("JHN.1.2");
+  });
+  it("moves the repetition to the verse chosen on the bar", async () => {
+    media.at(1200);
+    await userEvent.click(button("Repetir versículo"));
+    drag(6500);
+    media.at(8260);
+    expect(media.nowMs()).toBe(5850);
+  });
+  it("does not start playback while paused", () => {
+    media.play.mockClear();
+    drag(3600);
+    expect(media.play).not.toHaveBeenCalled();
+  });
+});
+
+describe("chapter seek bar keyboard", () => {
+  it("moves five seconds with the arrows when reached with the keyboard", async () => {
+    const bar = screen.getByRole("slider", { name: "Posición en el capítulo" });
+    for (let i = 0; i < 40 && document.activeElement !== bar; i++) await userEvent.tab();
+    expect(document.activeElement).toBe(bar);
+    await userEvent.keyboard("{ArrowRight}");
+    expect(media.nowMs()).toBe(5000);
+    expect(current()).toBe("JHN.1.2");
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(media.nowMs()).toBe(0);
   });
 });

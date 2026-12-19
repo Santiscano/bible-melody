@@ -1,5 +1,6 @@
 // Content pipeline, run locally:
 //   pnpm content <ingest-text|ingest-audio|align|translate|check|publish> JHN.1
+//   pnpm content dump JHN.1 > es.txt, write the Spanish lines, then pnpm content pairs JHN.1 es.txt
 //   pnpm content book JHN [1-21]   every step for each chapter, skipping finished ones, plus a report
 //   pnpm content song-ingest <youtube link> <lrclib id>, then song-translate|song-check|song-publish <video id>
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -18,6 +19,7 @@ import { claudeTranslator, MODEL as TRANSLATOR, PROMPT_VERSION } from "./lib/cla
 import { MODEL, recognize } from "./lib/recognize";
 import { parseLrc, repeatsOnce } from "./lib/lrc";
 import { problemsOf, translateVerses } from "./lib/translate";
+import { formatDump, parseSpanish } from "./lib/pairs";
 import { validateTranslation } from "./lib/translation";
 
 const RAW = "scripts/content/data/raw/bsb.txt";
@@ -120,6 +122,30 @@ async function align(files: Files) {
   console.log(`First verse starts at ${timings[0].startMs} ms`);
   console.log("Words heard differently (check them: audio and text must match):");
   for (const d of differences) console.log(`  ${d.ref}: text "${d.expected}" / heard "${d.heard}"`);
+}
+
+/**
+ * Writes the translation from Spanish lines typed in the session (see `dump`), with no API call.
+ * Saves it even when a verse breaks a rule, and lists those verses.
+ */
+async function pairs(files: Files, spanishFile: string) {
+  const { verses } = await load(TextFile, files.text);
+  const glossary = await load(Glossary, "scripts/content/glossary.json");
+  const translations = parseSpanish(await readFile(spanishFile, "utf8"), verses);
+  await saveJson(files.translation, {
+    method: "llm",
+    model: TRANSLATOR,
+    promptVersion: PROMPT_VERSION,
+    verses: translations,
+  });
+  let broken = 0;
+  for (const t of translations) {
+    const rules = validateTranslation(verses.find((v) => v.ref === t.ref)!.textEn, t, glossary);
+    if (!rules.length) continue;
+    broken += 1;
+    console.log(`  ${t.ref}: ${rules.join(", ")}`);
+  }
+  console.log(`${files.ref}: ${translations.length} verses written, ${broken} breaking a rule`);
 }
 
 /** Translates with the Claude API. Verses that keep breaking a rule are left out and listed. */
@@ -433,12 +459,15 @@ const steps: Record<string, (files: Files) => Promise<unknown>> = {
   "ingest-audio": ingestAudio,
   align,
   translate,
+  dump: async (files) =>
+    process.stdout.write(formatDump((await load(TextFile, files.text)).verses)),
   check: async (files) => console.log(`Valid: ${(await build(files)).verses.length} verses`),
   publish,
 };
 const [command, target, range] = process.argv.slice(2);
 if (command === "book" && target) await book(target, range);
 else if (command === "song-ingest" && target && range) await songIngest(target, range);
+else if (command === "pairs" && target && range) await pairs(paths(target), range);
 else if (songSteps[command] && target) await songSteps[command](target);
 else if (steps[command] && target) await steps[command](paths(target));
 else

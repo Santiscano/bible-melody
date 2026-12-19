@@ -1,0 +1,76 @@
+{
+  "videoId": "abcDEF12_-x",
+  "videoUrl": "https://www.youtube.com/watch?v=abcDEF12_-x",
+  "videoTitle": "Invented Video Title (Official Video)",
+  "channelTitle": "Invented Channel",
+  "fetchedAt": "2026-01-15T10:00:00.000Z",
+  "lrclib": {
+    "id": 9001,
+    "url": "https://lrclib.net/api/get/9001",
+    "artistName": "Invented Artist",
+    "trackName": "Invented Shore Song",
+    "duration": 60
+  },
+  "lines": [
+    {
+      "idx": 0,
+      "startMs": 5000,
+      "endMs": 9500,
+      "textEn": "Lantern on the quiet shore"
+    },
+    {
+      "idx": 1,
+      "startMs": 9500,
+      "endMs": 14000,
+      "textEn": "Carry me where rivers run"
+    },
+    {
+      "idx": 2,
+      "startMs": 16000,
+      "endMs": 20500,
+      "textEn": "Hold the morning in your hands"
+    },
+    {
+      "idx": 3,
+      "startMs": 20500,
+      "endMs": 25000,
+      "textEn": "Lantern on the quiet shore"
+    },
+    {
+      "idx": 4,
+      "startMs": 25000,
+      "endMs": 30000,
+      "textEn": "Carry me where rivers run"
+    },
+    {
+      "idx": 5,
+      "startMs": 32000,
+      "endMs": 36500,
+      "textEn": "Hold the morning in your hands"
+    },
+    {
+      "idx": 6,
+      "startMs": 36500,
+      "endMs": 41000,
+      "textEn": "Lantern on the quiet shore"
+    },
+    {
+      "idx": 7,
+      "startMs": 41000,
+      "endMs": 46000,
+      "textEn": "Carry me where rivers run"
+    },
+    {
+      "idx": 8,
+      "startMs": 46000,
+      "endMs": 52000,
+      "textEn": "Hold the morning in your hands"
+    },
+    {
+      "idx": 9,
+      "startMs": 52000,
+      "endMs": 56000,
+      "textEn": "Rest beside the open sea"
+    }
+  ]
+}

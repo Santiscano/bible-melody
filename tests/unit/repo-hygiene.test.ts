@@ -12,3 +12,10 @@ describe("S-024 AC6 no audio in the repository", () => {
     expect(tracked).toBe("");
   });
 });
+
+describe("S-034 AC12 the API token is never in git", () => {
+  it("AC12 .env.example names SONGS_API_TOKEN with no value", () => {
+    const lines = readFileSync(".env.example", "utf8").split(/\r?\n/);
+    expect(lines).toContain("SONGS_API_TOKEN=");
+  });
+});

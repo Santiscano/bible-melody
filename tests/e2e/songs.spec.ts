@@ -80,3 +80,16 @@ test("an unknown song explains itself", async ({ page }) => {
   await page.goto("/songs/BBBBBBBBBBB");
   await expect(page.getByText(/Esa página no existe/)).toBeVisible();
 });
+
+// S-034 AC9: songs added through the API stay invisible until they are published.
+test("AC9 a song waiting for its translation is not listed and has no page", async ({ page }) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Principal" });
+  await expect(nav.getByRole("link", { name: "Test Song" })).toBeVisible();
+  await expect(page.getByText("Pending Hidden Song")).toHaveCount(0);
+  await expect(page.getByText("Failed Hidden Song")).toHaveCount(0);
+  for (const id of ["CCCCCCCCCCC", "DDDDDDDDDDD"]) {
+    await page.goto(`/songs/${id}`);
+    await expect(page.getByText(/Esa página no existe/)).toBeVisible();
+  }
+});

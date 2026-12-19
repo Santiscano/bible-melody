@@ -311,8 +311,23 @@ Conditions the implementation must keep:
 Blockers for a public release (unchanged): licensed lyrics, permission for translations, real auth, YouTube Terms link and a privacy policy, 30-day refresh of stored YouTube data. No permission email is needed for this story.
 
 ## Test map
-| AC | Test | Status |
-|----|------|--------|
+Status: RED = written, fails because the production module does not exist yet (T1, 2026-12-19). GUARD = regression guard that passes on today's code by design. Names start with the AC id.
+
+| AC | Test (file :: describe) | Status |
+|----|-------------------------|--------|
+| AC1 | tests/integration/songs-api.test.ts :: S-034 AC1 ingest a song (202 + id, pendingTranslation, lines/times/title/provenance, no textEs, call order) | RED |
+| AC2 | tests/unit/songs-api-input.test.ts :: AddSongInput (AC2 cases); tests/integration/songs-api.test.ts :: AC2 optional fields | RED |
+| AC3 | tests/integration/songs-api.test.ts :: AC3 status lookup (404, published, failed + reason, no lyrics) | RED |
+| AC4 | tests/unit/api-token.test.ts :: AC4 the API token; tests/integration/songs-api.test.ts :: AC4 token required (both routes, same body existing/unknown, fail closed) | RED |
+| AC5 | tests/unit/songs-api-input.test.ts :: AC5 cases; tests/integration/songs-api.test.ts :: AC5 invalid input (422 field names, no fetch, nothing stored) | RED |
+| AC6 | tests/integration/songs-api.test.ts :: AC6 no duplicates (sequential, Promise.all, published, still ingesting) | RED |
+| AC7 | tests/integration/songs-api.test.ts :: AC7 (404/null/500/429/network/timeout, retry, stale interrupted, stale worker, serial LRCLIB); tests/unit/song-sources.test.ts :: AC7 | RED |
+| AC8 | tests/integration/songs-api.test.ts :: AC8; tests/unit/song-sources.test.ts :: AC8 | RED |
+| AC9 | tests/integration/songs-hidden.test.ts :: AC9 (RED: needs the API to create pending/failed records); tests/e2e/songs.spec.ts :: "AC9 a song waiting for its translation..." (seed in tests/e2e/server.ts) | RED (integration) / GUARD (e2e, not run in T1) |
+| AC10 | tests/integration/song-publish.test.ts :: AC10 translation in session completes the song | RED |
+| AC11 | tests/integration/song-ingest-parity.test.ts :: AC11 (script = golden, API = golden, script = API); tests/unit/song-sources.test.ts :: AC11; tests/unit/lrc-domain.test.ts :: AC11. Golden: tests/fixtures/songs/golden-source.json captured from the pre-refactor song-ingest | RED |
+| AC12 | tests/integration/songs-api.test.ts :: AC12 (console spies over every scenario); tests/unit/api-token.test.ts :: AC12; tests/unit/repo-hygiene.test.ts :: AC12 (.env.example) | RED |
+| A1-A4 (licensing) | tests/unit/song-sources.test.ts :: S-034 licensing A1-A4 (serial queue, failed call does not block queue, 429/503 no retry, User-Agent, one GET per source) | RED |
 
 ## Handoffs
 ### product-owner — 2026-12-19
@@ -320,6 +335,13 @@ Blockers for a public release (unchanged): licensed lyrics, permission for trans
 - How to verify: read the ACs; each one names an observable answer, state or visible page.
 - 2026-12-19: owner approved the story at Gate 1 (three-way split accepted; only `failed` songs are re-ingestable).
 - Open issues: see Open questions.
+
+### qa-engineer (T1) — 2026-12-19
+- Changed: tests only, no production code. Fixtures with invented lyrics in tests/fixtures/songs/ (oembed, lrclib-9001, golden-source.json); helpers in tests/helpers/songs-api.ts (fake fetch with LRCLIB in-flight counter, stand-in for next/server after() that runs on drain(), request builders, console capture); tests listed in the Test map.
+- Golden: captured by running the unmodified scripts/content/cli.ts `song-ingest` from a scratch cwd outside the repo (fake fetch + frozen Date preload, no network, nothing written to scripts/content/data). fetchedAt frozen at 2026-01-15T10:00:00.000Z.
+- Contracts the tests assume (T2-T4 must match, or tell qa to adjust): (1) services read the global `fetch` at call time (tests use vi.stubGlobal) and `fetchSongSource(linkOrId, lrclibId, { fetch, timeoutMs })` takes it by injection; (2) `runIngestion(videoId, attempt)` is exported from services/songs/ingestion; (3) routes import `after` from "next/server" and pass it as the scheduler; GET handler gets `(request, { params: Promise<{ id }> })`; (4) status of a not-yet-finished attempt older than 5 min is read from updatedAt; the record fields are `status, reason, attempt, title, artist, offsetMs, lineCount, source, updatedAt` and collection name `song_ingestions`; (5) scripts/content/lib/songs.ts exports `ingestSongToFile(link, lrclibId, { dir, fetch })`, `pullSong(videoId, { dir })`, `buildSong(videoId, { dir })` where `dir` replaces scripts/content/data/songs (files at <dir>/<videoId>/source.json and translation.json; glossary path stays relative to cwd); (6) `markIngestionPublished(videoId)` and `findPendingSource` in repositories/song-ingestions; (7) `isAuthorized(request)` may be sync or async; (8) a 429/503/Retry-After from LRCLIB returns lyricsUnavailable after exactly one call; the serial queue must survive a failed call; (9) the LRCLIB User-Agent keeps the scripts' value (starts with "bible-melody/", no email); licensing A3 also suggests adding the repository URL, which the tests do not require.
+- Not covered in T1: the e2e AC9 test needs a build (`pnpm e2e`) and was not run; its seed uses raw inserts so it already passes (regression guard). Output of the CLI line printed by song-ingest is not pinned (only source.json); T5 can add it.
+- How to verify: `corepack pnpm exec vitest run` shows 17 existing files passing and the 8 new files failing on missing modules.
 
 ## Review
 (code-reviewer)

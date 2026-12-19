@@ -50,6 +50,20 @@ describe("S-034 AC11 same behavior from scripts and API", () => {
     const written = JSON.parse(await readFile(join(dir, VIDEO, "source.json"), "utf8"));
     expect(written).toEqual(golden);
   });
+  it("AC11 song-ingest prints the same two summary lines as before", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await ingestSongToFile(VIDEO_URL, String(LRCLIB_ID), { dir, fetch: fakeFetch().fetch });
+    const calls = log.mock.calls.map((c) => c.join(" "));
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toBe(`Saved ${dir}/${VIDEO}/source.json`);
+    const expected = golden as {
+      lrclib: { artistName: string; trackName: string };
+      lines: unknown[];
+    };
+    expect(calls[1]).toBe(
+      `${expected.lrclib.artistName} - ${expected.lrclib.trackName}: ${expected.lines.length} lines (${VIDEO})`,
+    );
+  });
   it("AC11 the API stores the same lines, times, title and provenance as the golden", async () => {
     vi.stubGlobal("fetch", fakeFetch().fetch);
     expect((await POST(postRequest(addBody()))).status).toBe(202);

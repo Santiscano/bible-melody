@@ -311,23 +311,23 @@ Conditions the implementation must keep:
 Blockers for a public release (unchanged): licensed lyrics, permission for translations, real auth, YouTube Terms link and a privacy policy, 30-day refresh of stored YouTube data. No permission email is needed for this story.
 
 ## Test map
-Status: RED = written, fails because the production module does not exist yet (T1, 2026-12-19). GUARD = regression guard that passes on today's code by design. Names start with the AC id.
+Status updated by T5 (2026-12-19) after a full run: 357/358 vitest tests pass. PASS = test green. Names start with the AC id.
 
 | AC | Test (file :: describe) | Status |
 |----|-------------------------|--------|
-| AC1 | tests/integration/songs-api.test.ts :: S-034 AC1 ingest a song (202 + id, pendingTranslation, lines/times/title/provenance, no textEs, call order) | RED |
-| AC2 | tests/unit/songs-api-input.test.ts :: AddSongInput (AC2 cases); tests/integration/songs-api.test.ts :: AC2 optional fields | RED |
-| AC3 | tests/integration/songs-api.test.ts :: AC3 status lookup (404, published, failed + reason, no lyrics) | RED |
-| AC4 | tests/unit/api-token.test.ts :: AC4 the API token; tests/integration/songs-api.test.ts :: AC4 token required (both routes, same body existing/unknown, fail closed) | RED |
-| AC5 | tests/unit/songs-api-input.test.ts :: AC5 cases; tests/integration/songs-api.test.ts :: AC5 invalid input (422 field names, no fetch, nothing stored) | RED |
-| AC6 | tests/integration/songs-api.test.ts :: AC6 no duplicates (sequential, Promise.all, published, still ingesting) | RED |
-| AC7 | tests/integration/songs-api.test.ts :: AC7 (404/null/500/429/network/timeout, retry, stale interrupted, stale worker, serial LRCLIB); tests/unit/song-sources.test.ts :: AC7 | RED |
-| AC8 | tests/integration/songs-api.test.ts :: AC8; tests/unit/song-sources.test.ts :: AC8 | RED |
-| AC9 | tests/integration/songs-hidden.test.ts :: AC9 (RED: needs the API to create pending/failed records); tests/e2e/songs.spec.ts :: "AC9 a song waiting for its translation..." (seed in tests/e2e/server.ts) | RED (integration) / GUARD (e2e, not run in T1) |
-| AC10 | tests/integration/song-publish.test.ts :: AC10 translation in session completes the song | RED |
-| AC11 | tests/integration/song-ingest-parity.test.ts :: AC11 (script = golden, API = golden, script = API); tests/unit/song-sources.test.ts :: AC11; tests/unit/lrc-domain.test.ts :: AC11. Golden: tests/fixtures/songs/golden-source.json captured from the pre-refactor song-ingest | RED |
-| AC12 | tests/integration/songs-api.test.ts :: AC12 (console spies over every scenario); tests/unit/api-token.test.ts :: AC12; tests/unit/repo-hygiene.test.ts :: AC12 (.env.example) | RED |
-| A1-A4 (licensing) | tests/unit/song-sources.test.ts :: S-034 licensing A1-A4 (serial queue, failed call does not block queue, 429/503 no retry, User-Agent, one GET per source) | RED |
+| AC1 | tests/integration/songs-api.test.ts :: S-034 AC1 ingest a song (202 + id, pendingTranslation, lines/times/title/provenance, no textEs, call order) | PASS |
+| AC2 | tests/unit/songs-api-input.test.ts :: AddSongInput (AC2 cases); tests/integration/songs-api.test.ts :: AC2 optional fields | PASS |
+| AC3 | tests/integration/songs-api.test.ts :: AC3 status lookup (404, published, failed + reason, no lyrics) | PASS |
+| AC4 | tests/unit/api-token.test.ts :: AC4 the API token; tests/integration/songs-api.test.ts :: AC4 token required (both routes, same body existing/unknown, fail closed) | PASS |
+| AC5 | tests/unit/songs-api-input.test.ts :: AC5 cases; tests/integration/songs-api.test.ts :: AC5 invalid input (422 field names, no fetch, nothing stored) | PASS |
+| AC6 | tests/integration/songs-api.test.ts :: AC6 no duplicates (sequential, Promise.all, published, still ingesting) | PASS |
+| AC7 | tests/integration/songs-api.test.ts :: AC7 (404/null/500/429/network/timeout, retry, stale interrupted, stale worker, serial LRCLIB); tests/unit/song-sources.test.ts :: AC7 | PASS |
+| AC8 | tests/integration/songs-api.test.ts :: AC8; tests/unit/song-sources.test.ts :: AC8 | PASS |
+| AC9 | tests/integration/songs-hidden.test.ts :: AC9 (RED: needs the API to create pending/failed records); tests/e2e/songs.spec.ts :: "AC9 a song waiting for its translation..." (seed in tests/e2e/server.ts) | PASS (integration); e2e PASS (`pnpm e2e` run, webpack build) |
+| AC10 | tests/integration/song-publish.test.ts :: AC10 translation in session completes the song | PASS |
+| AC11 | tests/integration/song-ingest-parity.test.ts :: AC11 (script = golden, API = golden, script = API, CLI printed lines added by T5); tests/unit/song-sources.test.ts :: AC11; tests/unit/lrc-domain.test.ts :: AC11. Golden: tests/fixtures/songs/golden-source.json captured from the pre-refactor song-ingest | PASS |
+| AC12 | tests/integration/songs-api.test.ts :: AC12 (console spies over every scenario); tests/unit/api-token.test.ts :: AC12; tests/unit/repo-hygiene.test.ts :: AC12 (.env.example) | PASS except repo-hygiene `.env.example` (FAIL: owner must add `SONGS_API_TOKEN=`) |
+| A1-A4 (licensing) | tests/unit/song-sources.test.ts :: S-034 licensing A1-A4 (serial queue, failed call does not block queue, 429/503 no retry, User-Agent, one GET per source) | PASS |
 
 ## Handoffs
 ### product-owner — 2026-12-19
@@ -362,8 +362,22 @@ Status: RED = written, fails because the production module does not exist yet (T
 - How to verify: `corepack pnpm exec vitest run tests/integration/song-publish.test.ts` (10 passing).
 - Open: `.env.example` `SONGS_API_TOKEN=` still to be added by the owner.
 
+### qa-engineer (T5) � 2026-12-19
+- Ran in the worktree: `typecheck` PASS; `lint` PASS; `vitest run` 357 passed, 1 failed (`tests/unit/repo-hygiene.test.ts` "AC12 .env.example names SONGS_API_TOKEN with no value": owner must add `SONGS_API_TOKEN=`); e2e: see `## QA`.
+- Changed: added "AC11 song-ingest prints the same two summary lines as before" to `tests/integration/song-ingest-parity.test.ts` (4 tests there now). Test map filled.
+- Log privacy (AC12): the only console calls in the API code are `[songs-api] <videoId> attempt <n>: <ErrorName>`, `[songs-api] POST|GET failed: <ErrorName>`, and the token warning without its value (`ingestion.ts:79,84,88`, `route.ts:34`, `[id]/route.ts:15`, `api-token.ts:18`); none logs a message, body, line or token. The AC12 integration test spies on console across every scenario.
+
+### orchestrator — 2026-12-19
+- e2e baseline: the same 6 specs (learn:3, navigation:3/16/47, songs:31/56) fail on `main` (00a16c3) with the same `next build --webpack` workaround in a worktree whose node_modules is a junction, so they are environmental, not S-034. The S-034 AC9 e2e passes. Re-run `pnpm e2e` in a normal checkout before merge.
+- Fixed a TS18046 typecheck error in the T5 parity test (typed `golden`).
+- Open for owner: add `SONGS_API_TOKEN=` (no value) to `.env.example` (harness denies agent access to `.env.*`).
+
 ## Review
 (code-reviewer)
 
 ## QA
-(qa-engineer)
+Verdict (T5, partial, not final): **BLOCKED on two environment items; no AC failure found.**
+- typecheck PASS, lint PASS, vitest 357/358.
+- Open 1: `.env.example` lacks `SONGS_API_TOKEN=` (owner action; harness denies `.env.*`).
+- Open 2: `pnpm e2e` cannot build with Turbopack in this worktree (node_modules is a junction: "Could not find the Next.js package"). Ran `next build --webpack` then `playwright test`: 9 passed, 1 skipped (live), 6 failed. The 6 failures are layout/hydration tests in learn, navigation and songs specs; the webpack CSS has no Tailwind utilities (`.min-h-11`, `.items-center` absent), so they fail in this build, not for any S-034 change (no UI file changed). The S-034 e2e test "AC9 a song waiting for its translation is not listed and has no page" PASSED. Re-run `pnpm e2e` in the main checkout layout (or after merge) to confirm the 6.
+- Live smoke with the owner's token: not run.

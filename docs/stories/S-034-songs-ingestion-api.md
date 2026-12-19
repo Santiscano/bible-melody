@@ -356,6 +356,12 @@ Status: RED = written, fails because the production module does not exist yet (T
 - Next: T4 (`pullSong`, `buildSong` with overrides, `song-pull`, `song-publish` -> `markIngestionPublished`; `tests/integration/song-publish.test.ts` is red until then).
 - How to verify: `corepack pnpm exec vitest run tests/integration/songs-api.test.ts tests/integration/songs-hidden.test.ts tests/integration/song-ingest-parity.test.ts tests/unit/api-token.test.ts tests/unit/songs-api-input.test.ts`.
 
+### content-engineer (T4) — 2026-12-19
+- Changed: `scripts/content/lib/songs.ts` now holds `songPaths(videoId, dir)`, `lineVerses`, `TranslationFile`, `Glossary`, `loadJson`, `pullSong(videoId, {dir})` (uses `findPendingSource`, refuses a song not in `pendingTranslation`, writes the usual `source.json` with resolved title/artist/offsetMs) and `buildSong(videoId, {dir})` (moved out of `cli.ts` unchanged except `title = source.title ?? lrclib.trackName`, `artist` likewise, `offsetMs = source.offsetMs ?? 0`; same validators `problemsOf`). `cli.ts`: new `song-pull <videoId>`; `song-publish` calls `markIngestionPublished` after `publishSong` (idempotent; no-op for file-only songs); duplicated schemas/helpers removed in favour of the lib. `docs/architecture.md` documents the API -> pull -> translate -> check -> publish procedure. No test changed.
+- Storage: no new data written by this task; publishing drops `source` from the ingestion record.
+- How to verify: `corepack pnpm exec vitest run tests/integration/song-publish.test.ts` (10 passing).
+- Open: `.env.example` `SONGS_API_TOKEN=` still to be added by the owner.
+
 ## Review
 (code-reviewer)
 

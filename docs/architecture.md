@@ -34,7 +34,8 @@ Idempotent commands keyed by chapter or song (`pnpm content <cmd>`):
 - `align JHN.1` → verse timings (provider timings if available, else forced alignment).
 - `translation.json` → mirror translations + phrase pairs, `reviewed=false`; written by `translate` (Claude API, structured output, one retry for verses that break a rule), checked by `check`.
 - `book <CODE> [from-to]` → every step per chapter, skipping finished ones; report in `scripts/content/data/reports/`.
-- `ingest-song --youtube-url ...` → song metadata + LRCLIB lyric lines + translation.
+- `song-ingest <youtube link> <lrclib id>` → `source.json`: video title + LRCLIB synced lines with provenance (gitignored). `song-translate`, `song-check` and `song-publish <video id>` follow (S-011).
+- `song-pull <video id>` (S-034) → writes the same `source.json` from the `song_ingestions` record of a song added through `POST /api/songs` (status `pendingTranslation`; refuses any other song). It keeps the request's `title`, `artist` and `offsetMs`, which `song-check` / `song-publish` then use (LRCLIB names and offset 0 when absent, as for file-only songs). Procedure for an API song: `POST /api/songs` → wait for `pendingTranslation` (`GET /api/songs/[id]`) → `song-pull <id>` → Claude writes `translation.json` in the session → `song-check <id>` → `song-publish <id>`. `song-publish` upserts into `songs` and marks the ingestion `published` (idempotent; the lines leave `song_ingestions`).
 - `publish` → `bulkWrite` upsert into MongoDB; report of low-confidence timings / unreviewed translations.
 - `scripts/db/ensure-indexes.ts`, `scripts/db/backup.ts`.
 

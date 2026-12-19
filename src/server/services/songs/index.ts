@@ -6,7 +6,7 @@ import {
   type SongLink,
   type SongView,
 } from "@/schemas/content";
-import { findSong, listSongs, setSongOffset } from "../repositories/songs";
+import { findSong, listSongs, setSongOffset } from "../../repositories/songs";
 
 /** Cached per request: the menu and the home page both need it. */
 export const listSongLinks = cache(async (): Promise<SongLink[]> =>

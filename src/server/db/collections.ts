@@ -1,5 +1,6 @@
 import "server-only";
 import type { Chapter, Song, Version } from "@/schemas/content";
+import type { SongIngestion } from "@/schemas/songs";
 import type { CardDoc, ReviewLogDoc } from "@/schemas/learning";
 import { getDb } from "./client";
 
@@ -11,3 +12,5 @@ export const songs = async () => (await getDb()).collection<Song>("songs");
 export const cards = async () => (await getDb()).collection<CardDoc>("cards");
 export const reviewLogs = async () => (await getDb()).collection<ReviewLogDoc>("review_logs");
 export const appConfig = async () => (await getDb()).collection<AppConfigDoc>("app_config");
+export const songIngestions = async () =>
+  (await getDb()).collection<SongIngestion>("song_ingestions");

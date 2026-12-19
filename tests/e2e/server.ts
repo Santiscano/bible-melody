@@ -5,7 +5,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MongoMemoryServer } from "mongodb-memory-server";
-import { closeDb } from "../../src/server/db/client";
+import { closeDb, getDb } from "../../src/server/db/client";
 import { ensureIndexes } from "../../src/server/db/indexes";
 import { publishChapter } from "../../src/server/repositories/chapters";
 import { publishSong } from "../../src/server/repositories/songs";
@@ -24,6 +24,32 @@ await writeFile(join(audioDir, "fixture.mp3"), Buffer.concat(Array(frames).fill(
 await ensureIndexes();
 await publishChapter(version, chapter);
 await publishSong(song);
+// S-034 AC9: songs added through the API that are not published yet. Raw inserts on purpose: the
+// learner pages must never read this collection, so the seed uses no app code for it.
+const started = new Date("2026-01-01T00:00:00Z");
+await (await getDb()).collection("song_ingestions").insertMany([
+  {
+    _id: "CCCCCCCCCCC" as never,
+    status: "pendingTranslation",
+    attempt: 1,
+    title: "Pending Hidden Song",
+    artist: "Hidden Artist",
+    offsetMs: 0,
+    lineCount: 1,
+    startedAt: started,
+    updatedAt: started,
+  },
+  {
+    _id: "DDDDDDDDDDD" as never,
+    status: "failed",
+    reason: "lyricsNotFound",
+    attempt: 1,
+    title: "Failed Hidden Song",
+    offsetMs: 0,
+    startedAt: started,
+    updatedAt: started,
+  },
+]);
 if (process.env.E2E_LIVE) {
   // S-024 AC3 (opt-in, needs network): a chapter whose audio is NOT in AUDIO_DIR, so the route
   // redirects to the real openbible.com recording. Timings are shorter than that recording.

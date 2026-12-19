@@ -53,3 +53,21 @@ export async function setSongOffset(id: string, offsetMs: number): Promise<boole
   const { matchedCount } = await (await songs()).updateOne({ _id: id }, { $set: { offsetMs } });
   return matchedCount === 1;
 }
+
+/** True when the song is published. Reads the id only. */
+export async function songExists(id: string): Promise<boolean> {
+  return (await (await songs()).findOne({ _id: id }, { projection: { _id: 1 } })) !== null;
+}
+
+/** Number of lines of a published song, or null when it is not published. */
+export async function songLineCount(id: string): Promise<number | null> {
+  const [found] = await (
+    await songs()
+  )
+    .aggregate<{ n: number }>([
+      { $match: { _id: id } },
+      { $project: { _id: 0, n: { $size: "$lines" } } },
+    ])
+    .toArray();
+  return found?.n ?? null;
+}

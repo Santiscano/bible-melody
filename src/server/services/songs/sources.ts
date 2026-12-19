@@ -5,7 +5,7 @@ import type { SongFailureReason, SongSource } from "@/schemas/songs";
 import { parseLrc } from "../../domain/lrc";
 
 /** LRCLIB asks clients to identify themselves. No personal details. */
-export const LRCLIB_USER_AGENT = "bible-melody/0.1 (open-source learning app)";
+export const LRCLIB_USER_AGENT = "bible-melody/0.1 (+https://github.com/Santiscano/bible-melody)";
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 export type SongSourceResult =

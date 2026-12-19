@@ -98,12 +98,13 @@ describe("S-034 licensing A1-A4: how LRCLIB is called", () => {
     expect(f.lrclibCalls().map((c) => c.url)).toEqual([`https://lrclib.net/api/get/${LRCLIB_ID}`]);
     expect(f.oembedCalls()).toHaveLength(1);
   });
-  it("A3 identifies the app with a descriptive User-Agent that has no email", async () => {
+  it("A3 identifies the app with a User-Agent with the project page link and no email", async () => {
     const f = fakeFetch();
     await fetchSongSource(VIDEO, LRCLIB_ID, { fetch: f.fetch, timeoutMs: 1000 });
     const agent = f.lrclibCalls()[0].headers["user-agent"];
     expect(agent).toMatch(/^bible-melody\/\d/);
     expect(agent).not.toContain("@");
+    expect(agent).toContain("(+https://github.com/Santiscano/bible-melody)");
   });
   it("A1 never has two LRCLIB calls in flight, even when sources are fetched together", async () => {
     const f = fakeFetch({ lrclibDelayMs: 25 });

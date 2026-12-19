@@ -347,7 +347,7 @@ const steps: Record<string, (files: Files) => Promise<unknown>> = {
 };
 const [command, target, range] = process.argv.slice(2);
 if (command === "book" && target) await book(target, range);
-else if (command === "song-ingest" && target && range) await songIngest(target, range);
+else if (command === "song-ingest" && target && range) await ingestSongToFile(target, range);
 else if (songSteps[command] && target) await songSteps[command](target);
 else if (steps[command] && target) await steps[command](paths(target));
 else

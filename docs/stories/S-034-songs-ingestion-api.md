@@ -2,13 +2,14 @@
 id: S-034
 title: "Songs ingestion API: add a song with one authenticated request"
 type: feature
-status: in-review
+status: done
 size: L
 epic: Songs
 depends_on: [S-011]
 adrs: [ADR-0004, ADR-0006, ADR-0008, ADR-0010]   # ADR-0010 "Songs ingestion API" proposed at /plan-story
 needs: [architect, licensing-guardian]
 created_at: 2026-12-19
+closed_at: 2026-12-19
 ---
 
 # S-034 — Songs ingestion API: add a song with one authenticated request

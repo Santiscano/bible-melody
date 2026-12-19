@@ -2,7 +2,7 @@
 id: S-035
 title: "Songs API: automatic EN→ES translation with the Gemini free tier"
 type: feature
-status: in-progress
+status: in-review
 size: L
 epic: Songs
 depends_on: [S-034]

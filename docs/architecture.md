@@ -42,7 +42,9 @@ Idempotent commands keyed by chapter or song (`pnpm content <cmd>`):
 Route Handlers (Node runtime):
 - `GET /api/audio/[file]` — local recordings in `AUDIO_DIR` (default `.data/audio/`) served with byte ranges (200/206); a valid name with no usable local file gets a `307` redirect to the public-domain recording at `openbible.com` (ADR-0009, Amendment 1); invalid names get `404` (the only endpoint in v1)
 - Planned: `GET /api/versions`, `GET /api/chapters/[id]` (verses + ES + timings + audio URL + attribution)
-- Songs are added by the content pipeline (`song-ingest`, `song-translate`, `song-check`, `song-publish`), not by an endpoint.
+- `POST /api/songs` — adds a song (S-034, ADR-0010). Body `{ youtubeUrl, lrclibId, title?, artist?, offsetMs? }`, header `Authorization: Bearer <SONGS_API_TOKEN>`. Answers `202 { songId, status }` for a new attempt (title and lyrics are fetched after the response with `after()`), `200` with the existing id and status for a song that is already there (nothing written), `401` for a missing or wrong token (also when the server has no token of 32+ characters: fails closed), `422 { error, fields }` for invalid input. The song id is the YouTube video id.
+- `GET /api/songs/[id]` — `{ songId, status, lineCount?, reason? }` with `status` one of `ingested`, `pendingTranslation`, `published`, `failed`; `404` for an unknown id. Never returns lyrics. A song becomes `published` only through the local pipeline: Claude writes the Spanish lines in a session, then `song-check` and `song-publish` (the owner's procedure; no translation API is called).
+- Songs added by the pipeline alone (`song-ingest`, `song-translate`, `song-check`, `song-publish`) keep working. Both paths share one fetch and parse function (`fetchSongSource`, `src/server/services/songs/sources.ts`) and one LRCLIB queue: one request at a time per process, no retry loop, `Retry-After` honoured by failing the song as `lyricsUnavailable` (LRCLIB terms). The app is private: the token is not user auth, so the API stays on `localhost` until S-018.
 - `GET /api/review/queue`, `GET /api/stats`
 Server Actions: `mineVerse`, `mineLyricLine`, `deleteCard`, `gradeCard(cardId, rating, hintUsed)`, `saveSongOffset` (built, S-011), `fixTranslation`.
 Auth v1: single user (owner); all mutating actions require a session (simple auth before any public deploy — S-018). Documents keep `userId` for future multi-user.
@@ -62,6 +64,12 @@ Defined in ADR-0008 (collections `versions`, `chapters` with embedded verses, `s
 `src/schemas/` are the source of truth; this section must match them. The `songs` row in ADR-0008 is
 the first sketch: the built shape (`channelTitle`, `lyrics{…}`, `video{…}`, translation provenance on
 each line, S-011) is `Song` in `src/schemas/content.ts`.
+
+Songs that are not published yet live in `song_ingestions` (`SongIngestion` in `src/schemas/songs.ts`, S-034):
+`_id` is the YouTube video id, with `status`, `attempt`, `reason` on failure and, only while `pendingTranslation`,
+the English lines with times (`source`). It is read by the API and the scripts only, never by a learner page, so a
+song is invisible until it is published into `songs`. No new index: every query is by `_id`. About 5-15 KB per
+pending song, about 0.3 KB once published or failed.
 
 ## Cross-cutting
 - **Provenance & attribution:** every content response includes the license's attribution text; the UI renders it.

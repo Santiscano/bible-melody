@@ -343,6 +343,19 @@ Status: RED = written, fails because the production module does not exist yet (T
 - Not covered in T1: the e2e AC9 test needs a build (`pnpm e2e`) and was not run; its seed uses raw inserts so it already passes (regression guard). Output of the CLI line printed by song-ingest is not pinned (only source.json); T5 can add it.
 - How to verify: `corepack pnpm exec vitest run` shows 17 existing files passing and the 8 new files failing on missing modules.
 
+### backend-dev (T2) — 2026-12-19
+- Changed: `src/schemas/songs.ts` (SongSource, SongIngestion, AddSongInput, SongStatusAnswer, reason codes); `src/server/domain/lrc.ts` (moved with `git mv`; `scripts/content/lib/lrc.ts` now re-exports it, so `tests/unit/songs.test.ts` is untouched); `src/server/services/songs.ts` -> `services/songs/index.ts` (same import path); new `services/songs/sources.ts` (`fetchSongSource`, `LRCLIB_USER_AGENT` constant, process-wide serial LRCLIB queue on `globalThis`, survives a failed call; any non-OK LRCLIB answer including 429/503 -> `lyricsUnavailable` after exactly one call, no retry loop); new `scripts/content/lib/songs.ts` (`ingestSongToFile`, used by `song-ingest`; prints the same `Saved <path>` and summary lines); `scripts/content/cli.ts` uses both.
+- Behavior changes on the CLI, by design of the shared path: a song whose LRCLIB lyrics parse to zero lines now fails (`lyricsNotFound`) instead of writing an empty source; failure messages are now `Song not ingested: <why> (<reason>)`. Success output and `source.json` are identical (golden).
+- Not done on purpose: `Retry-After` is not remembered across calls (a process-wide block would also hit later tests and songs); the song fails and the owner retries later, as licensing A2 states. User-Agent string is unchanged (`bible-melody/0.1 (open-source learning app)`); adding the repository URL (A3) is the owner's pending decision.
+- How to verify: `corepack pnpm exec vitest run tests/unit/lrc-domain.test.ts tests/unit/song-sources.test.ts tests/unit/songs.test.ts`.
+
+### backend-dev (T3) — 2026-12-19
+- Changed: `src/server/db/collections.ts` (`songIngestions`), `src/server/repositories/song-ingestions.ts` (insert, atomic restart, status read with projection, running-request read, `finishAttempt` guarded by attempt + status, `findPendingSource`, `markIngestionPublished`), `src/server/repositories/songs.ts` (`songExists`, `songLineCount`), `src/server/auth/api-token.ts` (`isAuthorized`, sync, SHA-256 + `timingSafeEqual`, fail closed under 32 chars, warns once without the value), `src/server/services/songs/ingestion.ts` (`startIngestion`, `runIngestion`, `getIngestionStatus`, 5-minute stale rule), `src/app/api/songs/route.ts` (POST, `after()` as scheduler) and `src/app/api/songs/[id]/route.ts` (GET), `docs/architecture.md`.
+- Indexes: none new (every query is by `_id`); `scripts/db/ensure-indexes.ts` untouched. Storage: 5-15 KB per pending song, about 0.3 KB once published or failed.
+- Open: `.env.example` could not be edited by this agent (harness deny rule on `.env.*`). The owner must add the line `SONGS_API_TOKEN=` (no value); `tests/unit/repo-hygiene.test.ts` AC12 stays red until then.
+- Next: T4 (`pullSong`, `buildSong` with overrides, `song-pull`, `song-publish` -> `markIngestionPublished`; `tests/integration/song-publish.test.ts` is red until then).
+- How to verify: `corepack pnpm exec vitest run tests/integration/songs-api.test.ts tests/integration/songs-hidden.test.ts tests/integration/song-ingest-parity.test.ts tests/unit/api-token.test.ts tests/unit/songs-api-input.test.ts`.
+
 ## Review
 (code-reviewer)
 

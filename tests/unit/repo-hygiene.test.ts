@@ -19,3 +19,28 @@ describe("S-034 AC12 the API token is never in git", () => {
     expect(lines).toContain("SONGS_API_TOKEN=");
   });
 });
+
+describe("S-035 AC6 the Gemini key is never in git", () => {
+  // Owner action: agents may not edit .env*, so these stay red until the owner adds the names.
+  it.each(["GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_DAILY_CALL_CAP"])(
+    "AC6 .env.example names %s with no value",
+    (name) => {
+      const lines = readFileSync(".env.example", "utf8").split(/\r?\n/);
+      expect(lines).toContain(`${name}=`);
+    },
+  );
+  it("AC6 no tracked file contains a Google API key (the dummy test key is excluded)", () => {
+    const grep = (): string => {
+      try {
+        return execFileSync(
+          "git",
+          ["grep", "-lE", "AIza[0-9A-Za-z_-]{30,}", "--", ".", ":!tests/helpers/gemini-fake.ts"],
+          { encoding: "utf8" },
+        );
+      } catch {
+        return ""; // git grep exits 1 when nothing matches
+      }
+    };
+    expect(grep().trim()).toBe("");
+  });
+});

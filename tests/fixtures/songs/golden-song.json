@@ -1,0 +1,224 @@
+{
+  "_id": "abcDEF12_-x",
+  "youtubeVideoId": "abcDEF12_-x",
+  "title": "Invented Shore Song",
+  "artist": "Invented Artist",
+  "channelTitle": "Invented Channel",
+  "offsetMs": 0,
+  "lines": [
+    {
+      "idx": 0,
+      "startMs": 5000,
+      "endMs": 9500,
+      "textEn": "Lantern on the quiet shore",
+      "textEs": "Un farol en la orilla tranquila",
+      "phrasePairs": [
+        {
+          "en": "Lantern on",
+          "es": "Un farol en"
+        },
+        {
+          "en": "the quiet shore",
+          "es": "la orilla tranquila"
+        }
+      ],
+      "translation": {
+        "method": "llm",
+        "model": "session",
+        "promptVersion": "v1",
+        "reviewed": false
+      }
+    },
+    {
+      "idx": 1,
+      "startMs": 9500,
+      "endMs": 14000,
+      "textEn": "Carry me where rivers run",
+      "textEs": "Llévame por donde corren los ríos",
+      "phrasePairs": [
+        {
+          "en": "Carry me where rivers run",
+          "es": "Llévame por donde corren los ríos"
+        }
+      ],
+      "translation": {
+        "method": "llm",
+        "model": "session",
+        "promptVersion": "v1",
+        "reviewed": false
+      }
+    },
+    {
+      "idx": 2,
+      "startMs": 16000,
+      "endMs": 20500,
+      "textEn": "Hold the morning in your hands",
+      "textEs": "Sostén la mañana en tus manos",
+      "phrasePairs": [
+        {
+          "en": "Hold the morning in your hands",
+          "es": "Sostén la mañana en tus manos"
+        }
+      ],
+      "translation": {
+        "method": "llm",
+        "model": "session",
+        "promptVersion": "v1",
+        "reviewed": false
+      }
+    },
+    {
+      "idx": 3,
+      "startMs": 20500,
+      "endMs": 25000,
+      "textEn": "Lantern on the quiet shore",
+      "textEs": "Un farol en la orilla tranquila",
+      "phrasePairs": [
+        {
+          "en": "Lantern on",
+          "es": "Un farol en"
+        },
+        {
+          "en": "the quiet shore",
+          "es": "la orilla tranquila"
+        }
+      ],
+      "translation": {
+        "method": "llm",
+        "model": "session",
+        "promptVersion": "v1",
+        "reviewed": false
+      }
+    },
+    {
+      "idx": 4,
+      "startMs": 25000,
+      "endMs": 30000,
+      "textEn": "Carry me where rivers run",
+      "textEs": "Llévame por donde corren los ríos",
+      "phrasePairs": [
+        {
+          "en": "Carry me where rivers run",
+          "es": "Llévame por donde corren los ríos"
+        }
+      ],
+      "translation": {
+        "method": "llm",
+        "model": "session",
+        "promptVersion": "v1",
+        "reviewed": false
+      }
+    },
+    {
+      "idx": 5,
+      "startMs": 32000,
+      "endMs": 36500,
+      "textEn": "Hold the morning in your hands",
+      "textEs": "Sostén la mañana en tus manos",
+      "phrasePairs": [
+        {
+          "en": "Hold the morning in your hands",
+          "es": "Sostén la mañana en tus manos"
+        }
+      ],
+      "translation": {
+        "method": "llm",
+        "model": "session",
+        "promptVersion": "v1",
+        "reviewed": false
+      }
+    },
+    {
+      "idx": 6,
+      "startMs": 36500,
+      "endMs": 41000,
+      "textEn": "Lantern on the quiet shore",
+      "textEs": "Un farol en la orilla tranquila",
+      "phrasePairs": [
+        {
+          "en": "Lantern on",
+          "es": "Un farol en"
+        },
+        {
+          "en": "the quiet shore",
+          "es": "la orilla tranquila"
+        }
+      ],
+      "translation": {
+        "method": "llm",
+        "model": "session",
+        "promptVersion": "v1",
+        "reviewed": false
+      }
+    },
+    {
+      "idx": 7,
+      "startMs": 41000,
+      "endMs": 46000,
+      "textEn": "Carry me where rivers run",
+      "textEs": "Llévame por donde corren los ríos",
+      "phrasePairs": [
+        {
+          "en": "Carry me where rivers run",
+          "es": "Llévame por donde corren los ríos"
+        }
+      ],
+      "translation": {
+        "method": "llm",
+        "model": "session",
+        "promptVersion": "v1",
+        "reviewed": false
+      }
+    },
+    {
+      "idx": 8,
+      "startMs": 46000,
+      "endMs": 52000,
+      "textEn": "Hold the morning in your hands",
+      "textEs": "Sostén la mañana en tus manos",
+      "phrasePairs": [
+        {
+          "en": "Hold the morning in your hands",
+          "es": "Sostén la mañana en tus manos"
+        }
+      ],
+      "translation": {
+        "method": "llm",
+        "model": "session",
+        "promptVersion": "v1",
+        "reviewed": false
+      }
+    },
+    {
+      "idx": 9,
+      "startMs": 52000,
+      "endMs": 56000,
+      "textEn": "Rest beside the open sea",
+      "textEs": "Descansa junto al mar abierto",
+      "phrasePairs": [
+        {
+          "en": "Rest beside the open sea",
+          "es": "Descansa junto al mar abierto"
+        }
+      ],
+      "translation": {
+        "method": "llm",
+        "model": "session",
+        "promptVersion": "v1",
+        "reviewed": false
+      }
+    }
+  ],
+  "lyrics": {
+    "source": "lrclib",
+    "lrclibId": 9001,
+    "url": "https://lrclib.net/api/get/9001",
+    "fetchedAt": "2026-01-15T10:00:00.000Z",
+    "license": "Copyrighted by its authors and publishers. Personal study use only."
+  },
+  "video": {
+    "url": "https://www.youtube.com/watch?v=abcDEF12_-x",
+    "title": "Invented Video Title (Official Video)",
+    "fetchedAt": "2026-01-15T10:00:00.000Z"
+  }
+}

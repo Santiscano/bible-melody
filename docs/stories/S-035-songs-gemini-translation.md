@@ -420,6 +420,17 @@ Fix (any one flips this to PASS; G1–G11 need no re-check):
 
 Verdicts in the table above are unchanged: private v1 NEEDS-PERMISSION (until cleared), public release BLOCKED.
 
+### Re-check (loop 1) (licensing-guardian, 2026-12-19): PASS
+
+Read on worktree `bible-melody-S-035`, latest commit: `src/server/services/songs/{gemini-config,auto-translation,translator-gate}.ts`, `tests/unit/gemini-config.test.ts`, `tests/integration/songs-auto-translation.test.ts` (AC5), `tests/integration/translator-usage.test.ts`, `tests/unit/repo-hygiene.test.ts`, `docs/architecture.md`, `.claude/skills/faithful-translation/SKILL.md`. `.env*` not read. Terms not re-fetched (same day; G12 window open). Tests were read, not run by licensing-guardian; the results rely on the fix-loop handoff and the QA run.
+
+- **Blocking finding resolved (fix 1, preferred).** `geminiConfig()` returns null unless `env.GEMINI_LYRICS_OPT_IN === "yes"` (exact, case-sensitive, checked before the key). The only `geminiTranslator(...)` construction in `src/` is in `auto-translation.ts`, reached only after `runAutoTranslation` / `requestTranslation` get a non-null `geminiConfig()`; without the opt-in the auto step returns before any write or fetch and the endpoint answers 409 `translatorNotConfigured`. Defense in depth: `translatorGate.reserveCall()` reads `geminiConfig()?.cap ?? 0`, so it refuses any call with no opt-in. `scripts/` has no Gemini path.
+- **Tests.** Unit: key + opt-in unset / empty / `no` / `YES` / `true` / ` yes ` → null; key + `yes` → enabled. Integration AC5: with the opt-in missing, `no` or `YES`, zero Gemini requests, the song stays `pendingTranslation`, nothing is stored, and the endpoint returns 409 with zero calls. Hygiene: `.env.example` must name `GEMINI_LYRICS_OPT_IN` with no value.
+- **Docs.** `docs/architecture.md` and the faithful-translation skill say that nothing is sent without `GEMINI_LYRICS_OPT_IN=yes` and that the owner sets it only after recording the licensing decision.
+- G1–G11 unchanged; no re-check needed. G12 still open (owner).
+
+Owner actions (not blocking this PASS): add `GEMINI_LYRICS_OPT_IN=` (no value) to `.env.example`; keep `GEMINI_LYRICS_OPT_IN` unset in every environment until publisher permission or an explicit risk acceptance is recorded under `## Owner decisions`. Option B (no real lyric line to Gemini, no live smoke) still applies until then. Table verdicts unchanged: private v1 NEEDS-PERMISSION (until cleared), public release BLOCKED.
+
 ## Test map
 
 Shared helpers and fixtures: `tests/helpers/gemini-fake.ts` (fake Gemini fetch, canned answers, typed lazy loaders = the contract), `tests/fixtures/songs/golden-song.json` + `golden-translation.json` (today's `buildSong` output, captured before the move; invented lyrics).
@@ -535,6 +546,35 @@ Not code defects (owner items):
 - `.env.example` must name `GEMINI_API_KEY=`, `GEMINI_MODEL=`, `GEMINI_DAILY_CALL_CAP=` (and `SONGS_API_TOKEN=` from S-034) with no values; the 4 hygiene tests stay red until then (DoD blocker, not a review blocker).
 - Licensing option B stands: no real lyric line may be sent to Gemini (no live smoke) until the owner records publisher permission or an explicit risk acceptance under `## Owner decisions`. Nothing in the branch makes a real call.
 - Storage: `translation` sub-doc ≈ 0.15 KB per waiting song (removed on publish), `translator_usage` ≈ 60 B/day; all lookups by `_id`, so no new index is needed in `scripts/db/ensure-indexes.ts`.
+
+### Re-review (loop 1) (code-reviewer, 2026-12-19)
+
+Scope: `git diff a7bc273..HEAD` (commit aab51da) plus the code it touches.
+
+**Verdict: APPROVE**
+
+Evidence (Node 24.24.0): `vitest run` 519 passed / 5 failed, all in `tests/unit/repo-hygiene.test.ts` (`.env.example` must name `SONGS_API_TOKEN`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_DAILY_CALL_CAP`, `GEMINI_LYRICS_OPT_IN`; owner action); `corepack pnpm typecheck` clean; `corepack pnpm lint` 0 errors, the same 2 pre-existing warnings in `scripts/content/cli.ts`; Prettier clean on every changed file under `src`/`tests`.
+
+Earlier findings:
+
+1. Resolved. `gemini.ts` `fail(reason, notBefore, wait)` pushes the global not-before only when `wait` is true, and only the 429 and 503 branches pass it; the `reserveCall` refusal (`gemini.ts:197`) still throws `TranslatorError(reason, retryAfter)` without moving it. Tests: unit "a daily-cap refusal does not move the global not-before"; integration "a cap hit in the middle of a song ...": the second song reads `translatorDailyCapReached` with the next Pacific midnight, and raising the cap the same day gives 202 and publishes. The optional part (a 503's +60 s not-before still reads as `translatorQuotaExceeded` in `status.ts:30` / `translator-gate.ts:42`) was not done; see new finding 6.
+2. Resolved. `call()` returns `{ status, ok, retryAfter, text }` with the body read before the `finally` clears the timer; an abort during the body read lands in the same `catch` and gives `translatorUnavailable`. `quotaWait` and the success path parse `reply.text`. Tests: a 200 and a 429 whose body never ends both stop at the 40 ms timeout with 1 call.
+3. Resolved. `reserveDailyCall` returns false for `cap <= 0` before any write; tests for 0 and -1.
+4. Resolved. A missing pending source returns `SOURCE_GONE`; the attempt ends as `translationInterrupted` (no-op when the song was published meanwhile, since `markIngestionPublished` unsets `translation`) and logs `nothing published, source gone`. Integration test checks no call, no song, `state: failed`, and no "published" log.
+5. Resolved. Front matter says "ADR-0011 (Accepted)".
+
+Licensing opt-in (new in this loop): `geminiConfig()` returns null unless `GEMINI_LYRICS_OPT_IN === "yes"`, checked before the key, so the automatic step and the endpoint (409 `translatorNotConfigured`) send nothing without it; `translatorGate.reserveCall` falls back to cap 0, which now refuses (fix 3). Unit matrix (missing, empty, `no`, `YES`, `true`, ` yes `) and integration AC5 cases (missing, `no`, `YES`) prove zero Gemini requests. Documented in `docs/architecture.md` and the faithful-translation skill. Matches the Gate 2 decision (option B) and the licensing re-check above. No regression: every test that needs the translator now sets the opt-in, and no assertion was weakened.
+
+New findings:
+
+6. **nit**: `src/server/services/songs/status.ts:30` and `translator-gate.ts:42`. After a Google 503 the 60 s not-before is still reported to later songs as `translatorQuotaExceeded` with a `retryAfter`. Harmless (the wait is real and short) but the label is wrong. Fix (follow-up): store the cause with the not-before doc and report `translatorUnavailable` for a 503 wait.
+7. **nit**: `src/server/services/songs/auto-translation.ts:57`. When the source disappears because a session published the song meanwhile, the log says `nothing published, source gone`, which is true for this attempt but reads like a loss. Optional: word it `nothing to do, source gone`.
+
+Owner items unchanged: add `GEMINI_LYRICS_OPT_IN=` (no value) with the other names to `.env.example`; keep the opt-in unset until the licensing decision is recorded under `## Owner decisions`. No storage or index change in this loop.
+
+### orchestrator — 2026-12-19
+- Loop-1 re-review nits 6 (503 wait labelled `translatorQuotaExceeded`) and 7 (log wording when a session published meanwhile) left as follow-ups; nit 7's wording is asserted by the AC test, so changing it needs a test change.
+- All verdicts pass (code-reviewer APPROVE, licensing PASS); QA BLOCKED only on the owner's `.env.example` names.
 
 ## QA
 

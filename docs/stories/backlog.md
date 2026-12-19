@@ -52,6 +52,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-028 | Acts 7 to 10 | feature | in-review |
 | S-030 | Acts 15 to 21 | feature | in-review |
 | S-031 | Acts 22 to 28 | feature | in-review |
+| S-032 | Romans 7 to 16 | feature | in-review |
 | S-025 | Review session audio: replace `preload="auto"` so each card does not pull a whole chapter mp3 from openbible.com (S-024 licensing C2) | chore | seed |
 
 ## Done

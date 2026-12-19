@@ -25,6 +25,9 @@ export const Verse = z.object({
     model: z.string(),
     promptVersion: z.string(),
     reviewed: z.boolean(),
+    /** Who wrote the Spanish (songs, S-035). Absent = in-session, as before. */
+    producer: z.enum(["session", "gemini"]).optional(),
+    translatedAt: z.coerce.date().optional(),
   }),
 });
 

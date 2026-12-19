@@ -40,12 +40,37 @@ export async function findSong(id: string): Promise<SongPage | null> {
   );
 }
 
-/** Used by the content scripts. Keeps the learner's offset when the song is published again. */
-export async function publishSong(song: Song): Promise<void> {
+/**
+ * Used by the content scripts and the automatic translation. Keeps the learner's offset when the
+ * song is published again. With `insertOnly` an existing song is never touched (nothing is
+ * overwritten); `written` says whether this call created it.
+ */
+export async function publishSong(
+  song: Song,
+  options: { insertOnly?: boolean } = {},
+): Promise<{ written: boolean }> {
   const { _id, offsetMs, ...fields } = Song.parse(song);
-  await (
-    await songs()
-  ).updateOne({ _id }, { $set: fields, $setOnInsert: { offsetMs } }, { upsert: true });
+  const collection = await songs();
+  if (!options.insertOnly) {
+    await collection.updateOne(
+      { _id },
+      { $set: fields, $setOnInsert: { offsetMs } },
+      { upsert: true },
+    );
+    return { written: true };
+  }
+  try {
+    const { upsertedCount } = await collection.updateOne(
+      { _id },
+      { $setOnInsert: { ...fields, offsetMs } },
+      { upsert: true },
+    );
+    return { written: upsertedCount === 1 };
+  } catch (error) {
+    // Two writers upserting the same new id: the loser finds it already there.
+    if ((error as { code?: number }).code === 11000) return { written: false };
+    throw error;
+  }
 }
 
 /** Returns false when the song does not exist. */

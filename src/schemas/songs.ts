@@ -1,5 +1,19 @@
 import { z } from "zod";
 import { parseYouTubeId } from "../lib/youtube";
+import { PhrasePair } from "./content";
+
+/** A song's Spanish lines: `translation.json` (in-session) or what Gemini returned (S-035). */
+export const SongTranslation = z.object({
+  method: z.enum(["llm", "mt", "manual"]),
+  model: z.string().min(1),
+  promptVersion: z.string().min(1),
+  producer: z.enum(["session", "gemini"]).default("session"),
+  translatedAt: z.coerce.date().optional(),
+  verses: z.array(
+    z.object({ ref: z.string(), textEs: z.string(), phrasePairs: z.array(PhrasePair) }),
+  ),
+});
+export type SongTranslation = z.infer<typeof SongTranslation>;
 
 /** What `song-ingest` writes to `source.json` and the API keeps while a song waits for Spanish. */
 export const SongSource = z.object({

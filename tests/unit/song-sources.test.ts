@@ -203,8 +203,8 @@ describe("S-034 licensing A2: the Retry-After deadline is kept", () => {
     vi.setSystemTime(new Date(GOLDEN_FETCHED_AT.getTime() + 91 * second));
     expect((await fetchSongSource(VIDEO, LRCLIB_ID, opts(ok, 0))).ok).toBe(true);
   });
-  it("A2 other failures (500, 404) set no deadline", async () => {
-    const f = fakeFetch({ lrclib: () => reply("boom", 500) });
+  it.each([500, 404])("A2 other failures (%s) set no deadline", async (code) => {
+    const f = fakeFetch({ lrclib: () => reply("boom", code) });
     await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
     const ok = fakeFetch();
     expect((await fetchSongSource(VIDEO, LRCLIB_ID, opts(ok))).ok).toBe(true);

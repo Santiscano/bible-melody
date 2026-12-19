@@ -327,6 +327,18 @@ Verdict: **CHANGES_REQUESTED** (A2, A3). Terms re-read: https://lrclib.net/docs.
 
 Private v1 and public-release verdicts of the table above are unchanged. Re-check A2 and A3 after the fixes.
 
+### Re-check (loop 1) — 2026-12-19 (licensing-guardian)
+Verdict: **PASS** (A2, A3). Terms re-read: https://lrclib.net/docs.md (checked 2026-12-19): User-Agent with "your application's name, version, and a link to its homepage" (or an email); clients "must honor `Retry-After`", "wait at least the given number of seconds", jitter "up to 30% of the delay"; ignoring it "may result in a temporary ban". Code and tests read only; no code changed by this check.
+
+| Cond. | Result | Evidence |
+| ----- | ------ | -------- |
+| A2 Retry-After | PASS | `src/server/services/songs/sources.ts:30-68,95-103` (commit a6838d5): process-wide `__lrclibNotBefore` on `globalThis`, set on 429/503 to now + `Retry-After` (seconds or HTTP date) × (1 + 0–30% jitter), 60 s default when the header is missing or unusable, never moved earlier; checked inside the serial queue, so inside the window no LRCLIB call goes out and the song fails `lyricsUnavailable`; 500/404 set no deadline. Jitter only adds time, so the wait is never shorter than `Retry-After`. Tests `tests/unit/song-sources.test.ts:147-212` (zero calls in window, 138 s jitter boundary, 60 s default on 503, HTTP-date form, no deadline on 500); reset export used in `song-sources.test.ts:16` and `tests/integration/songs-api.test.ts:42`. `docs/architecture.md:48` now matches the code |
+| A3 User-Agent | PASS | `sources.ts:8` `bible-melody/0.1 (+https://github.com/Santiscano/bible-melody)`, sent on the only LRCLIB request (`sources.ts:100`); name + version + project page, no email. Test `song-sources.test.ts:101-108`. The URL contains the owner's public GitHub handle, which the owner approved as the project page; it is a repository link, not a personal email or name |
+
+Non-blocking follow-up (private v1): the deadline lives in memory per process. Each `song-ingest` CLI run is a new process and does not see a deadline set by the dev server or by an earlier CLI run. Acceptable for a single owner retrying by hand; before the public release or any batch/automated ingestion, persist the deadline (for example a gitignored file) or have the CLI print the wait time on 429/503.
+
+Private v1 and public-release verdicts of the table above are unchanged. Licensing conditions A1–A8 are now all PASS in code; A6 owner action (`SONGS_API_TOKEN=` in `.env.example`) is not part of this re-check.
+
 ## Test map
 Status updated by QA (2026-12-19) after a full run: 358/359 vitest tests pass; e2e 15 passed, 1 skipped (live). PASS = test green. Names start with the AC id.
 
@@ -400,6 +412,7 @@ Accepted by the review loop, 2026-12-19. `song-ingest` now goes through `fetchSo
 - Finding 6: recorded as a decision above, no code change.
 - Finding 7: `it.each` tuples in `tests/integration/songs-api.test.ts` (AC7) are now `[name, reason, override]`.
 - Not touched: finding 1 / A3 (`LRCLIB_USER_AGENT` unchanged, waits for the owner's decision).
+- Update (orchestrator, 2026-12-19): finding 1 / A3 fixed in 44a57a3 with the owner-approved URL `bible-melody/0.1 (+https://github.com/Santiscano/bible-melody)`; findings 8-11 of the loop-1 re-review handled (licensing re-check recorded, 404 case added, `.vitest/` ignored).
 
 ## Review
 (code-reviewer, 2026-12-19) Diff `main...HEAD` (5 commits, 33 files) plus the uncommitted status edits.
@@ -438,6 +451,28 @@ Findings:
 Not counted (known owner item): `.env.example` lacks `SONGS_API_TOKEN=`; `repo-hygiene` AC12 stays red until the owner adds it.
 
 Re-review scope after fixes: finding 1 (and 2/3 if taken); no full re-review needed.
+
+### Re-review (loop 1) — 2026-12-19
+(code-reviewer) Scope: `git diff dfdf5ce..HEAD` (a6838d5 findings 2-7, 44a57a3 finding 1) plus the code it touches.
+
+**Verdict: APPROVE.**
+
+Verified in the worktree: `corepack pnpm typecheck` PASS; `corepack pnpm lint` PASS; `corepack pnpm test` 365 passed / 1 failed (27 files). The only failure is `repo-hygiene` "AC12 .env.example names SONGS_API_TOKEN with no value", the known owner action. e2e not re-run (no UI or route change in this loop).
+
+Findings 1-7:
+1. RESOLVED. `sources.ts:8` is `bible-melody/0.1 (+https://github.com/Santiscano/bible-melody)` (name, version, project page, no email or personal name; owner-approved). It is the only User-Agent in `src/` and `scripts/`, so CLI and API send the same header (AC11). The A3 test now requires the `(+https://github.com/Santiscano/bible-melody)` link.
+2. RESOLVED. Process-wide `__lrclibNotBefore` on `globalThis` next to the queue. It is set on 429/503 to `Retry-After` (seconds or HTTP date, 60 s default when the header is missing or unusable) plus up to 30% jitter, and it never moves earlier. The check runs inside the serial task, so a queued call also sees a deadline set by the call ahead of it. Five unit tests cover the window, the jitter edge (137 s blocked, 139 s allowed), the 503 default, the HTTP date and no deadline after a 500. `docs/architecture.md:48` now describes this exactly, including that it is lost on restart. Test isolation: `resetLrclibBackoffForTests()` runs in `beforeEach` of both suites that can trigger a 429.
+3. RESOLVED. `publishSongFiles` in `scripts/content/lib/songs.ts` (build, `ensureIndexes`, `publishSong`, `markIngestionPublished`) is called by `cli.ts` `song-publish` and by the AC10 tests, so removing the mark step now fails AC10.
+4. RESOLVED. `markIngestionPublished` filters `status: { $in: ["pendingTranslation", "published"] }`. It is still idempotent, and a new test proves that `failed` and `ingested` records are left alone. Status precedence (`songs` wins) keeps the answer `published` for a file-only publish.
+5. RESOLVED. `runIngestion` is wrapped in one outer `try` that logs only `error.name`. The new `tests/unit/song-ingestion-errors.test.ts` checks that a DB error does not reject and that the exact log line is name-only.
+6. RESOLVED. The CLI deviation is recorded under "Decision — CLI behavior of the shared ingest path".
+7. RESOLVED. The AC7 tuples are `[name, reason, override]`.
+
+New (none block):
+8. **minor** (process, not code). `## Licensing` "Implementation check" still reads CHANGES_REQUESTED (A2, A3) and asks for a re-check. Fix: `licensing-guardian` records the A2/A3 re-check against `sources.ts` before the PR (DoD: licensing verdict recorded).
+9. **nit**. The backend-dev fix-loop-1 handoff says "Not touched: finding 1 / A3". That is stale after 44a57a3. Fix: add one line saying A3 was fixed in 44a57a3 with the owner-approved URL.
+10. **nit**. `tests/unit/song-sources.test.ts` "A2 other failures (500, 404) set no deadline" only exercises a 500. Fix: add a 404 case, or rename the test to "(500)".
+11. **nit**. An untracked `.vitest/` directory appears in `git status`. Fix: add it to `.gitignore` or remove it before the PR, and never commit it.
 
 ## QA
 Verdict (final QA run, 2026-12-19): **BLOCKED on one owner action; no AC failure found.** Every AC is proven by a passing test except the AC12 `.env.example` line, which an agent cannot add.

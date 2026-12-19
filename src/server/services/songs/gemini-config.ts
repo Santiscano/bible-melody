@@ -12,13 +12,16 @@ export const isAllowedModel = (model: string) =>
   (ALLOWED_MODELS as readonly string[]).includes(model);
 
 /**
- * Reads `GEMINI_API_KEY`, `GEMINI_MODEL` and `GEMINI_DAILY_CALL_CAP`. Null means "no automatic
- * attempt": no key (the kill switch) or a cap of 0. A model outside the allow-list falls back to
+ * Reads `GEMINI_LYRICS_OPT_IN`, `GEMINI_API_KEY`, `GEMINI_MODEL` and `GEMINI_DAILY_CALL_CAP`. Null
+ * means "no automatic attempt": no opt-in, no key (the kill switch) or a cap of 0. The opt-in must
+ * be exactly `yes` (case-sensitive): the owner sets it only after recording the licensing decision
+ * (publisher permission or an accepted risk) in the story, so a key alone never sends a lyric line. A model outside the allow-list falls back to
  * the default; an invalid cap falls back to 20. Neither the key nor the rejected value is printed.
  */
 export function geminiConfig(
   env: Record<string, string | undefined> = process.env,
 ): GeminiConfig | null {
+  if (env.GEMINI_LYRICS_OPT_IN !== "yes") return null;
   const apiKey = env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
 

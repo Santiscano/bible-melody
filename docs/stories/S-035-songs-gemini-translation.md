@@ -6,7 +6,7 @@ status: in-review
 size: L
 epic: Songs
 depends_on: [S-034]
-adrs: [ADR-0004, ADR-0010, ADR-0011] # ADR-0011 (Proposed) supersedes ADR-0004
+adrs: [ADR-0004, ADR-0010, ADR-0011] # ADR-0011 (Accepted) supersedes ADR-0004
 needs: [architect, licensing-guardian, translation-engineer]
 created_at: 2026-12-19
 ---
@@ -493,6 +493,12 @@ Shared helpers and fixtures: `tests/helpers/gemini-fake.ts` (fake Gemini fetch, 
 - Contract changes: none vs the Plan or the T1 tests; no test edited.
 - Tests: whole suite 502 passed, 4 failed: the `.env.example` hygiene tests (`SONGS_API_TOKEN`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_DAILY_CALL_CAP`; owner action). `pnpm typecheck` clean, `pnpm lint` 0 errors (2 pre-existing warnings in `cli.ts`).
 - Open issues: owner edits `.env.example`; T5 QA pass and log-privacy sweep; no live smoke until the owner records the licensing decision.
+
+### backend-dev (fix loop 1) — 2026-12-19
+
+- Changed: (A) licensing option B enforced in code: `geminiConfig()` returns null unless `GEMINI_LYRICS_OPT_IN` is exactly `yes` (case-sensitive), so a key alone sends nothing and the endpoint answers 409 `translatorNotConfigured`; documented in `docs/architecture.md` and the faithful-translation skill. (B) `gemini.ts` pushes the global not-before only for Google 429/503; a daily-cap refusal still throws `TranslatorError(reason, retryAfter)` but does not move it, so later songs read `translatorDailyCapReached` and raising the cap the same day takes effect. (C) `gemini.ts` reads the whole body inside `call()` before clearing the timeout. (D) `reserveDailyCall` returns false for `cap <= 0`. (E) `auto-translation.ts`: a vanished pending source ends the attempt as `translationInterrupted` (never left `running`) with its own log line `nothing published, source gone`. (F) front matter ADR-0011 marked Accepted.
+- Tests: existing tests that set the key now also set the opt-in; new tests for each item (opt-in matrix, cap mid-song, never-ending 200/429 body, cap <= 0, source gone); `.env.example` hygiene test for `GEMINI_LYRICS_OPT_IN`.
+- Open issues (owner): add `GEMINI_LYRICS_OPT_IN=` to `.env.example` (no value) and keep it unset until the licensing decision is recorded under `## Owner decisions`.
 
 ## Review
 

@@ -29,6 +29,14 @@ describe("S-035 AC8 daily cap in translator_usage", () => {
     expect(await reserveDailyCall("2026-12-19", 1)).toBe(false);
     expect(await reserveDailyCall("2026-12-20", 1)).toBe(true);
   });
+  it.each([0, -1])(
+    "AC8 a cap of %i never reserves a call, not even the first of a day",
+    async (cap) => {
+      const { reserveDailyCall } = await loadUsage();
+      expect(await reserveDailyCall("2026-12-19", cap)).toBe(false);
+      expect(await reserveDailyCall("2026-12-19", cap)).toBe(false);
+    },
+  );
   it("AC8 concurrent reservations never go over the cap", async () => {
     const { reserveDailyCall } = await loadUsage();
     const results = await Promise.all(
@@ -55,6 +63,7 @@ describe("S-035 AC4 global not-before", () => {
 describe("S-035 AC4 + AC8 the gate decides before any request leaves", () => {
   it("AC8 reserveCall allows `cap` calls per Pacific day, then names the cap and the next midnight", async () => {
     vi.stubEnv("GEMINI_API_KEY", "dummy");
+    vi.stubEnv("GEMINI_LYRICS_OPT_IN", "yes");
     vi.stubEnv("GEMINI_DAILY_CALL_CAP", "2");
     const { translatorGate } = await loadGate();
     expect(await translatorGate.reserveCall()).toEqual({ ok: true });
@@ -69,6 +78,7 @@ describe("S-035 AC4 + AC8 the gate decides before any request leaves", () => {
   });
   it("AC4 reserveCall refuses inside the not-before window without spending the cap, and allows after it", async () => {
     vi.stubEnv("GEMINI_API_KEY", "dummy");
+    vi.stubEnv("GEMINI_LYRICS_OPT_IN", "yes");
     vi.stubEnv("GEMINI_DAILY_CALL_CAP", "1");
     const { translatorGate } = await loadGate();
     const until = new Date(NOW.getTime() + 37_000);

@@ -109,17 +109,20 @@ function secondsFrom(value: unknown, now: Date): number | null {
   return Number.isNaN(at) ? null : Math.max(0, (at - now.getTime()) / 1000);
 }
 
+/** The parts of a response the adapter uses, with the body already read (inside the timeout). */
+type Reply = { status: number; ok: boolean; retryAfter: string | null; text: string };
+
 /** What a 429 asks for, read defensively: the body shape is not documented. Never kept. */
-async function quotaWait(response: Response, now: Date) {
+function quotaWait(reply: Reply, now: Date) {
   let body: unknown = null;
   try {
-    body = JSON.parse(await response.text());
+    body = JSON.parse(reply.text);
   } catch {
     /* no usable body */
   }
   const error = (body as { error?: { status?: unknown; details?: unknown } } | null)?.error;
   const details = Array.isArray(error?.details) ? (error.details as Record<string, unknown>[]) : [];
-  let seconds = secondsFrom(response.headers.get("retry-after"), now);
+  let seconds = secondsFrom(reply.retryAfter, now);
   let daily = false;
   for (const d of details) {
     if (d && typeof d === "object" && String(d["@type"]).endsWith("RetryInfo")) {
@@ -143,8 +146,10 @@ export function geminiTranslator(options: GeminiOptions): GeminiAsk {
   const url = `https://${HOST}/v1beta/models/${model}:generateContent`;
   let glossary = options.glossary;
 
-  const fail = async (reason: TranslatorReason, notBefore?: Date): Promise<never> => {
-    if (notBefore) {
+  // `wait` pushes the global not-before: only a 429 or 503 from Google does (a daily-cap refusal of
+  // our own gate must not, or later songs would read a quota wait and a raised cap would not apply).
+  const fail = async (reason: TranslatorReason, notBefore?: Date, wait = false): Promise<never> => {
+    if (notBefore && wait) {
       try {
         await gate.setNotBefore(notBefore);
       } catch {
@@ -154,11 +159,12 @@ export function geminiTranslator(options: GeminiOptions): GeminiAsk {
     throw new TranslatorError(reason, notBefore);
   };
 
-  async function call(system: string, user: string): Promise<Response> {
+  /** Sends one request and reads its whole body; the timeout stays active until the body ends. */
+  async function call(system: string, user: string): Promise<Reply> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      return await doFetch(url, {
+      const response = await doFetch(url, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
@@ -172,6 +178,12 @@ export function geminiTranslator(options: GeminiOptions): GeminiAsk {
         }),
         signal: controller.signal,
       });
+      return {
+        status: response.status,
+        ok: response.ok,
+        retryAfter: response.headers.get("retry-after"),
+        text: await response.text(),
+      };
     } catch {
       return fail("translatorUnavailable");
     } finally {
@@ -199,7 +211,7 @@ export function geminiTranslator(options: GeminiOptions): GeminiAsk {
       const response = await call(systemPrompt(entries), userPrompt(wire, feedback.map(toLocal)));
 
       if (response.status === 429) {
-        const { seconds, daily } = await quotaWait(response, now());
+        const { seconds, daily } = quotaWait(response, now());
         const asked = seconds === null ? null : new Date(now().getTime() + seconds * 1000);
         const midnight = nextPacificMidnight(now());
         const until = daily
@@ -207,17 +219,17 @@ export function geminiTranslator(options: GeminiOptions): GeminiAsk {
             ? asked
             : midnight
           : (asked ?? new Date(now().getTime() + DEFAULT_WAIT_MS));
-        return fail("translatorQuotaExceeded", until);
+        return fail("translatorQuotaExceeded", until, true);
       }
       if (response.status === 503) {
-        return fail("translatorUnavailable", new Date(now().getTime() + DEFAULT_WAIT_MS));
+        return fail("translatorUnavailable", new Date(now().getTime() + DEFAULT_WAIT_MS), true);
       }
       if (!response.ok) return fail("translatorUnavailable");
 
       let envelope: z.infer<typeof Envelope>;
       let answer: z.infer<typeof Answer>;
       try {
-        envelope = Envelope.parse(JSON.parse(await response.text()));
+        envelope = Envelope.parse(JSON.parse(response.text));
         const first = envelope.candidates?.[0];
         if (!first || first.finishReason !== "STOP") throw new Error();
         const text = (first.content?.parts ?? []).map((p) => p.text ?? "").join("");

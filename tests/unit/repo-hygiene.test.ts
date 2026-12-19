@@ -22,7 +22,7 @@ describe("S-034 AC12 the API token is never in git", () => {
 
 describe("S-035 AC6 the Gemini key is never in git", () => {
   // Owner action: agents may not edit .env*, so these stay red until the owner adds the names.
-  it.each(["GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_DAILY_CALL_CAP"])(
+  it.each(["GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_DAILY_CALL_CAP", "GEMINI_LYRICS_OPT_IN"])(
     "AC6 .env.example names %s with no value",
     (name) => {
       const lines = readFileSync(".env.example", "utf8").split(/\r?\n/);

@@ -10,6 +10,7 @@ const isDuplicate = (error: unknown) => (error as { code?: number }).code === 11
  * counts too.
  */
 export async function reserveDailyCall(day: string, cap: number): Promise<boolean> {
+  if (cap <= 0) return false; // the upsert would otherwise insert `calls: 1` on a day's first call
   const collection = await translatorUsage();
   const _id = `gemini:day:${day}`;
   const reserve = async (upsert: boolean) => {

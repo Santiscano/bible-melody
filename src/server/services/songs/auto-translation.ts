@@ -36,7 +36,7 @@ const log = (videoId: string, attempt: number, outcome: string) =>
 
 /** Translates and publishes one claimed attempt. Never throws. */
 async function translateClaimed(videoId: string, attempt: number, config: GeminiConfig) {
-  let reason: SongTranslationReason | null;
+  let reason: SongTranslationReason | typeof SOURCE_GONE | null;
   try {
     const open = await translatorGate.check();
     reason = open.ok ? await translateAndPublish(videoId, config) : open.reason;
@@ -46,21 +46,27 @@ async function translateClaimed(videoId: string, attempt: number, config: Gemini
       console.error(`[songs-translate] ${videoId} attempt ${attempt}: ${(error as Error).name}`);
   }
   if (reason === null) return log(videoId, attempt, "published");
+  // A source that vanished leaves nothing to publish: end the attempt so it never stays `running`
+  // (a no-op when the song was published meanwhile, which already cleared the attempt).
+  const finalReason = reason === SOURCE_GONE ? "translationInterrupted" : reason;
   try {
-    await finishTranslation(videoId, attempt, reason);
+    await finishTranslation(videoId, attempt, finalReason);
   } catch (error) {
     console.error(`[songs-translate] ${videoId} attempt ${attempt}: ${(error as Error).name}`);
   }
-  log(videoId, attempt, reason);
+  log(videoId, attempt, reason === SOURCE_GONE ? "nothing published, source gone" : reason);
 }
 
-/** Null when published (or nothing left to do), else the reason the song must wait. */
+/** The attempt ended without a song and without a failure to report: the source was gone. */
+const SOURCE_GONE = "sourceGone";
+
+/** Null when published, `SOURCE_GONE` when nothing was left to translate, else the waiting reason. */
 async function translateAndPublish(
   videoId: string,
   config: GeminiConfig,
-): Promise<SongTranslationReason | null> {
+): Promise<SongTranslationReason | typeof SOURCE_GONE | null> {
   const pending = await findPendingSource(videoId);
-  if (!pending?.source) return null; // published or gone meanwhile: nothing to do
+  if (!pending?.source) return SOURCE_GONE; // published, deleted or changed meanwhile
   const source = {
     ...pending.source,
     title: pending.title,

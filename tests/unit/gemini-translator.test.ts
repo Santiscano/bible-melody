@@ -299,4 +299,39 @@ describe("S-035 AC4 quota, limits and silence keep the song waiting", () => {
     expect((await failure(() => ask(units, []))).reason).toBe("translatorUnavailable");
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+  it.each([200, 429])(
+    "AC4 a %i whose body never ends is aborted by the timeout, not left hanging in the queue",
+    async (status) => {
+      // Headers arrive at once; the body stays open until the request is aborted, like a real
+      // stalled connection. The timeout must still be active while the body is being read.
+      const { ask, fetch } = await build(
+        (_url, init) => {
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              (init.signal as AbortSignal | undefined)?.addEventListener("abort", () =>
+                controller.error((init.signal as AbortSignal).reason),
+              );
+            },
+          });
+          return new Response(body, { status });
+        },
+        { timeoutMs: 40 },
+      );
+      expect((await failure(() => ask(units, []))).reason).toBe("translatorUnavailable");
+      expect(fetch).toHaveBeenCalledTimes(1);
+    },
+    2000,
+  );
+  it("AC8 a daily-cap refusal does not move the global not-before (only 429 and 503 do)", async () => {
+    const gate = stubGate({
+      reserveCall: vi.fn(async () => ({
+        ok: false as const,
+        reason: "translatorDailyCapReached" as const,
+        retryAfter: NEXT_PACIFIC_MIDNIGHT,
+      })),
+    });
+    const { ask } = await build(() => geminiValid(wire(units)), { gate });
+    await failure(() => ask(units, []));
+    expect(gate.setNotBefore).not.toHaveBeenCalled();
+  });
 });

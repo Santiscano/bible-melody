@@ -77,6 +77,7 @@ beforeEach(async () => {
   vi.setSystemTime(NOW);
   process.env.SONGS_API_TOKEN = TOKEN;
   vi.stubEnv("GEMINI_API_KEY", DUMMY_KEY);
+  vi.stubEnv("GEMINI_LYRICS_OPT_IN", "yes");
   vi.stubEnv("GEMINI_MODEL", undefined);
   vi.stubEnv("GEMINI_DAILY_CALL_CAP", undefined);
   // The gate module exists from T4 on; before that only the no-key tests can run without it.
@@ -372,6 +373,10 @@ describe("S-035 AC5 no key, no automatic attempt", () => {
     ["empty", () => vi.stubEnv("GEMINI_API_KEY", "")],
     ["blank", () => vi.stubEnv("GEMINI_API_KEY", "  ")],
     ["a cap of 0", () => vi.stubEnv("GEMINI_DAILY_CALL_CAP", "0")],
+    // Licensing option B: a key alone never sends a lyric line.
+    ["the opt-in missing", () => vi.stubEnv("GEMINI_LYRICS_OPT_IN", undefined)],
+    ["the opt-in set to no", () => vi.stubEnv("GEMINI_LYRICS_OPT_IN", "no")],
+    ["the opt-in set to YES", () => vi.stubEnv("GEMINI_LYRICS_OPT_IN", "YES")],
   ];
   it.each(off)(
     "AC5 with the key %s nothing leaves the server and the song waits as in S-034",
@@ -655,5 +660,55 @@ describe("S-035 AC8 free tier only", () => {
     await drain();
     expect(fake.geminiCalls).toHaveLength(1);
     expect(await status()).toMatchObject({ status: "published" });
+  });
+  it("AC8 a cap hit in the middle of a song is not a global quota wait: later songs read the cap, and raising it the same day works", async () => {
+    vi.stubEnv("GEMINI_DAILY_CALL_CAP", "1");
+    install((c) => brokenReconstruction(c.units)); // first call is invalid; the re-ask is refused
+    await add();
+    expect(fake.geminiCalls).toHaveLength(1);
+
+    await add({ lrclibId: LORD_LRCLIB_ID }, SECOND_URL);
+    expect(fake.geminiCalls).toHaveLength(1);
+    expect(await status(VIDEO_2)).toMatchObject({
+      status: "pendingTranslation",
+      reason: "translatorDailyCapReached",
+      retryAfter: NEXT_PACIFIC_MIDNIGHT.toISOString(),
+    });
+    const same = await postTranslation(VIDEO_2);
+    expect(await same.json()).toMatchObject({ reason: "translatorDailyCapReached" });
+
+    // The owner raises the cap the same Pacific day: it takes effect at once.
+    vi.stubEnv("GEMINI_DAILY_CALL_CAP", "5");
+    install((c) => geminiValid(c.units));
+    expect((await postTranslation(VIDEO_2)).status).toBe(202);
+    await drain();
+    expect(fake.geminiCalls).toHaveLength(1);
+    expect(await status(VIDEO_2)).toMatchObject({ status: "published" });
+  });
+});
+
+describe("S-035 an attempt whose pending source disappeared", () => {
+  it("is finished (never left running) with its own log line instead of 'published'", async () => {
+    vi.stubEnv("GEMINI_API_KEY", undefined);
+    await add(); // waits, nothing attempted
+    vi.stubEnv("GEMINI_API_KEY", DUMMY_KEY);
+    expect((await postTranslation()).status).toBe(202); // claimed; the work is queued
+    await (
+      await getDb()
+    )
+      .collection("song_ingestions")
+      .updateOne({ _id: VIDEO as never }, { $unset: { source: "" } });
+
+    const logs = await captureLogs(async () => {
+      await drain();
+    });
+    expect(fake.geminiCalls).toHaveLength(0);
+    expect(await songCount()).toBe(0);
+    expect((await record()).translation).toMatchObject({
+      state: "failed",
+      reason: "translationInterrupted",
+    });
+    expect(logs).toContain("nothing published");
+    expect(logs).not.toMatch(/attempt \d+: published/);
   });
 });

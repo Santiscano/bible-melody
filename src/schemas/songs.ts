@@ -56,6 +56,27 @@ export const SongIngestionStatus = z.enum([
 ]);
 export type SongIngestionStatus = z.infer<typeof SongIngestionStatus>;
 
+/** Why the automatic translation left a song waiting for the in-session procedure (S-035). */
+export const SongTranslationReason = z.enum([
+  "translationInvalid",
+  "translatorQuotaExceeded",
+  "translatorUnavailable",
+  "translatorDailyCapReached",
+  "translationInterrupted",
+]);
+export type SongTranslationReason = z.infer<typeof SongTranslationReason>;
+
+/** The automatic attempt of a waiting song: state and reason code only, never any text. */
+export const IngestionTranslation = z.object({
+  state: z.enum(["running", "failed"]),
+  /** +1 per claim; a worker writes only while it is still this attempt and `running`. */
+  attempt: z.number().int().positive(),
+  reason: SongTranslationReason.optional(),
+  startedAt: z.date(),
+  updatedAt: z.date(),
+});
+export type IngestionTranslation = z.infer<typeof IngestionTranslation>;
+
 const VideoId = z.string().regex(/^[\w-]{11}$/);
 /** Same bounds as `SaveOffsetInput`: 10 s either way. */
 const OffsetMs = z.number().int().min(-10_000).max(10_000);
@@ -91,6 +112,8 @@ export const SongIngestion = z.object({
   lineCount: z.number().int().optional(),
   /** Only while `pendingTranslation`; removed when the song is published. */
   source: SongSource.optional(),
+  /** Only while `pendingTranslation` and after an automatic attempt; removed when published. */
+  translation: IngestionTranslation.optional(),
   startedAt: z.date(),
   updatedAt: z.date(),
 });
@@ -101,6 +124,21 @@ export const SongStatusAnswer = z.object({
   songId: VideoId,
   status: SongIngestionStatus,
   lineCount: z.number().int().optional(),
-  reason: SongFailureReason.optional(),
+  reason: z.union([SongFailureReason, SongTranslationReason]).optional(),
+  /** An automatic translation is running for this song. */
+  translating: z.literal(true).optional(),
+  /** ISO instant; only with `translatorQuotaExceeded` / `translatorDailyCapReached`. */
+  retryAfter: z.string().optional(),
 });
 export type SongStatusAnswer = z.infer<typeof SongStatusAnswer>;
+
+/**
+ * `translator_usage` (S-035): the Gemini free-tier bookkeeping. `gemini:day:<Pacific date>` counts
+ * calls; `gemini:notBefore` is the global instant before which no call may leave the server.
+ */
+export const TranslatorUsage = z.object({
+  _id: z.string(),
+  calls: z.number().int().optional(),
+  until: z.date().optional(),
+});
+export type TranslatorUsage = z.infer<typeof TranslatorUsage>;

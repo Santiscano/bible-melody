@@ -11,8 +11,6 @@ import { SongSource } from "../../src/schemas/songs";
 import { closeDb } from "../../src/server/db/client";
 import { ensureIndexes } from "../../src/server/db/indexes";
 import { publishChapter } from "../../src/server/repositories/chapters";
-import { markIngestionPublished } from "../../src/server/repositories/song-ingestions";
-import { publishSong } from "../../src/server/repositories/songs";
 import { BSB, chapterSource, type ChapterSource } from "./catalog";
 import { alignVerses, checkTimings, snapToSilence, tokens } from "./lib/align";
 import { parseBsbChapter } from "./lib/bsb";
@@ -24,6 +22,7 @@ import {
   Glossary,
   ingestSongToFile,
   lineVerses,
+  publishSongFiles,
   pullSong,
   songPaths,
   TranslationFile,
@@ -303,10 +302,7 @@ const songSteps: Record<string, (videoId: string) => Promise<unknown>> = {
   "song-pull": (id) => pullSong(id),
   "song-check": async (id) => console.log(`Valid: ${(await buildSong(id)).lines.length} lines`),
   "song-publish": async (id) => {
-    const song = await buildSong(id);
-    await ensureIndexes();
-    await publishSong(song);
-    await markIngestionPublished(id);
+    const song = await publishSongFiles(id);
     console.log(
       `Published ${song.title}: ${song.lines.length} lines, ${JSON.stringify(song).length} bytes`,
     );

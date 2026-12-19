@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchSongSource } from "@/server/services/songs/sources";
+import { fetchSongSource, resetLrclibBackoffForTests } from "@/server/services/songs/sources";
 import {
   GOLDEN_FETCHED_AT,
   LRCLIB_ID,
@@ -13,6 +13,7 @@ import {
 } from "../helpers/songs-api";
 
 beforeEach(() => {
+  resetLrclibBackoffForTests();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(GOLDEN_FETCHED_AT);
 });
@@ -140,4 +141,71 @@ describe("S-034 licensing A1-A4: how LRCLIB is called", () => {
       expect(f.lrclibCalls()).toHaveLength(1);
     },
   );
+});
+
+describe("S-034 licensing A2: the Retry-After deadline is kept", () => {
+  const second = 1000;
+  const opts = (f: ReturnType<typeof fakeFetch>, random = 0.5) => ({
+    fetch: f.fetch,
+    timeoutMs: 1000,
+    random: () => random,
+  });
+  const down = (status: number, headers?: Record<string, string>) =>
+    fakeFetch({ lrclib: () => reply("slow down", status, headers) });
+
+  it("A2 a second request inside the Retry-After window makes zero LRCLIB calls", async () => {
+    const f = down(429, { "retry-after": "120" });
+    await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
+    expect(f.lrclibCalls()).toHaveLength(1);
+
+    vi.setSystemTime(new Date(GOLDEN_FETCHED_AT.getTime() + 60 * second));
+    const again = await fetchSongSource(VIDEO, 9002, opts(f));
+    expect(again).toEqual({ ok: false, reason: "lyricsUnavailable" });
+    expect(f.lrclibCalls()).toHaveLength(1);
+  });
+  it("A2 adds up to 30% jitter: 120 s + 0.5 * 30% = 138 s", async () => {
+    const f = down(429, { "retry-after": "120" });
+    await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
+    const ok = fakeFetch();
+
+    vi.setSystemTime(new Date(GOLDEN_FETCHED_AT.getTime() + 137 * second));
+    await fetchSongSource(VIDEO, LRCLIB_ID, opts(ok));
+    expect(ok.lrclibCalls()).toHaveLength(0);
+
+    vi.setSystemTime(new Date(GOLDEN_FETCHED_AT.getTime() + 139 * second));
+    const result = await fetchSongSource(VIDEO, LRCLIB_ID, opts(ok));
+    expect(result.ok).toBe(true);
+    expect(ok.lrclibCalls()).toHaveLength(1);
+  });
+  it("A2 a 503 without Retry-After waits a short default of 60 s", async () => {
+    const f = down(503);
+    await fetchSongSource(VIDEO, LRCLIB_ID, opts(f, 0));
+    const ok = fakeFetch();
+
+    vi.setSystemTime(new Date(GOLDEN_FETCHED_AT.getTime() + 59 * second));
+    await fetchSongSource(VIDEO, LRCLIB_ID, opts(ok, 0));
+    expect(ok.lrclibCalls()).toHaveLength(0);
+
+    vi.setSystemTime(new Date(GOLDEN_FETCHED_AT.getTime() + 61 * second));
+    expect((await fetchSongSource(VIDEO, LRCLIB_ID, opts(ok, 0))).ok).toBe(true);
+  });
+  it("A2 reads a Retry-After given as an HTTP date", async () => {
+    const at = new Date(GOLDEN_FETCHED_AT.getTime() + 90 * second).toUTCString();
+    const f = down(429, { "retry-after": at });
+    await fetchSongSource(VIDEO, LRCLIB_ID, opts(f, 0));
+    const ok = fakeFetch();
+
+    vi.setSystemTime(new Date(GOLDEN_FETCHED_AT.getTime() + 80 * second));
+    await fetchSongSource(VIDEO, LRCLIB_ID, opts(ok, 0));
+    expect(ok.lrclibCalls()).toHaveLength(0);
+
+    vi.setSystemTime(new Date(GOLDEN_FETCHED_AT.getTime() + 91 * second));
+    expect((await fetchSongSource(VIDEO, LRCLIB_ID, opts(ok, 0))).ok).toBe(true);
+  });
+  it("A2 other failures (500, 404) set no deadline", async () => {
+    const f = fakeFetch({ lrclib: () => reply("boom", 500) });
+    await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
+    const ok = fakeFetch();
+    expect((await fetchSongSource(VIDEO, LRCLIB_ID, opts(ok))).ok).toBe(true);
+  });
 });

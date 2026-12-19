@@ -136,12 +136,15 @@ export async function findPendingSource(
   );
 }
 
-/** Idempotent. Drops the lines: the published song holds them now. */
+/**
+ * Idempotent. Drops the lines: the published song holds them now. Only a record waiting for its
+ * translation (or already published) moves: a failed or in-flight attempt keeps its state.
+ */
 export async function markIngestionPublished(videoId: string, now = new Date()): Promise<void> {
   await (
     await songIngestions()
   ).updateOne(
-    { _id: videoId },
+    { _id: videoId, status: { $in: ["pendingTranslation", "published"] } },
     { $set: { status: "published", updatedAt: now }, $unset: { source: "", reason: "" } },
   );
 }

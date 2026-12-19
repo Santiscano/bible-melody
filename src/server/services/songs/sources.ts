@@ -14,6 +14,8 @@ export type FetchSongSourceOptions = {
   /** Injected in tests. Defaults to the global `fetch`, read at call time. */
   fetch?: Fetch;
   timeoutMs: number;
+  /** Injected in tests: the jitter source, in [0, 1). Defaults to `Math.random`. */
+  random?: () => number;
 };
 
 const Oembed = z.object({ title: z.string(), author_name: z.string() });
@@ -27,18 +29,49 @@ const Lrclib = z.object({
 
 // One LRCLIB request at a time for the whole process (licensing A1). A failed call never
 // blocks the ones behind it. Kept on globalThis so every route bundle shares the same queue.
-const queue = globalThis as typeof globalThis & { __lrclibQueue?: Promise<unknown> };
+const queue = globalThis as typeof globalThis & {
+  __lrclibQueue?: Promise<unknown>;
+  /** Epoch ms before which no LRCLIB call may go out (A2). */
+  __lrclibNotBefore?: number;
+};
 function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
   const run = (queue.__lrclibQueue ?? Promise.resolve()).then(task);
   queue.__lrclibQueue = run.catch(() => undefined);
   return run;
 }
 
+/** Wait used when LRCLIB answers 503 without a usable `Retry-After`. */
+const DEFAULT_BACKOFF_MS = 60_000;
+/** Extra random wait on top of `Retry-After`, as a fraction of it (A2: "add jitter"). */
+const MAX_JITTER = 0.3;
+
+/** `Retry-After` is delay-seconds or an HTTP date. Returns ms, or null when unusable. */
+function retryAfterMs(header: string | null, now: number): number | null {
+  if (!header) return null;
+  const value = header.trim();
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? null : Math.max(0, at - now);
+}
+
+/** Records the process-wide deadline after a 429 or 503 (never moves it earlier). */
+function holdOff(res: Response, random: () => number): void {
+  const now = Date.now();
+  const wait = retryAfterMs(res.headers.get("retry-after"), now) ?? DEFAULT_BACKOFF_MS;
+  const until = now + wait * (1 + MAX_JITTER * random());
+  queue.__lrclibNotBefore = Math.max(queue.__lrclibNotBefore ?? 0, until);
+}
+
+/** Test-only: forget the Retry-After deadline. */
+export function resetLrclibBackoffForTests(): void {
+  delete queue.__lrclibNotBefore;
+}
+
 /** The one place that reads YouTube's title and LRCLIB's lyrics, for the scripts and the API. */
 export async function fetchSongSource(
   linkOrId: string,
   lrclibId: number,
-  { fetch: injected, timeoutMs }: FetchSongSourceOptions,
+  { fetch: injected, timeoutMs, random = Math.random }: FetchSongSourceOptions,
 ): Promise<SongSourceResult> {
   const get: Fetch = injected ?? ((input, init) => globalThis.fetch(input, init));
   const videoId = parseYouTubeId(linkOrId) ?? (/^[\w-]{11}$/.test(linkOrId) ? linkOrId : null);
@@ -60,12 +93,14 @@ export async function fetchSongSource(
   // Errors are mapped to reason codes and dropped: a parse error of the body would quote lyrics.
   const url = `https://lrclib.net/api/get/${lrclibId}`;
   const lyrics = await oneAtATime(async () => {
+    // Inside a Retry-After window nothing goes out: the song fails, the owner retries later (A2).
+    if (Date.now() < (queue.__lrclibNotBefore ?? 0)) return "lyricsUnavailable" as const;
     try {
       const res = await get(url, {
         headers: { "User-Agent": LRCLIB_USER_AGENT },
         signal: AbortSignal.timeout(timeoutMs),
       });
-      // 429 and 503 land here too: no retry, the song fails and the owner tries later (A2).
+      if (res.status === 429 || res.status === 503) holdOff(res, random);
       if (res.status === 404) return "lyricsNotFound" as const;
       if (!res.ok) return "lyricsUnavailable" as const;
       return Lrclib.parse(await res.json());

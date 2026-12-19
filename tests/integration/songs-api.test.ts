@@ -4,6 +4,7 @@ import { POST } from "@/app/api/songs/route";
 import { getDb } from "@/server/db/client";
 import { publishSong } from "@/server/repositories/songs";
 import { runIngestion } from "@/server/services/songs/ingestion";
+import { resetLrclibBackoffForTests } from "@/server/services/songs/sources";
 import { song } from "../helpers/fixtures";
 import { setupTestDb } from "../helpers/db";
 import {
@@ -38,6 +39,7 @@ setupTestDb();
 
 let saved: string | undefined;
 beforeEach(() => {
+  resetLrclibBackoffForTests(); // the 429 case below must not block the next tests
   saved = process.env.SONGS_API_TOKEN;
   process.env.SONGS_API_TOKEN = TOKEN;
 });
@@ -316,29 +318,29 @@ describe("S-034 AC6 no duplicates", () => {
 
 describe("S-034 AC7 lyrics not found or LRCLIB down", () => {
   it.each([
-    ["LRCLIB 404", { lrclib: () => reply({ code: 404 }, 404) }, "lyricsNotFound"],
-    ["no synced lyrics", { lrclib: lrclibWith({ syncedLyrics: null }) }, "lyricsNotFound"],
-    ["LRCLIB 500", { lrclib: () => reply("boom", 500) }, "lyricsUnavailable"],
+    ["LRCLIB 404", "lyricsNotFound", { lrclib: () => reply({ code: 404 }, 404) }],
+    ["no synced lyrics", "lyricsNotFound", { lrclib: lrclibWith({ syncedLyrics: null }) }],
+    ["LRCLIB 500", "lyricsUnavailable", { lrclib: () => reply("boom", 500) }],
     [
       "LRCLIB 429",
-      { lrclib: () => reply("slow", 429, { "retry-after": "60" }) },
       "lyricsUnavailable",
+      { lrclib: () => reply("slow", 429, { "retry-after": "60" }) },
     ],
     [
       "a network error",
+      "lyricsUnavailable",
       {
         lrclib: () => {
           throw new TypeError("fetch failed");
         },
       },
-      "lyricsUnavailable",
     ],
     [
       "a timeout",
-      { lrclib: () => Promise.reject(new DOMException("timed out", "TimeoutError")) },
       "lyricsUnavailable",
+      { lrclib: () => Promise.reject(new DOMException("timed out", "TimeoutError")) },
     ],
-  ])("AC7 %s ends failed/%s with nothing partial", async (_n, over, reason) => {
+  ])("AC7 %s ends failed/%s with nothing partial", async (_n, reason, over) => {
     const f = network(over);
     await add();
     await drain();

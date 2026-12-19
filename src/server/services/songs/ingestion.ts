@@ -61,25 +61,28 @@ export async function startIngestion(
 
 /** The background work of one attempt. Writes only if it is still the current attempt. */
 export async function runIngestion(videoId: string, attempt: number): Promise<void> {
-  const request = await findRunningRequest(videoId, attempt);
-  if (!request) return;
-  let result: Parameters<typeof finishAttempt>[2];
+  // Everything is inside one try: whatever fails, only the error's name is logged. Its message
+  // may quote a third-party body, and Next would print the whole error of a rejected `after()`.
   try {
-    const fetched = await fetchSongSource(videoId, request.lrclibId, { timeoutMs: API_TIMEOUT_MS });
-    result = fetched.ok
-      ? {
-          ok: true,
-          source: fetched.source,
-          title: request.title ?? fetched.source.lrclib.trackName,
-          artist: request.artist ?? fetched.source.lrclib.artistName,
-        }
-      : fetched;
-  } catch (error) {
-    // Only the error's name: its message may quote a third-party body.
-    console.error(`[songs-api] ${videoId} attempt ${attempt}: ${(error as Error).name}`);
-    result = { ok: false, reason: "internalError" };
-  }
-  try {
+    const request = await findRunningRequest(videoId, attempt);
+    if (!request) return;
+    let result: Parameters<typeof finishAttempt>[2];
+    try {
+      const fetched = await fetchSongSource(videoId, request.lrclibId, {
+        timeoutMs: API_TIMEOUT_MS,
+      });
+      result = fetched.ok
+        ? {
+            ok: true,
+            source: fetched.source,
+            title: request.title ?? fetched.source.lrclib.trackName,
+            artist: request.artist ?? fetched.source.lrclib.artistName,
+          }
+        : fetched;
+    } catch (error) {
+      console.error(`[songs-api] ${videoId} attempt ${attempt}: ${(error as Error).name}`);
+      result = { ok: false, reason: "internalError" };
+    }
     await finishAttempt(videoId, attempt, result, new Date());
     console.info(
       `[songs-api] ${videoId} attempt ${attempt}: ${result.ok ? "pendingTranslation" : `failed ${result.reason}`}`,

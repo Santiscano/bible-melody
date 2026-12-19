@@ -6,8 +6,8 @@ import { GET } from "@/app/api/songs/[id]/route";
 import { POST } from "@/app/api/songs/route";
 import { getDb } from "@/server/db/client";
 import { markIngestionPublished } from "@/server/repositories/song-ingestions";
-import { findSong, publishSong } from "@/server/repositories/songs";
-import { buildSong, pullSong } from "../../scripts/content/lib/songs";
+import { findSong } from "@/server/repositories/songs";
+import { buildSong, publishSongFiles, pullSong } from "../../scripts/content/lib/songs";
 import { setupTestDb } from "../helpers/db";
 import {
   LYRICS,
@@ -96,8 +96,7 @@ describe("S-034 AC10 translation in session completes the song", () => {
     // a repeated chorus line shares one translation
     expect(built.lines[0].textEs).toBe(built.lines[3].textEs);
 
-    await publishSong(built);
-    await markIngestionPublished(VIDEO);
+    await publishSongFiles(VIDEO, { dir }); // what `song-publish` runs
 
     expect(await statusOf()).toBe("published");
     const page = await findSong(VIDEO);
@@ -110,10 +109,21 @@ describe("S-034 AC10 translation in session completes the song", () => {
   it("AC10 publishing twice is harmless (markIngestionPublished is idempotent)", async () => {
     await pending();
     await writeTranslation();
-    await publishSong(await buildSong(VIDEO, { dir }));
-    await markIngestionPublished(VIDEO);
-    await markIngestionPublished(VIDEO);
+    await publishSongFiles(VIDEO, { dir });
+    await publishSongFiles(VIDEO, { dir });
     expect(await statusOf()).toBe("published");
+  });
+  it("AC10 a failed or in-flight ingestion record is left alone by markIngestionPublished", async () => {
+    const col = (await getDb()).collection("song_ingestions");
+    const base = { lrclibId: 1, createdAt: new Date(), updatedAt: new Date(), attempt: 1 };
+    await col.insertMany([
+      { _id: "failedFailed1", status: "failed", reason: "lyricsNotFound", ...base },
+      { _id: "ingestedIng1", status: "ingested", ...base },
+    ] as never);
+    await markIngestionPublished("failedFailed1");
+    await markIngestionPublished("ingestedIng1");
+    expect((await col.findOne({ _id: "failedFailed1" as never }))!.status).toBe("failed");
+    expect((await col.findOne({ _id: "ingestedIng1" as never }))!.status).toBe("ingested");
   });
   it.each([
     ["a missing line", (v: Verse[]) => v.slice(1)],

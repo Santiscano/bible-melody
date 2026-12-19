@@ -4,7 +4,12 @@ import { z } from "zod";
 import { parseYouTubeId } from "../../../src/lib/youtube";
 import { PhrasePair, Song } from "../../../src/schemas/content";
 import { SongSource } from "../../../src/schemas/songs";
-import { findPendingSource } from "../../../src/server/repositories/song-ingestions";
+import { ensureIndexes } from "../../../src/server/db/indexes";
+import {
+  findPendingSource,
+  markIngestionPublished,
+} from "../../../src/server/repositories/song-ingestions";
+import { publishSong } from "../../../src/server/repositories/songs";
 import { fetchSongSource } from "../../../src/server/services/songs/sources";
 import { problemsOf } from "./translate";
 
@@ -134,4 +139,20 @@ export async function ingestSongToFile(
   console.log(
     `${source.lrclib.artistName} - ${source.lrclib.trackName}: ${source.lines.length} lines (${videoId})`,
   );
+}
+
+/**
+ * The whole `song-publish` step: build and check the song from its files, make sure the
+ * indexes exist, write it to `songs`, then close the API ingestion record (a no-op for songs
+ * that never came through the API). Returns the published song.
+ */
+export async function publishSongFiles(
+  videoId: string,
+  options: { dir?: string } = {},
+): Promise<Song> {
+  const song = await buildSong(videoId, options);
+  await ensureIndexes();
+  await publishSong(song);
+  await markIngestionPublished(videoId);
+  return song;
 }

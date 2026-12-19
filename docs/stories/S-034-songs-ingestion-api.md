@@ -2,7 +2,7 @@
 id: S-034
 title: "Songs ingestion API: add a song with one authenticated request"
 type: feature
-status: in-progress
+status: in-review
 size: L
 epic: Songs
 depends_on: [S-011]
@@ -310,8 +310,25 @@ Conditions the implementation must keep:
 
 Blockers for a public release (unchanged): licensed lyrics, permission for translations, real auth, YouTube Terms link and a privacy policy, 30-day refresh of stored YouTube data. No permission email is needed for this story.
 
+### Implementation check — 2026-12-19 (licensing-guardian)
+Verdict: **CHANGES_REQUESTED** (A2, A3). Terms re-read: https://lrclib.net/docs.md (checked 2026-12-19): User-Agent must carry "your application's name, version, and a link to its homepage or project page, or an email address"; clients "must honor `Retry-After`" (wait at least that long, add jitter; ignoring it "may result in a temporary ban").
+
+| Cond. | Result | Evidence |
+| ----- | ------ | -------- |
+| A1 serial LRCLIB | PASS | `src/server/services/songs/sources.ts:28-35,62` process-wide queue, survives failures; CLI shares `fetchSongSource` |
+| A2 Retry-After | CHANGES_REQUESTED | `sources.ts:68-70` fails on 429/503 without retry, but the `Retry-After` deadline is not kept: a new POST or `song-ingest` inside the window calls LRCLIB again. Keep a process-wide not-before time (Retry-After + up to 30% jitter; short default on 503 without header) in the queue and return `lyricsUnavailable` without a call until then; add a test-reset export and a test (second call in window = 0 LRCLIB calls). `docs/architecture.md:48` overstates current behavior |
+| A3 User-Agent | CHANGES_REQUESTED | `sources.ts:8` `bible-melody/0.1 (open-source learning app)` has no homepage link or email, which LRCLIB requires. Owner supplies a repository/project URL → `bible-melody/0.1 (+<URL>)`; never a personal email/name; extend test `tests/unit/song-sources.test.ts:100` |
+| A4 one GET /api/get/{id} | PASS | `sources.ts:61`; dedupe/restart `ingestion.ts:51-59` |
+| A5 YouTube fields | PASS | `sources.ts:83-88`: id, url, title, channelTitle (as S-011, needed for attribution), fetchedAt |
+| A6 token | PASS in code; owner action open | `src/server/auth/api-token.ts:14-27` env-only, header-only, SHA-256 + timingSafeEqual, fail closed, no value logged. `.env.example` still lacks `SONGS_API_TOKEN=` (owner) |
+| A7 no lyrics out | PASS | `src/app/api/songs/route.ts:26-27,34`, `[id]/route.ts:15`, `ingestion.ts:79,84-88`, `song-ingestions.ts:6`; fixtures `tests/fixtures/songs/*` invented |
+| A8 private | PASS | `package.json:7,9` bind to 127.0.0.1; no tunnel/deploy |
+| Attribution | Unchanged | `src/i18n/es.ts:72` |
+
+Private v1 and public-release verdicts of the table above are unchanged. Re-check A2 and A3 after the fixes.
+
 ## Test map
-Status updated by T5 (2026-12-19) after a full run: 357/358 vitest tests pass. PASS = test green. Names start with the AC id.
+Status updated by QA (2026-12-19) after a full run: 358/359 vitest tests pass; e2e 15 passed, 1 skipped (live). PASS = test green. Names start with the AC id.
 
 | AC | Test (file :: describe) | Status |
 |----|-------------------------|--------|
@@ -323,7 +340,7 @@ Status updated by T5 (2026-12-19) after a full run: 357/358 vitest tests pass. P
 | AC6 | tests/integration/songs-api.test.ts :: AC6 no duplicates (sequential, Promise.all, published, still ingesting) | PASS |
 | AC7 | tests/integration/songs-api.test.ts :: AC7 (404/null/500/429/network/timeout, retry, stale interrupted, stale worker, serial LRCLIB); tests/unit/song-sources.test.ts :: AC7 | PASS |
 | AC8 | tests/integration/songs-api.test.ts :: AC8; tests/unit/song-sources.test.ts :: AC8 | PASS |
-| AC9 | tests/integration/songs-hidden.test.ts :: AC9 (RED: needs the API to create pending/failed records); tests/e2e/songs.spec.ts :: "AC9 a song waiting for its translation..." (seed in tests/e2e/server.ts) | PASS (integration); e2e PASS (`pnpm e2e` run, webpack build) |
+| AC9 | tests/integration/songs-hidden.test.ts :: AC9 (RED: needs the API to create pending/failed records); tests/e2e/songs.spec.ts :: "AC9 a song waiting for its translation..." (seed in tests/e2e/server.ts) | PASS (integration); e2e PASS (`pnpm e2e`, Turbopack build, 2026-12-19) |
 | AC10 | tests/integration/song-publish.test.ts :: AC10 translation in session completes the song | PASS |
 | AC11 | tests/integration/song-ingest-parity.test.ts :: AC11 (script = golden, API = golden, script = API, CLI printed lines added by T5); tests/unit/song-sources.test.ts :: AC11; tests/unit/lrc-domain.test.ts :: AC11. Golden: tests/fixtures/songs/golden-source.json captured from the pre-refactor song-ingest | PASS |
 | AC12 | tests/integration/songs-api.test.ts :: AC12 (console spies over every scenario); tests/unit/api-token.test.ts :: AC12; tests/unit/repo-hygiene.test.ts :: AC12 (.env.example) | PASS except repo-hygiene `.env.example` (FAIL: owner must add `SONGS_API_TOKEN=`) |
@@ -362,7 +379,7 @@ Status updated by T5 (2026-12-19) after a full run: 357/358 vitest tests pass. P
 - How to verify: `corepack pnpm exec vitest run tests/integration/song-publish.test.ts` (10 passing).
 - Open: `.env.example` `SONGS_API_TOKEN=` still to be added by the owner.
 
-### qa-engineer (T5) � 2026-12-19
+### qa-engineer (T5) — 2026-12-19
 - Ran in the worktree: `typecheck` PASS; `lint` PASS; `vitest run` 357 passed, 1 failed (`tests/unit/repo-hygiene.test.ts` "AC12 .env.example names SONGS_API_TOKEN with no value": owner must add `SONGS_API_TOKEN=`); e2e: see `## QA`.
 - Changed: added "AC11 song-ingest prints the same two summary lines as before" to `tests/integration/song-ingest-parity.test.ts` (4 tests there now). Test map filled.
 - Log privacy (AC12): the only console calls in the API code are `[songs-api] <videoId> attempt <n>: <ErrorName>`, `[songs-api] POST|GET failed: <ErrorName>`, and the token warning without its value (`ingestion.ts:79,84,88`, `route.ts:34`, `[id]/route.ts:15`, `api-token.ts:18`); none logs a message, body, line or token. The AC12 integration test spies on console across every scenario.
@@ -372,12 +389,60 @@ Status updated by T5 (2026-12-19) after a full run: 357/358 vitest tests pass. P
 - Fixed a TS18046 typecheck error in the T5 parity test (typed `golden`).
 - Open for owner: add `SONGS_API_TOKEN=` (no value) to `.env.example` (harness denies agent access to `.env.*`).
 
+### Decision — CLI behavior of the shared ingest path (review finding 6)
+Accepted by the review loop, 2026-12-19. `song-ingest` now goes through `fetchSongSource`, the same path as the API (AC11 asks for one fetch path). Two deliberate differences from the old CLI: (1) lyrics that parse to zero lines fail as `lyricsNotFound` instead of writing an empty `source.json`; (2) failure messages read `Song not ingested: <why> (<reason>)`. Success output and `source.json` are unchanged (golden test). AC11's "same output as before" therefore means the success output.
+
+### backend-dev (fix loop 1) - 2026-12-19
+- Review finding 2 / licensing A2: `src/server/services/songs/sources.ts` keeps a process-wide not-before deadline (`globalThis.__lrclibNotBefore`) next to the LRCLIB queue. On 429/503 it is set to now + `Retry-After` (seconds or HTTP date, 60 s default) + up to 30% jitter; inside the window the queue task returns `lyricsUnavailable` with zero LRCLIB calls. `fetchSongSource` takes an optional `random` for tests; `resetLrclibBackoffForTests()` is the test-only reset (called in `beforeEach` of `tests/unit/song-sources.test.ts` and `tests/integration/songs-api.test.ts`). `docs/architecture.md` line 48 now says exactly this. The deadline is per process and lost on restart.
+- Finding 3: new `publishSongFiles(videoId, { dir })` in `scripts/content/lib/songs.ts` (build, `ensureIndexes`, `publishSong`, `markIngestionPublished`); `song-publish` in `cli.ts` and `tests/integration/song-publish.test.ts` both call it.
+- Finding 4: `markIngestionPublished` only matches `pendingTranslation` or `published` records (still idempotent); new test keeps `failed` and `ingested` records untouched.
+- Finding 5: `runIngestion` runs entirely inside one `try`; new `tests/unit/song-ingestion-errors.test.ts` (a DB error does not reject and logs only the error name).
+- Finding 6: recorded as a decision above, no code change.
+- Finding 7: `it.each` tuples in `tests/integration/songs-api.test.ts` (AC7) are now `[name, reason, override]`.
+- Not touched: finding 1 / A3 (`LRCLIB_USER_AGENT` unchanged, waits for the owner's decision).
+
 ## Review
-(code-reviewer)
+(code-reviewer, 2026-12-19) Diff `main...HEAD` (5 commits, 33 files) plus the uncommitted status edits.
+
+**Verdict: CHANGES_REQUESTED** (one `major`; everything else is `minor`/`nit`).
+
+Verified by the reviewer in the worktree: `pnpm typecheck` PASS, `pnpm lint` PASS, the 10 S-034 related Vitest files 151 passed / 1 failed (only `repo-hygiene` AC12 `.env.example`, the known owner item, not counted as a code defect). e2e not re-run by the reviewer; `## QA` reports 15 passed, 1 skipped (live) on a Turbopack build.
+
+What holds (checked against the ACs, Plan and ADR-0010):
+- Auth (AC4, A6): `isAuthorized` runs first in both handlers, before `request.json()`, `params` or any DB call; fails closed when the env token is unset, empty or < 32 chars; SHA-256 digests + `timingSafeEqual` (constant time whatever the length sent); header only, query string refused; the warning never prints the value. Same 401 body for existing and unknown ids.
+- Dedup and retry (AC6, AC7): unique `_id` = video id; `insertOne` then an atomic `findOneAndUpdate` CAS on `failed` or stale `ingested` with `$inc attempt`; `findRunningRequest` and `finishAttempt` are both guarded by `{_id, attempt, status: "ingested"}`, so a late worker cannot overwrite a newer attempt. Concurrent POSTs give one 202 + one 200 (tested with `Promise.all`).
+- `after()` (Next 16.5 docs `functions/after.md`): allowed in Route Handlers, best-effort; stale `ingested` > 5 min reads as `failed/interrupted` and is retryable. No `runtime` export (Cache Components).
+- AC9 is structural: learner code never reads `song_ingestions`; integration + e2e seed prove it.
+- AC12 / A7: every failure is mapped to a reason code; logs carry only video id, attempt and `error.name`; the 422 answer lists field names only; console spies cover every scenario. Fixtures in `tests/fixtures/songs/` are invented lyrics.
+- A1: process-wide serial queue on `globalThis`, survives a rejected task, timeout starts inside the task. A4: one `GET /api/get/{id}` per attempt. SSRF: outbound URLs are built only from a validated 11-char id and a positive integer.
+- AC10: `song-publish` writes `songs` first, then `markIngestionPublished` (status precedence makes `songs` win; idempotent; `source` unset). AC11: golden captured before the refactor; script = golden = API.
+- MongoDB: every query is by `_id` (no new index needed), projections used, no binaries or raw payloads; storage impact noted.
+
+Findings:
+
+1. **major** — `src/server/services/songs/sources.ts:8`. Licensing condition **A3** ("must keep") is not met: the LRCLIB User-Agent is `bible-melody/0.1 (open-source learning app)`, without the project's homepage (repository URL) that A3 requires. Golden rule 7: the licensing verdict must be respected. The T2 handoff left it as a "pending owner decision", but A3 already decides it and the repository URL is not a personal email or name. Fix: `bible-melody/0.1 (+https://github.com/Santiscano/bible-melody)` (or read name/version from `package.json`), and tighten the A3 test in `tests/unit/song-sources.test.ts` to require the `+https://` homepage. If the owner does not want the URL sent, `licensing-guardian` must amend A3 in `## Licensing` before merge; the code must not silently differ from the verdict.
+
+2. **minor** — `src/server/services/songs/sources.ts:68-70` and `docs/architecture.md:48`. A2 says "do not retry before that time". The code fails the song after one call (no retry loop, as the approved T2 task says), but it does not remember the `Retry-After` deadline, so an owner re-POST seconds later sends another LRCLIB request inside the window. The architecture doc says "`Retry-After` honoured", which overstates it. Fix (small): on 429/503 store `Date.now() + Retry-After` (seconds or HTTP date; default e.g. 60 s) next to `__lrclibQueue` and return `lyricsUnavailable` without calling LRCLIB until then; add one unit test. Or, at minimum, reword the doc line to "no retry loop; the owner retries after the `Retry-After` time".
+
+3. **minor** — `tests/integration/song-publish.test.ts:99-100` vs `scripts/content/cli.ts:305-309`. The AC10 publish test re-implements the CLI step (`publishSong` + `markIngestionPublished`) instead of running what `song-publish` runs, so removing `markIngestionPublished` from `cli.ts` would not fail any test. Fix: move the step into `scripts/content/lib/songs.ts` (for example `publishSongFiles(videoId, { dir })` = build, `ensureIndexes`, `publishSong`, `markIngestionPublished`), call it from `cli.ts` and from the test.
+
+4. **nit** — `src/server/repositories/song-ingestions.ts:140-146`. `markIngestionPublished` updates any status (also `failed` or an in-flight `ingested`). Harmless today because `songs` wins and `finishAttempt` is guarded, but filter `{ _id, status: { $in: ["pendingTranslation", "published"] } }` would keep the state machine honest; a file-only publish over a `failed` record would then leave it `failed` (status still reads `published` from `songs`).
+
+5. **nit** — `src/server/services/songs/ingestion.ts:64`. `findRunningRequest` is outside the `try`, so a DB error rejects the `after()` callback and Next logs the full error object, unlike the name-only policy elsewhere. No lyrics are in that query, so not a leak; wrap the whole body for consistency.
+
+6. **nit** — `scripts/content/lib/songs.ts:289` (CLI behavior). `song-ingest` failure messages changed and zero-line lyrics now fail as `lyricsNotFound`; success output is identical (pinned). AC11 says "same output as before"; record this accepted deviation under a `## Decisions` note (it is only in the T2 handoff now).
+
+7. **nit** — `tests/integration/songs-api.test.ts:341`. The `it.each` title `"AC7 %s ends failed/%s ..."` prints the override object as the second `%s` (`failed/{ lrclib: [Function] }`). Reorder the tuple to `[name, reason, override]` so the second `%s` is the reason.
+
+
+Not counted (known owner item): `.env.example` lacks `SONGS_API_TOKEN=`; `repo-hygiene` AC12 stays red until the owner adds it.
+
+Re-review scope after fixes: finding 1 (and 2/3 if taken); no full re-review needed.
 
 ## QA
-Verdict (T5, partial, not final): **BLOCKED on two environment items; no AC failure found.**
-- typecheck PASS, lint PASS, vitest 357/358.
-- Open 1: `.env.example` lacks `SONGS_API_TOKEN=` (owner action; harness denies `.env.*`).
-- Open 2: `pnpm e2e` cannot build with Turbopack in this worktree (node_modules is a junction: "Could not find the Next.js package"). Ran `next build --webpack` then `playwright test`: 9 passed, 1 skipped (live), 6 failed. The 6 failures are layout/hydration tests in learn, navigation and songs specs; the webpack CSS has no Tailwind utilities (`.min-h-11`, `.items-center` absent), so they fail in this build, not for any S-034 change (no UI file changed). The S-034 e2e test "AC9 a song waiting for its translation is not listed and has no page" PASSED. Re-run `pnpm e2e` in the main checkout layout (or after merge) to confirm the 6.
+Verdict (final QA run, 2026-12-19): **BLOCKED on one owner action; no AC failure found.** Every AC is proven by a passing test except the AC12 `.env.example` line, which an agent cannot add.
+- `pnpm typecheck` PASS (no errors). `pnpm lint` PASS (no output).
+- `pnpm test` 358 passed, 1 failed (26 files, 25 pass). Failing: `tests/unit/repo-hygiene.test.ts` "AC12 .env.example names SONGS_API_TOKEN with no value". Fix: owner adds the line `SONGS_API_TOKEN=` (no value) to `.env.example`; agents are denied `.env.*`.
+- `pnpm e2e` (own node_modules, Turbopack `next build`): 15 passed, 1 skipped (`@live` audio-remote, opt-in). This includes the 6 specs that failed earlier because of the junction (learn, navigation, songs), so they were environmental, and "AC9 a song waiting for its translation is not listed and has no page". The e2e server uses mongodb-memory-server (`tests/e2e/server.ts` sets MONGODB_URI before `next start`), so Atlas is not reached.
 - Live smoke with the owner's token: not run.
+- To turn PASS: add `SONGS_API_TOKEN=` to `.env.example` and rerun `corepack pnpm test`.

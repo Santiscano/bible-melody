@@ -259,22 +259,22 @@ at S-018 if the gate ever lets someone else in.
 (licensing-guardian)
 
 ## Test map
-Status: RED = fails because the module/page/behavior is missing (T1, 2026-12-19). Names start with `ACn`.
+Status (T4, 2026-12-19): PASS = green in the full run; names start with `ACn`.
 
 | AC | Test (file :: name prefix) | Status |
 |----|----------------------------|--------|
-| AC1 | `tests/integration/songs-browser.test.ts :: S-038 AC1 add a song` (creates once, parity with `POST /api/songs`, action redirect + `after`, no token) | RED |
-| AC1 | `tests/component/add-song-form.test.tsx :: AC1` (labelled fields, "Buscando la letra…" while pending, no reload) ; `tests/component/songs-add-pages.test.tsx :: AC1` | RED |
-| AC1 | `tests/e2e/songs-add.spec.ts :: AC1 AC3 a learner adds a song…` (same document, "Esperando la traducción"); `tests/component/sidebar.test.tsx :: S-038 sidebar link` | RED |
-| AC2 | `tests/unit/songs-add-form.test.ts :: AC2`, `songs-browser.test.ts :: AC2`, `add-song-form.test.tsx :: AC2`, e2e `AC2 the optional title…` | RED |
-| AC3 | `tests/unit/song-progress.test.ts :: AC3`, `tests/component/song-progress.test.tsx :: AC3` (one step, link, polling 3 s, 10 min cap), `songs-browser.test.ts :: AC3` (add → translating → published, codes only) | RED |
-| AC4 | `tests/unit/lrclib-id.test.ts`, `songs-add-form.test.ts :: AC4`, `songs-browser.test.ts :: AC4` (no record, no fetch), `add-song-form.test.tsx :: AC4` (aria, focus, kept values), e2e `AC4 an invalid form…` | RED |
-| AC5 | `song-progress.test.ts :: AC5`, `song-progress.test.tsx :: AC5`, `songs-browser.test.ts :: AC5` (retry restarts with stored request, incl. interrupted), e2e `AC5 …` (x3) | RED |
-| AC6 | `song-progress.test.ts :: AC6`, `song-progress.test.tsx :: AC6` (reasons, retryAfter, one click, no loop), `songs-browser.test.ts :: AC6`, e2e `AC6 a song waiting…` | RED |
-| AC7 | `songs-browser.test.ts :: AC7`, `songs-add-pages.test.tsx :: AC7`, `song-progress.test.tsx :: AC7`, e2e `AC7 …` (x2) | RED |
-| AC8 | `songs-add-pages.test.tsx :: AC8`, e2e `AC8 …` (x2) | RED |
-| AC9 | `songs-browser.test.ts :: AC9` (results and logs), `repo-hygiene.test.ts :: AC9` (client files read no env), e2e `afterEach` (every response body + page HTML) and `AC9 no request left the app…` | RED |
-| AC10 | `tests/unit/songs-add-gate.test.ts`, `songs-browser.test.ts :: AC10` (actions disabled, no record, no fetch), `songs-add-pages.test.tsx :: AC10` (page shows only the message), `repo-hygiene.test.ts :: AC10 .env.example` (red until the owner does T5) | RED |
+| AC1 | `tests/integration/songs-browser.test.ts :: S-038 AC1 add a song` (creates once, parity with `POST /api/songs`, action redirect + `after`, no token) | PASS |
+| AC1 | `tests/component/add-song-form.test.tsx :: AC1` (labelled fields, "Buscando la letra…" while pending, no reload) ; `tests/component/songs-add-pages.test.tsx :: AC1` | PASS |
+| AC1 | `tests/e2e/songs-add.spec.ts :: AC1 AC3 a learner adds a song…` (same document, "Esperando la traducción"); `tests/component/sidebar.test.tsx :: S-038 sidebar link` | PASS |
+| AC2 | `tests/unit/songs-add-form.test.ts :: AC2`, `songs-browser.test.ts :: AC2`, `add-song-form.test.tsx :: AC2`, e2e `AC2 the optional title…` | PASS |
+| AC3 | `tests/unit/song-progress.test.ts :: AC3`, `tests/component/song-progress.test.tsx :: AC3` (one step, link, polling 3 s, 10 min cap), `songs-browser.test.ts :: AC3` (add → translating → published, codes only) | PASS |
+| AC4 | `tests/unit/lrclib-id.test.ts`, `songs-add-form.test.ts :: AC4`, `songs-browser.test.ts :: AC4` (no record, no fetch), `add-song-form.test.tsx :: AC4` (aria, focus, kept values), e2e `AC4 an invalid form…` | PASS |
+| AC5 | `song-progress.test.ts :: AC5`, `song-progress.test.tsx :: AC5`, `songs-browser.test.ts :: AC5` (retry restarts with stored request, incl. interrupted), e2e `AC5 …` (x3) | PASS |
+| AC6 | `song-progress.test.ts :: AC6`, `song-progress.test.tsx :: AC6` (reasons, retryAfter, one click, no loop), `songs-browser.test.ts :: AC6`, e2e `AC6 a song waiting…` | PASS |
+| AC7 | `songs-browser.test.ts :: AC7`, `songs-add-pages.test.tsx :: AC7`, `song-progress.test.tsx :: AC7`, e2e `AC7 …` (x2) | PASS |
+| AC8 | `songs-add-pages.test.tsx :: AC8`, e2e `AC8 …` (x2) | PASS |
+| AC9 | `songs-browser.test.ts :: AC9` (results and logs), `repo-hygiene.test.ts :: AC9` (client files read no env), e2e `afterEach` (every response body + page HTML) and `AC9 no request left the app…` | PASS |
+| AC10 | `tests/unit/songs-add-gate.test.ts`, `songs-browser.test.ts :: AC10` (actions disabled, no record, no fetch), `songs-add-pages.test.tsx :: AC10` (page shows only the message), `repo-hygiene.test.ts :: AC10 .env.example` (red until the owner does T5) | PASS (behavior) ; `.env.example` test FAIL until owner T5 |
 
 ## Owner decisions (Gate 1, 2026-12-19)
 - Approved as drafted. Open questions go to `architect` in /plan-story.
@@ -327,7 +327,63 @@ Done: gate `isSongsAddEnabled`, `parseLrclibId`, `VideoId`/`AddSongForm`/`toAddS
 - Checks (Node 24): vitest 791/792 (only `AC10 .env.example names SONGS_ADD_FROM_BROWSER`, owner task T5); tsc clean; eslint 0 errors (2 pre-existing warnings); `next build` ok; Playwright 29 passed, 1 skipped (`@live`); network log: 0 external pass-through.
 
 ## Review
-(code-reviewer)
+(code-reviewer, 2026-12-19) Diff `main...HEAD` (5 commits). Checks run (Node 24): S-038 vitest files 247/248
+(only `repo-hygiene AC10 .env.example`, owner task T5); `tsc --noEmit` clean; eslint on `src tests` clean.
+`next build`/e2e not run (qa-engineer runs them).
+
+**Verdict: CHANGES_REQUESTED** (one major finding).
+
+1. **major** — `src/server/services/songs/progress.ts:37` (`if (translatorConfigured && !reason) return { step: "translating" }`).
+   A `pendingTranslation` song with a translator configured, no `translation` sub-document and nothing running
+   (ingested before Gemini was configured, or `runAutoTranslation` threw before `claimTranslation`,
+   `auto-translation.ts:120`) shows "Traduciendo al español…" indefinitely: it polls 10 min, then only offers
+   "Actualizar", and never offers "Reintentar traducción". This breaks AC6 ("otherwise it offers Reintentar
+   traducción") and AC3 (the step shown must be true), and it is reachable through AC7 (re-sending such a video).
+   `answer.translating` already marks running work. Fix: return `{ step: "waiting", songId, translatorConfigured: true }`
+   here (the unused `es.songsAdd.waitingReasons.generic` copy then fits); a click is safe because `claimTranslation`
+   is atomic. Update `tests/unit/song-progress.test.ts:23` and add a component or integration case (pending, no
+   translation, translator on → button enabled). Plan §3 allowed the old mapping, so record the deviation.
+2. **minor** — `src/components/songs/SongProgressView.tsx:60,98`. If a `retryAfter` comes in that is already past
+   but later than the `now` captured at mount, `wait <= 0` returns without updating `now`, so `retryBlocked` stays
+   true until remount. Fix: call `setNow(Date.now())` in that branch, or compare against `Date.now()` at render.
+3. **minor** — `src/server/services/songs/browser.ts:76`. `retrySong` restarts `failed/lyricsNotFound` although
+   `canRetry` is false for it; a direct POST spends one LRCLIB call to get the same answer (`POST /api/songs` does
+   the same today, so it is not a security hole). Return `notAllowed` for `lyricsNotFound` to match the UI rule.
+4. **nit** — `src/server/services/songs/progress.ts:13,15`: the `now` parameter is unused (`void now`). Drop it or use it.
+5. **nit** — `src/server/services/songs/browser.ts:49`: `values` sends back raw, untrimmed strings of any length.
+   Cap them at the 500-character form limit.
+
+Orchestrator test fixes checked: none weakens an assertion. The 200/200 case now asserts success directly; AC6
+moves the clock past the S-035 503 wait, and the preceding test still covers the "too early" path; the e2e filter
+drops only `127.0.0.1` and `localhost`, so external hosts are still counted.
+
+### Security
+- Gate: `isSongsAddEnabled()` runs first in `addSongFromForm`, `retrySong` and `retrySongTranslation` (all three
+  actions go through them). It checks exactly `=== "yes"` and reads the value on every call. Both pages skip the form
+  and `getSongProgress` when the flag is off. The gate fails closed.
+- No secret on this path: the token is never read, logs carry `error.name` only, and results and props hold codes
+  and ids only. Client files read no env (hygiene test). No lyric or Spanish text appears before `published`.
+- Input: YouTube links are checked by `AddSongInput`/`parseYouTubeId`. An LRCLIB link is parsed locally (https,
+  host allow-list, no userinfo or port, exact path, 1..2^31-1) and never fetched. The 500/200-character limits and
+  the ±10000 offset apply. Action ids are coerced with `String()` and checked by `VideoId` before any DB use (no
+  operator injection).
+- Route handlers are unchanged. Retries: `startIngestion`/`restartIngestion` and `claimTranslation` are atomic, the
+  UI ignores double clicks, and the translator gate (S-035 waits) is checked before claiming. There is no automatic
+  retry loop.
 
 ## QA
-(qa-engineer)
+(qa-engineer, T4, 2026-12-19, HEAD 319daf6, Node 24)
+
+- `vitest run`: 791 passed, 1 failed (792, 44 files). The one failure is `repo-hygiene.test.ts` "AC10 .env.example names SONGS_ADD_FROM_BROWSER" (owner task T5, expected).
+- `next typegen` + `tsc --noEmit`: clean.
+- `eslint .`: 0 errors, 2 warnings (pre-existing, `scripts/content/cli.ts`).
+- `next build`: OK (`/songs/new` and `/songs/new/[id]` listed).
+- Playwright: 29 passed, 1 skipped (`@live`).
+- Network log (`%TEMP%\bible-melody-e2e-network.jsonl`, 17 entries): 10 fixture answers (youtube oembed, lrclib), 7 loopback `127.0.0.1` pass-through (Next's own RSC fetches); 0 pass-through to youtube.com, lrclib.net, googleapis.com.
+- Test fixes in 16284bc reviewed: the 200/200 case still asserts the input is valid (`.ok` true); the 61 s clock move matches the S-035 60 s 503 wait and the retry assertions are unchanged (published assertion now uses the same instant); the e2e network helper only drops loopback, external hosts are still counted and asserted empty. No assertion weakened.
+- AC coverage: AC1-AC9 proven at the levels the Plan states. AC10 behavior (gate, actions disabled, page shows only the message) is proven; its `.env.example` part is red until T5. AC10 is not covered in e2e (server runs with flag on), as the Plan states.
+
+**Verdict: PASS**, with one open owner item: add `SONGS_ADD_FROM_BROWSER=` to `.env.example` (T5) to turn the last test green. Not a code defect.
+
+### qa-engineer (T4) — 2026-12-19
+Full run done on HEAD 319daf6; verdict PASS (see `## QA`). Test map statuses filled. Only red test: `.env.example` name check, owner T5. No scratch left in the worktree; outside it only `%TEMP%\bible-melody-e2e-network.jsonl`.

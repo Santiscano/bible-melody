@@ -175,17 +175,35 @@ while the `rate_limits` document stays.
 **Yes, light:** `licensing-guardian` confirms A2 is met across processes (T4). No new source or terms.
 
 ## Licensing
-(licensing-guardian)
+(licensing-guardian, 2026-12-19. Light re-check of S-034 A2; code and tests read only, branch commit 884b5b7.)
+
+Verdict: **PASS with conditions.** No new source and no new terms. LRCLIB terms not re-researched: nothing in
+the code contradicts the S-034 record (https://lrclib.net/docs.md, checked 2026-12-19: clients "must honor
+`Retry-After`", wait at least that long, jitter up to 30%, ignoring it "may result in a temporary ban").
+
+| Item | Source | Terms link (checked) | Conditions | Private v1 | Public release |
+|------|--------|----------------------|------------|------------|----------------|
+| Synced lyrics (A2 across processes) | LRCLIB | https://lrclib.net/docs.md (2026-12-19, per S-034) | Honor `Retry-After` in every process; lyrics stored privately only (unchanged) | OK | Unchanged from S-034 (lyrics stay private; this story removes the A2 "batch/automated" blocker while Atlas is reachable) |
+
+Evidence:
+- Shared, never shortened: deadline kept in MongoDB `rate_limits` `{ _id: "lrclib:notBefore", until }`, written with `$max` upsert and one retry on duplicate key (`src/server/repositories/rate-limits.ts:23-33`). Effective wait = `max(memory, stored)` read before every LRCLIB call, inside the queue (`src/server/services/songs/sources.ts:116-123`). A 429/503 raises memory then awaits the store write before the task ends (`sources.ts:129-136`); jitter only lengthens the wait (`sources.ts:72-77`).
+- Both entry points use it: the API calls `fetchSongSource` with no `deadlines` override, so the Mongo store is the default (`src/server/services/songs/ingestion.ts:59-61`, `sources.ts:92`); the CLI passes `options.deadlines`, undefined outside tests (`scripts/content/lib/songs.ts:103-107`). Tests: `tests/integration/lrclib-deadline.test.ts:126-156` (AC2 both directions, 0 LRCLIB calls), `:90-104` (new process), `:246-270` (AC6 never earlier, races).
+- CLI message rounds up, never "0 s", so it never advises retrying early (`scripts/content/lib/songs.ts:80-88`, `:108-111`).
+- No lyrics or request data stored or logged: stored document holds only `_id` and `until` (`rate-limits.ts:26`; test `lrclib-deadline.test.ts:271`); the two new log lines carry only the error class name (`sources.ts:81`, `:120`, `:134`).
+
+Conditions (not blockers for merge):
+1. Cross-process protection holds only while Atlas is reachable. If the store is unreadable, the process falls back to its own memory (AC5 rule, ADR-0012), so one request could go out inside another process's window. Accepted for single-owner v1; before any automated/batch ingestion on the public release, keep Atlas reachable or revisit.
+2. The one-request-at-a-time queue (A1) is still per process: the CLI and the dev server running at the same moment may send two concurrent requests. Out of scope here; keep manual, one-at-a-time use until a follow-up covers it.
 
 ## Test map
 | AC | Test | Status |
 |----|------|--------|
-| AC1 | tests/integration/lrclib-deadline.test.ts::"AC1 a 429 with Retry-After is stored; after a restart no LRCLIB call goes out", "AC1 a 503 without Retry-After stores the 60 s default", "AC1 through the API the song ends failed/lyricsUnavailable with zero LRCLIB calls"; tests/unit/song-sources.test.ts::"AC1 a stored future deadline blocks the call even with empty memory", "AC1 a 429 writes the deadline (with its jitter) to the store" | RED |
-| AC2 | tests/integration/lrclib-deadline.test.ts::"AC2 set by the API, the CLI honors it...", "AC2 set by the CLI, the API honors it..." | RED |
-| AC3 | tests/unit/song-wait-format.test.ts::"AC3 formatWait" (table); tests/integration/lrclib-deadline.test.ts::"AC3 the refusal names the time left..." | RED |
-| AC4 | tests/integration/lrclib-deadline.test.ts::"AC4 ..." (3 tests); tests/unit/song-sources.test.ts::"AC4 a stored deadline in the past does not block" | RED (integration) / green (unit, passes already) |
-| AC5 | tests/unit/song-sources.test.ts::"AC5 ..." (4 tests); tests/integration/lrclib-deadline.test.ts::"AC5 ..." (4 tests) | RED |
-| AC6 | tests/integration/lrclib-deadline.test.ts::"AC6 ..." (5 tests) | RED |
+| AC1 | tests/integration/lrclib-deadline.test.ts::"AC1 a 429 with Retry-After is stored; after a restart no LRCLIB call goes out", "AC1 a 503 without Retry-After stores the 60 s default", "AC1 through the API the song ends failed/lyricsUnavailable with zero LRCLIB calls"; tests/unit/song-sources.test.ts::"AC1 a stored future deadline blocks the call even with empty memory", "AC1 a 429 writes the deadline (with its jitter) to the store" | PASS |
+| AC2 | tests/integration/lrclib-deadline.test.ts::"AC2 set by the API, the CLI honors it...", "AC2 set by the CLI, the API honors it..." | PASS |
+| AC3 | tests/unit/song-wait-format.test.ts::"AC3 formatWait" (table); tests/integration/lrclib-deadline.test.ts::"AC3 the refusal names the time left..." | PASS |
+| AC4 | tests/integration/lrclib-deadline.test.ts::"AC4 ..." (3 tests); tests/unit/song-sources.test.ts::"AC4 a stored deadline in the past does not block" | PASS |
+| AC5 | tests/unit/song-sources.test.ts::"AC5 ..." (4 tests); tests/integration/lrclib-deadline.test.ts::"AC5 ..." (4 tests) | PASS |
+| AC6 | tests/integration/lrclib-deadline.test.ts::"AC6 ..." (5 tests) | PASS |
 
 ## Owner decisions (Gate 1, 2026-12-19)
 - Approved. Ships before S-036 (which adds a new LRCLIB search call).
@@ -216,8 +234,32 @@ while the `rate_limits` document stays.
 - Decisions: no Plan deviation; no new index (lookup by `_id`); `cli.ts` needed no change; jitter, 60 s default and the queue untouched.
 - How to verify: `vitest run` (only the known S-035 `.env.example` hygiene test fails), `tsc --noEmit`, `eslint .`.
 
+### qa-engineer (T3) — 2026-12-19
+- Changed: only this story file (`## Test map` statuses, `## QA`).
+- Result: full green except the known S-035 hygiene test; e2e 15 passed; AC1-AC6 all PASS.
+- Open issues: owner smoke (see `## QA`); T4 licensing re-check pending.
+
 ## Review
 (code-reviewer)
 
 ## QA
-(qa-engineer)
+(qa-engineer, T3, 2026-12-19) Node 24 binary, worktree `bible-melody-S-037`.
+
+Commands and observed results:
+- `vitest run` (full): 1 failed, 562 passed (36 files; 35 pass). The only failure is `tests/unit/repo-hygiene.test.ts` "AC6 .env.example names GEMINI_LYRICS_OPT_IN with no value" (S-035, owner action, also on main; not touched here).
+- `vitest run tests/integration/lrclib-deadline.test.ts tests/unit/song-wait-format.test.ts tests/unit/song-sources.test.ts`: 3 files, 67 tests passed.
+- `next typegen` then `tsc --noEmit`: types generated, no errors.
+- `eslint .`: 0 errors, 2 warnings (unused `parseLrc` in `scripts/content/cli.ts`, unused `pairs`), not from this story.
+- `next build`: succeeded.
+- `playwright test`: 15 passed, 1 skipped. `tests/e2e/server.ts` uses `MongoMemoryServer` and overrides `MONGODB_URI`, so Atlas is never touched. Needed `node_modules/.bin` on PATH (Playwright webServer runs `tsx`).
+
+Manual smoke:
+- Not run. Every smoke needs a real LRCLIB request and/or Atlas, which this run may not use (no `.env` reads, no Atlas writes). A real 429 cannot be forced anyway.
+- Left for the owner (with real env loaded):
+  1. Atlas reachable: `pnpm content song-ingest <youtube link> <lrclib id>`. Expect it to work as before.
+  2. `MONGODB_URI` unset, e.g. `env -u MONGODB_URI pnpm content song-ingest <youtube link> <lrclib id>`. Expect the log line `[lrclib] deadline store unreadable: <ErrorName>`, no crash, and the song ingests (AC5 no-wait rule).
+  The unreadable/no-crash behavior is already covered by the AC5 unit and integration tests.
+
+Exploratory notes: no UI change. The deadline is a single `{ _id, until }` document (AC6 tests assert exact keys and no file written). The residual risk (one LRCLIB request inside another process's window while Atlas is down) is accepted in ADR-0012.
+
+Verdict: PASS. All six ACs are proven by automated tests. The only red test is the known S-035 `.env.example` owner action. The manual smoke is optional for the owner.

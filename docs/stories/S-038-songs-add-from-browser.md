@@ -259,8 +259,22 @@ at S-018 if the gate ever lets someone else in.
 (licensing-guardian)
 
 ## Test map
-| AC | Test | Status |
-|----|------|--------|
+Status: RED = fails because the module/page/behavior is missing (T1, 2026-12-19). Names start with `ACn`.
+
+| AC | Test (file :: name prefix) | Status |
+|----|----------------------------|--------|
+| AC1 | `tests/integration/songs-browser.test.ts :: S-038 AC1 add a song` (creates once, parity with `POST /api/songs`, action redirect + `after`, no token) | RED |
+| AC1 | `tests/component/add-song-form.test.tsx :: AC1` (labelled fields, "Buscando la letra…" while pending, no reload) ; `tests/component/songs-add-pages.test.tsx :: AC1` | RED |
+| AC1 | `tests/e2e/songs-add.spec.ts :: AC1 AC3 a learner adds a song…` (same document, "Esperando la traducción"); `tests/component/sidebar.test.tsx :: S-038 sidebar link` | RED |
+| AC2 | `tests/unit/songs-add-form.test.ts :: AC2`, `songs-browser.test.ts :: AC2`, `add-song-form.test.tsx :: AC2`, e2e `AC2 the optional title…` | RED |
+| AC3 | `tests/unit/song-progress.test.ts :: AC3`, `tests/component/song-progress.test.tsx :: AC3` (one step, link, polling 3 s, 10 min cap), `songs-browser.test.ts :: AC3` (add → translating → published, codes only) | RED |
+| AC4 | `tests/unit/lrclib-id.test.ts`, `songs-add-form.test.ts :: AC4`, `songs-browser.test.ts :: AC4` (no record, no fetch), `add-song-form.test.tsx :: AC4` (aria, focus, kept values), e2e `AC4 an invalid form…` | RED |
+| AC5 | `song-progress.test.ts :: AC5`, `song-progress.test.tsx :: AC5`, `songs-browser.test.ts :: AC5` (retry restarts with stored request, incl. interrupted), e2e `AC5 …` (x3) | RED |
+| AC6 | `song-progress.test.ts :: AC6`, `song-progress.test.tsx :: AC6` (reasons, retryAfter, one click, no loop), `songs-browser.test.ts :: AC6`, e2e `AC6 a song waiting…` | RED |
+| AC7 | `songs-browser.test.ts :: AC7`, `songs-add-pages.test.tsx :: AC7`, `song-progress.test.tsx :: AC7`, e2e `AC7 …` (x2) | RED |
+| AC8 | `songs-add-pages.test.tsx :: AC8`, e2e `AC8 …` (x2) | RED |
+| AC9 | `songs-browser.test.ts :: AC9` (results and logs), `repo-hygiene.test.ts :: AC9` (client files read no env), e2e `afterEach` (every response body + page HTML) and `AC9 no request left the app…` | RED |
+| AC10 | `tests/unit/songs-add-gate.test.ts`, `songs-browser.test.ts :: AC10` (actions disabled, no record, no fetch), `songs-add-pages.test.tsx :: AC10` (page shows only the message), `repo-hygiene.test.ts :: AC10 .env.example` (red until the owner does T5) | RED |
 
 ## Owner decisions (Gate 1, 2026-12-19)
 - Approved as drafted. Open questions go to `architect` in /plan-story.
@@ -271,6 +285,34 @@ at S-018 if the gate ever lets someone else in.
 - Owner actions: add `SONGS_ADD_FROM_BROWSER=` to `.env.example`; set it to `yes` in `.env.local` to use the page.
 
 ## Handoffs
+
+### qa-engineer (T1) — 2026-12-19
+RED: 43 new vitest tests fail (missing modules/pages/exports) and the new e2e tests fail (pages 404); every
+existing vitest test (563) and existing e2e spec still passes. Scratch outside the worktree:
+`%TEMP%\bible-melody-e2e-network.jsonl` (written by the e2e server, rewritten at each start).
+
+**Fake-network finding.** The preload `tests/e2e/fake-network.mjs` IS used by `next start` (spike with
+`POST /api/songs` + `GET`: song reached `pendingTranslation`, log showed fixture answers). So AC1's happy
+path stays in e2e. The preload also blocks DNS for youtube.com / lrclib.net / googleapis.com, so even a
+bypass cannot leave the machine. **Gotcha:** `next build` type-checks `tests/**` (tsconfig includes it), so
+`pnpm build` and `pnpm e2e` fail until T2/T3 land every module the tests import.
+
+**Contract pinned (build to it).**
+- `@/server/auth/songs-add-gate`: `isSongsAddEnabled(env = process.env): boolean`, true only for exactly `yes`.
+- `@/lib/lrclib`: `parseLrclibId(text): number | null` (digits ≤ 2147483647, or `https://(www.)lrclib.net/api/get/<digits>`, query allowed; else null).
+- `@/schemas/songs`: export `VideoId`; `toAddSongInput(raw: Record<string, unknown>): { ok: true; input: AddSongInput } | { ok: false; fields: ("youtubeUrl"|"lrclibId"|"title"|"artist"|"offsetMs")[] }`. `raw` keys: `youtubeUrl`, `lrclib`, `title`, `artist`, `offsetMs`; other keys (e.g. `$ACTION_ID_*`) ignored; blank optional → absent; offset `/^[+-]?\d+$/`; fields deduped, names only. Export types `SongProgress` (Plan §3) and `AddSongFormState = null | { ok: false; code: "disabled"|"invalidInput"|"serverError"; fields?: …; values?: Record<string,string> }`.
+- `@/server/services/songs/progress`: `progressOf(answer: SongStatusAnswer, translatorConfigured: boolean, now?: Date): SongProgress`; `getSongProgress(id, now?)` (invalid or unknown id → `{ step: "notFound" }`). `waiting` has `reason?`/`retryAfter?` only when present; `failed.canRetry` false only for `lyricsNotFound`.
+- `@/server/services/songs/browser` (checks the gate FIRST, before parsing): `addSongFromForm(formData, { schedule }) → { ok: true; songId; started } | { ok: false; code; fields?; values? }` (`values` = all five typed strings, only on `invalidInput`); `retrySong(id, { schedule })`, `retrySongTranslation(id, { schedule })` → `{ ok: true; progress } | { ok: false; code: "disabled"|"notFound"|"notAllowed"|"serverError" }`. `retrySong`: unknown/invalid id → `notFound`; exists but not failed/interrupted (pending, published) → `notAllowed`. `retrySongTranslation`: no translator → `notAllowed`; too early → `{ ok: true, progress: waiting+retryAfter }` with no Gemini call; second call while running → same `translating`, one job only.
+- **Plan gap to fix in T2:** `findRetryRequest` filters `status: "failed"`, but an interrupted song is a stale `ingested` record (`answerOf` shows failed/interrupted, `canRetry: true`). The test `AC5 retrySong also restarts an interrupted song` requires retry to work for it too.
+- `@/app/songs/new/actions`: `addSongAction(prev, formData)`: gate first; success → `redirect("/songs/new/<id>")`, `?existing=1` when `started` is false; failure → returns the state above (no redirect). `@/app/songs/new/[id]/actions`: `retrySongAction(songId)`, `retryTranslationAction(songId)` (same result shape as `browser.ts`).
+- Pages: default exports `@/app/songs/new/page` (`{ searchParams: Promise<{ v?: string }> }`) and `@/app/songs/new/[id]/page` (`{ params: Promise<{ id }>, searchParams: Promise<{ existing?: string }> }`); both `await connection()` and gate; flag off → only `SongsAddUnavailable` (no form; progress page never calls `getSongProgress`). `?v=` prefills `https://www.youtube.com/watch?v=<id>` only if it is a valid `VideoId`.
+- Components: `AddSongForm({ action })` (named export; `useActionState`, initial `null`), `SongProgressView({ progress, existing?, retryAction, retryTranslationAction })`, `SongsAddUnavailable()`.
+
+**UI hooks pinned.** Inputs named `youtubeUrl`, `lrclib`, `title`, `artist`, `offsetMs`, labelled by regex `/Enlace de YouTube/`, `/ID de LRCLIB/`, `/Título \(opcional\)/`, `/Artista \(opcional\)/`, `/Ajuste de la letra en milisegundos/`. Submit button name exactly **"Agregar canción"** (also the h1 and sidebar link text). Form `noValidate`, no `type=url`, no `required` (server messages must show). Errors: `aria-invalid="true"` + `aria-describedby` to the Spanish message; focus the first invalid field; keep typed values via `defaultValue` from `state.values` (React resets uncontrolled forms). Pending: text "Buscando la letra…" and all buttons disabled. Server error: `role="alert"` "No se pudo completar. Intenta de nuevo."; `disabled` code shows the unavailable text. Progress view: `role="status"` + `aria-live="polite"` holds the one step line; `data-testid="waiting-reason"` holds the one-line reason (distinct text per each of the 5 reasons and for "no translator", containing "traductor automático" in the no-translator case; no raw codes anywhere); "Reintentar traducción" only when `translatorConfigured`, disabled until `retryAfter` (timer only re-enables) with a "Puedes reintentar después de las …" line; retry buttons ignore a second click while running; `failed` + `lyricsNotFound` → link "Probar con otro ID" to `/songs/new?v=<id>` and no retry button; polling `router.refresh()` every 3 s only for `fetching`/`translating`, stop after 10 min and show an "Actualizar" button. Not-found view: "No encontramos esta canción" + link "Agregar una canción" to `/songs/new`. Sidebar: link "Agregar canción" to `/songs/new` at the end of Canciones, also with no or failed song list; `aria-current="page"` on `/songs/new`.
+
+**e2e fixtures.** Fake answers: any video gets the fixture oEmbed except `NNNNNNNNNNN` (404 → `videoUnavailable`); LRCLIB id `404` → 404 (`lyricsNotFound`), any other id → the 10-line fixture. Never use LRCLIB 503/429 in e2e (60 s shared backoff).
+
+**Owner (T5):** `repo-hygiene.test.ts :: AC10 .env.example names SONGS_ADD_FROM_BROWSER` stays red until `SONGS_ADD_FROM_BROWSER=` is added to `.env.example` (agents may not edit `.env*`).
 
 ## Review
 (code-reviewer)

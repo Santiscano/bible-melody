@@ -2,13 +2,14 @@
 id: S-037
 title: "Remember the LRCLIB Retry-After wait across processes"
 type: chore
-status: in-review
+status: done
 size: S
 epic: Songs
 depends_on: [S-034]
 adrs: [ADR-0010, ADR-0012]
 needs: [architect, licensing-guardian]
 created_at: 2026-12-19
+closed_at: 2026-12-19
 ---
 
 # S-037 — Remember the LRCLIB Retry-After wait across processes

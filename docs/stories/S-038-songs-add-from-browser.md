@@ -2,11 +2,11 @@
 id: S-038
 title: "Songs: add a song from the browser and follow it until it is published"
 type: feature
-status: approved
+status: in-progress
 size: M
 epic: Songs
 depends_on: [S-034, S-035]
-adrs: [ADR-0006, ADR-0010, ADR-0011]
+adrs: [ADR-0006, ADR-0010, ADR-0011, ADR-0013]
 needs: [architect]   # licensing-guardian only if the answer to the access question below changes who may trigger ingestion
 created_at: 2026-12-19
 ---
@@ -106,7 +106,154 @@ Then no song is created, no external request is made, and they see a Spanish "no
 <!-- Sections below are appended by agents during the workflow -->
 
 ## Plan
-(architect)
+
+(architect, 2026-12-19) Decision record: **ADR-0013 Adding songs from the browser: Server Actions behind a
+default-off server flag (Proposed)**. Builds on ADR-0010 and ADR-0011. No code written. Next.js guides read:
+`after.md` (usable in Server Functions), `data-security.md` (every Server Action is reachable by direct POST:
+check access inside each one), `forms.md`, `connection.md`.
+
+### Decision summary (open questions)
+
+| Question | Decision |
+|----------|----------|
+| Security | **Server Actions call the same services** the route handlers use (`startIngestion`, `getIngestionStatus`, `requestTranslation`). The token is never read on this path, so it cannot reach the browser. Route handlers and their contracts are **unchanged**. |
+| Access (AC10) | **Env flag `SONGS_ADD_FROM_BROWSER`, exactly `yes`, default off** (absent, empty or any other value = off). Read at request time (after `await connection()`) by one gate function used by both pages and every action; actions check it before parsing input. Off: page shows "no disponible" without the form, actions return `{ ok: false, code: "disabled" }`. Valid only while the app runs on `localhost`; S-018 swaps the check for an owner session in the same function. |
+| S-036 order | **Accept the LRCLIB id now**: digits, or an `lrclib.net/api/get/<id>` link parsed locally to the id (no fetch). Search stays in S-036. |
+| Licensing | **Not needed**: only the owner, on the machine running the app, can trigger ingestion, exactly as with the token today. Same sources, same LRCLIB queue, same Gemini cap and opt-in, nothing shown before `published`. |
+| Navigation | Form at **`/songs/new`**, progress at **`/songs/new/[id]`** (the `new` segment wins over `/songs/[id]`; a video id always has 11 characters). Link **"Agregar canción"** at the end of the Canciones section of the sidebar, always visible (the page itself handles the gate). |
+
+### 1. Impacted areas
+
+| Path | Change |
+|------|--------|
+| `src/server/auth/songs-add-gate.ts` (new) | `server-only`. `isSongsAddEnabled(env = process.env): boolean` → `env.SONGS_ADD_FROM_BROWSER === "yes"`. Never logs values. |
+| `src/lib/lrclib.ts` (new) | Pure `parseLrclibId(text: string): number \| null`: trimmed digits (positive integer, ≤ 2^31), or a URL with host `lrclib.net` / `www.lrclib.net`, https, path exactly `/api/get/<digits>`. Anything else → null. No network. |
+| `src/schemas/songs.ts` | Export `VideoId`. Add `AddSongForm` (strings from `FormData`, each `.trim().max(500)`; empty optional fields → `undefined`; `offsetMs` digits with optional sign → number) and `toAddSongInput(form)`, which ends in **`AddSongInput.safeParse`** (one source of rules; invalid LRCLIB text maps to field `lrclibId`). Add `SongProgress` view type (below). `AddSongInput` and `SongStatusAnswer` unchanged. |
+| `src/server/services/songs/progress.ts` (new) | `server-only`. `getSongProgress(id, now?)`: invalid id or unknown → `{ step: "notFound" }`; else `progressOf(await getIngestionStatus(id), geminiConfig() !== null, now)`. `progressOf` is pure and exported for unit tests. |
+| `src/server/services/songs/browser.ts` (new) | `server-only` glue used by the actions: `addSongFromForm(formData, { schedule })`, `retrySong(id, { schedule })`, `retrySongTranslation(id, { schedule })`. Wraps the existing services; logs only `error.name`. |
+| `src/server/repositories/song-ingestions.ts` | Add `findRetryRequest(videoId): Promise<SongIngestion["request"] \| null>`, projection `{ request: 1 }`, filter `status: "failed"` (the restart rules stay in `startIngestion`/`restartIngestion`). Nothing else changes. |
+| `src/app/songs/new/page.tsx` (new) | Server Component: `await connection()`, gate → `<SongsAddUnavailable/>` or `<AddSongForm action={addSongAction} />`. Reads `?v=<id>` (validated `VideoId`) to prefill the YouTube link after a `lyricsNotFound`. |
+| `src/app/songs/new/actions.ts` (new) | `"use server"`, thin: `addSongAction`. |
+| `src/app/songs/new/[id]/page.tsx` (new) | `await connection()`, gate, `getSongProgress(id)` → `<SongProgressView progress existing={searchParams.existing === "1"} …actions />`. Shows state only: no title, artist, lyric or Spanish text before `published` (keeps S-034 AC9: seeded pending titles never appear). |
+| `src/app/songs/new/[id]/actions.ts` (new) | `"use server"`, thin: `retrySongAction`, `retryTranslationAction`. |
+| `src/components/songs/AddSongForm.tsx` (new) | Client. `useActionState(addSongAction)`; fields YouTube link, LRCLIB id or link, title, artist, offset (ms); pending state "Buscando la letra…" (`useFormStatus`); per-field Spanish errors with `aria-invalid` + `aria-describedby`; values kept from the returned state. |
+| `src/components/songs/SongProgressView.tsx` (new) | Client. One step at a time; polls with `router.refresh()` every 3 s only while the step is `fetching` or `translating`, stops on any other step, on unmount, and after 10 min (then shows "Actualizar"). Retry buttons call the actions once per click; `retryAfter` disables "Reintentar traducción" until that instant (a timer only re-enables the button, it never calls the action). `aria-live="polite"` on the step line. |
+| `src/components/songs/SongsAddUnavailable.tsx` (new) | "No disponible" message, no form. |
+| `src/components/nav/Sidebar.tsx` | "Agregar canción" link to `/songs/new` at the end of the Canciones list (also when the list is empty). |
+| `src/i18n/es.ts` | New `songsAdd` block (all copy below). |
+| `tests/e2e/server.ts`, `tests/e2e/fake-network.mjs` (new) | Env for the e2e server and a preloaded fetch fake (see Test strategy). |
+| `docs/architecture.md` | Server Actions list + the browser path, the flag, the new pages. |
+
+Not touched: `src/app/api/songs/**`, `src/server/auth/api-token.ts`, and the S-037 files
+(`src/server/services/songs/sources.ts`, `src/server/repositories/rate-limits.ts`, `scripts/content/lib/songs.ts`).
+
+### 2. Document model changes
+None. No new collection, field or index. Reads use the existing `_id` lookups (`songs`, `song_ingestions`,
+`translator_usage`); the one new read (`findRetryRequest`) is by `_id` with a narrow projection. No backfill.
+
+### 3. Contract changes
+Route Handlers: **none**.
+
+New view type (in `src/schemas/songs.ts`, built only on the server):
+```ts
+SongProgress =
+  | { step: "notFound" }
+  | { step: "fetching"; songId }                                   // status ingested
+  | { step: "translating"; songId }                                // pendingTranslation + translating,
+                                                                   //   or translator configured and no reason yet
+  | { step: "waiting"; songId; reason?: SongTranslationReason;     // pendingTranslation, nothing running
+      translatorConfigured: boolean; retryAfter?: string }         //   (no translator → translatorConfigured false)
+  | { step: "failed"; songId; reason: SongFailureReason; canRetry: boolean } // canRetry false for lyricsNotFound
+  | { step: "published"; songId; href: `/songs/${songId}` }
+```
+Codes and ids only: no title, lyric, Spanish line or provider text.
+
+Server Actions (all start with `isSongsAddEnabled()`; all catch and return `serverError`, logging only `error.name`):
+
+| Action | Input | Output |
+|--------|-------|--------|
+| `addSongAction(prev, formData)` | `FormData`: `youtubeUrl`, `lrclib`, `title?`, `artist?`, `offsetMs?` → `AddSongForm` → `AddSongInput` | Success: `redirect("/songs/new/<id>")`, plus `?existing=1` when `started` is false (AC7). Failure: `{ ok: false, code: "disabled" \| "invalidInput" \| "serverError", fields?: ("youtubeUrl" \| "lrclibId" \| "title" \| "artist" \| "offsetMs")[], values? }` (`values` = the strings the owner typed, to refill the form). Calls `startIngestion(input, { schedule: after })`. |
+| `retrySongAction(songId)` | `VideoId` | `{ ok: true, progress }` \| `{ ok: false, code: "disabled" \| "notFound" \| "notAllowed" \| "serverError" }`. Reads `findRetryRequest`, rebuilds `AddSongInput` with `https://www.youtube.com/watch?v=<id>` and calls `startIngestion` (which restarts only `failed` or stale records). |
+| `retryTranslationAction(songId)` | `VideoId` | Same result shape. `requestTranslation(id, { schedule: after })`: `notFound` → `notFound`, `notConfigured` → `notAllowed`, `started`/`answer` → `{ ok: true, progress }`. One call per click; never loops. |
+
+Spanish copy (`es.songsAdd`, final wording by `frontend-dev`): title "Agregar canción"; labels "Enlace de YouTube",
+"ID de LRCLIB (o enlace lrclib.net/api/get/…)", "Título (opcional)", "Artista (opcional)", "Ajuste de la letra
+en milisegundos (opcional, entre -10000 y 10000)"; field errors "Pega un enlace de YouTube válido", "Escribe el
+número de LRCLIB (mayor que cero) o su enlace", "Máximo 200 caracteres", "Usa un número entre -10000 y 10000";
+steps "Buscando la letra…", "Traduciendo al español…", "Esperando la traducción", "Lista"; "Abrir canción";
+"Esta canción ya estaba agregada"; failure reasons: lyricsNotFound "No encontramos la letra con ese ID de LRCLIB",
+lyricsUnavailable "LRCLIB está ocupado, intenta más tarde", videoUnavailable "El video no está disponible",
+interrupted "La búsqueda se interrumpió", internalError "Algo falló en el servidor"; "Intentar de nuevo";
+"Probar con otro ID" (lyricsNotFound → `/songs/new?v=<id>`); translation reasons (one line each) for the five
+codes and for "no hay traductor automático configurado; la traducción se hará en una sesión"; "Puedes reintentar
+después de las {hora local}"; "Reintentar traducción"; "No encontramos esta canción" + "Agregar una canción";
+"Agregar canciones desde el navegador no está disponible en este equipo."; "Actualizar"; "No se pudo
+completar. Intenta de nuevo." for `serverError`.
+
+### 4. Storage impact
+Zero growth: the page writes exactly what `POST /api/songs` writes today (one `song_ingestions` record per song,
+removed fields on publish). No binaries. Ops: one progress refresh every 3 s while a song is in flight reads at most
+three documents by `_id` (~1 op/s, bounded to 10 min) — far below the ~100 ops/s free-cluster limit.
+
+### 5. Task list
+
+| # | Agent | Task | Depends | Parallel | Done when |
+|---|-------|------|---------|----------|-----------|
+| T1 | `qa-engineer` | Write the AC tests first (Test strategy below): unit, integration, component, e2e; add `tests/e2e/fake-network.mjs` and the e2e env in `tests/e2e/server.ts`. First confirm the preload fake is used by `next start` (one throwaway submit with a fixture id); if Next's fetch patching bypasses it, record it in Handoffs and move AC1's happy path to integration only. | — | — | Tests compile and fail for the missing modules/pages only; existing suites still green. |
+| T2 | `backend-dev` | Gate, `parseLrclibId`, `AddSongForm`/`toAddSongInput`/`SongProgress` schemas, `progress.ts` (`progressOf` pure), `browser.ts` glue, `findRetryRequest`, the three Server Actions, `docs/architecture.md`. Land the schemas/types first so T3 can start. | T1 | — | Unit + integration tests for AC2, AC4–AC10 green; `pnpm typecheck`/`lint` clean. |
+| T3 | `frontend-dev` | Both pages, `AddSongForm`, `SongProgressView`, `SongsAddUnavailable`, sidebar link, `es.songsAdd` copy. Accessible forms (labels, `aria-invalid`, focus on first error), mobile-first, Tailwind only. | T2 schemas/action signatures | with the rest of T2 once the types exist | Component tests and e2e for AC1, AC3–AC8, AC10 green. |
+| T4 | `qa-engineer` | Full run: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm e2e`; fill `## Test map`; check no network left the e2e server (fake logs zero pass-through to the three hosts). | T2, T3 | — | All green; Test map complete. |
+| T5 | Owner | Add `SONGS_ADD_FROM_BROWSER=` (no value) to `.env.example`; set `SONGS_ADD_FROM_BROWSER=yes` in the local `.env.local` to use the page. Accept or reject ADR-0013. | — | any time | Name present; page usable locally. Until then the feature is simply off. |
+
+No `content-engineer`, `alignment-engineer`, `translation-engineer` or `licensing-guardian` task.
+
+### 6. Test strategy
+Network: no test reaches YouTube, LRCLIB, Gemini or Atlas. Integration tests use the existing
+`mongodb-memory-server`, the `after`/`drain` stand-in and `fakeFetch` from `tests/helpers/songs-api`, and
+`vi.stubEnv` for the flag and Gemini variables. The e2e server (`tests/e2e/server.ts`, memory server) sets
+`SONGS_ADD_FROM_BROWSER=yes`, `GEMINI_LYRICS_OPT_IN=no`, `GEMINI_API_KEY=""`, and a fixed 40-character
+`SONGS_API_TOKEN`, and starts `next start` with `NODE_OPTIONS=--import ./tests/e2e/fake-network.mjs`: the preload
+replaces `globalThis.fetch` before Next boots, answers `www.youtube.com/oembed` and `lrclib.net/api/get/<id>`
+from fixtures (one fixture id returns 404 for `lyricsNotFound`), throws for `generativelanguage.googleapis.com`,
+and passes every other URL through. Seeds already present: published `AAAAAAAAAAA`, pending `CCCCCCCCCCC`,
+failed/lyricsNotFound `DDDDDDDDDDD`.
+
+| AC | Level | Location | What it proves |
+|----|-------|----------|----------------|
+| AC1 | e2e + integration | `tests/e2e/songs-add.spec.ts`, `tests/integration/songs-browser.test.ts` | Submit a fixture video → "Buscando la letra…" without a full reload (same `page` object, no `load` event) → progress page reaches "Esperando la traducción" (no translator in e2e). Integration: `addSongFromForm` creates exactly one record equal to what `POST /api/songs` creates for the same input, ends `pendingTranslation` after `drain()`. |
+| AC2 | integration + unit | `tests/integration/songs-browser.test.ts`, `tests/unit/songs-add-form.test.ts` | Title/artist/offset stored in `request`; empty strings are valid and absent; bounds of `AddSongInput` reused. |
+| AC3 | unit + component + integration | `tests/unit/song-progress.test.ts`, `tests/component/song-progress.test.tsx` | `progressOf` per status; one step shown at a time; `published` shows "Abrir canción" to `/songs/<id>`; with Gemini fakes, integration goes add → translate → `published`; the rendered DOM contains no fixture lyric or Spanish line before `published`. Polling stops on non-running steps (fake timers). |
+| AC4 | unit + integration + e2e | `tests/unit/lrclib-id.test.ts`, `tests/unit/songs-add-form.test.ts`, integration, e2e | Other host / no video id / missing / `0` / `-3` / offset `20000` → field codes; no record written; `fetch` spy never called; e2e shows "Pega un enlace de YouTube válido" next to the field. `lrclib.net/api/get/123` → 123; `evil.com/api/get/123` → null. |
+| AC5 | component + integration + e2e | component, integration, e2e (`/songs/new/DDDDDDDDDDD`) | One Spanish line per reason; "Intentar de nuevo" for all but `lyricsNotFound` ("Probar con otro ID"); `retrySongAction` restarts with the stored request; no raw error text in the DOM. |
+| AC6 | component + integration + e2e | component, integration, e2e (`/songs/new/CCCCCCCCCCC`) | Five reasons + "no translator"; `retryAfter` disables the button until then; one click → one `requestTranslation`; fake timers prove no automatic call. |
+| AC7 | integration + e2e | integration, e2e | Submitting `AAAAAAAAAAA` → "Esta canción ya estaba agregada" + "Abrir canción"; `CCCCCCCCCCC` → its waiting state; record count unchanged. |
+| AC8 | e2e | e2e | Reload during progress keeps the server state; `/songs/new/ZZZZZZZZZZZ` and `/songs/new/abc` → "No encontramos esta canción" with link to `/songs/new`. |
+| AC9 | e2e + integration | e2e, `tests/unit/repo-hygiene.test.ts` | e2e collects every response body and the page HTML during the flow: never contains the test token, `GEMINI`, the fixture lyric lines or provider text; integration asserts action results contain only codes/ids; logs spy sees only error names. |
+| AC10 | unit + integration | `tests/unit/songs-add-gate.test.ts`, integration | Gate true only for exact `yes`; flag off → every action `disabled`, no record, `fetch` never called; page module renders the unavailable component (component test of the page's gate branch). Not covered in e2e: the e2e server runs with the flag on. |
+
+### 7. Risks & mitigations
+- **Flag left on in a reachable deploy** → visitors trigger ingestion and spend Gemini quota. Default off, exact
+  value, ADR-0013 ties removal to S-018, existing LRCLIB queue and Gemini daily cap bound the damage.
+- **Server Actions are public POST endpoints** → gate checked inside each action, before reading input (test AC10).
+- **`after()` + `redirect()` in the same action**: `after` is documented for Server Functions; the e2e AC1 run proves
+  the work still runs after the redirect. Fallback: return `{ ok: true, songId }` and navigate on the client.
+- **Fetch preload vs Next's fetch patching** in `next start` → T1 spike first; fallback in T1.
+- **Local `.env.local` leaking into e2e** (real Gemini key) → e2e server sets the Gemini variables explicitly
+  (`next start` never overrides variables already in the process).
+- **Polling cost / runaway loops** → refresh only while running, 3 s, 10 min cap, never calls a mutating action.
+- **Pending titles visible** (S-034 AC9) → progress page shows codes only; existing AC9 e2e stays green.
+- **Concurrent S-037** touches `sources.ts` and the LRCLIB backoff only; this story does not edit those files.
+
+### 8. Needs licensing review?
+**No.** Who may trigger ingestion does not change (only the owner, on the machine running the app); sources,
+LRCLIB queue, Gemini opt-in and cap, and attribution are unchanged; nothing is shown before `published`. Revisit
+at S-018 if the gate ever lets someone else in.
+
+### Owner decisions for Gate 2
+1. Accept ADR-0013 (flag `SONGS_ADD_FROM_BROWSER=yes`, default off, localhost only until S-018).
+2. Add the variable name to `.env.example` and set it in `.env.local` (T5).
+3. Placement: "Agregar canción" always visible in the sidebar (alternative: show it only when the flag is on, which
+   needs the layout to read the flag at request time; not recommended for v1).
 
 ## Licensing
 (licensing-guardian)
@@ -117,6 +264,11 @@ Then no song is created, no external request is made, and they see a Spanish "no
 
 ## Owner decisions (Gate 1, 2026-12-19)
 - Approved as drafted. Open questions go to `architect` in /plan-story.
+
+## Owner decisions (Gate 2, 2026-12-19)
+- Gate 2 delegated by the owner: "termina todo hasta la historia 38 y avisame cuando este listo". Plan applied as written; ADR-0013 accepted on that delegation (owner may revert).
+- Sidebar link always visible (architect recommendation).
+- Owner actions: add `SONGS_ADD_FROM_BROWSER=` to `.env.example`; set it to `yes` in `.env.local` to use the page.
 
 ## Handoffs
 

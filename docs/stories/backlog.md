@@ -43,6 +43,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-035 | Songs API: automatic EN→ES translation with Gemini free tier (`Translator` port, fallback to `pendingTranslation`). Needs `licensing-guardian` verdict on sending lyrics to Google, billing never linked | feature | in-review |
 | S-036 | Songs API: find the LRCLIB entry by title and artist when no `lrclibId` is sent | feature | approved |
 | S-037 | Remember the LRCLIB `Retry-After` wait across processes (CLI and dev server); required before public release or automated ingestion | chore | approved |
+| S-038 | Songs: add a song from the browser (YouTube link + LRCLIB entry) and follow it through ingestion and translation to published; token never reaches the browser | feature | approved |
 
 ## Epic 4 — Scale & polish
 | ID | Title | Type | Status |

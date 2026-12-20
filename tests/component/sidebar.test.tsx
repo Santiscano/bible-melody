@@ -212,6 +212,26 @@ describe("S-040 songs grouped by artist", () => {
     expect(artist("Zed").getAttribute("aria-current")).toBe("true");
     expect(link("Zed Song")?.getAttribute("aria-current")).toBe("page");
   });
+  it("AC6 an artist the learner closed stays closed until the current song changes", async () => {
+    pathname = "/songs/AAAAAAAAAAA";
+    const view = await act(async () =>
+      render(<SidebarNav books={Promise.resolve(books)} songs={Promise.resolve(groups)} />),
+    );
+    await userEvent.click(artist("TAYA"));
+    expect(artist("TAYA").getAttribute("aria-expanded")).toBe("false");
+    await act(async () =>
+      view.rerender(<SidebarNav books={Promise.resolve(books)} songs={Promise.resolve(groups)} />),
+    );
+    expect(artist("TAYA").getAttribute("aria-expanded")).toBe("false");
+    expect(link("Test Song")).toBeFalsy();
+  });
+  it("AC12 a closed artist's list is hidden from assistive technology", async () => {
+    await show(SidebarNav, books, groups);
+    const list = document.getElementById(artist("TAYA").getAttribute("aria-controls") ?? "");
+    expect(list?.hidden).toBe(true);
+    await userEvent.click(artist("TAYA"));
+    expect(list?.hidden).toBe(false);
+  });
   it("AC8 keeps the empty message and shows no artist entries", async () => {
     await show(SidebarNav, books, []);
     expect(screen.getByText("Todavía no hay canciones.")).toBeTruthy();

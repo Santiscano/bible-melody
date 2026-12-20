@@ -117,7 +117,7 @@ function ArtistGroup({ group, pathname }: { group: ArtistSongs; pathname: string
           <Icon name="chevron" />
         </span>
       </button>
-      <ul id={id} className="ml-3 border-l border-ink/15 pl-2">
+      <ul id={id} hidden={!open} className="ml-3 border-l border-ink/15 pl-2">
         {open &&
           group.songs.map((song) => (
             <li key={song.href}>

@@ -4,16 +4,31 @@ import { spawn } from "node:child_process";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { closeDb, getDb } from "../../src/server/db/client";
 import { ensureIndexes } from "../../src/server/db/indexes";
 import { publishChapter } from "../../src/server/repositories/chapters";
 import { publishSong } from "../../src/server/repositories/songs";
 import { chapter, song, version } from "../helpers/fixtures";
+import { E2E_TOKEN, NETWORK_LOG } from "./constants";
 
 const mongo = await MongoMemoryServer.create();
 const audioDir = await mkdtemp(join(tmpdir(), "e2e-audio-"));
 Object.assign(process.env, { MONGODB_URI: mongo.getUri(), MONGODB_DB: "e2e", AUDIO_DIR: audioDir });
+// S-038: the add-a-song flow runs with the browser flag on and can never see the owner's real
+// settings: every variable it reads is set here (an empty string counts as set, so `next start`
+// does not load .env.local over it).
+Object.assign(process.env, {
+  SONGS_ADD_FROM_BROWSER: "yes",
+  SONGS_API_TOKEN: E2E_TOKEN,
+  GEMINI_LYRICS_OPT_IN: "no",
+  GEMINI_API_KEY: "",
+  GEMINI_MODEL: "",
+  GEMINI_DAILY_CALL_CAP: "",
+  E2E_NETWORK_LOG: NETWORK_LOG,
+});
+await writeFile(NETWORK_LOG, "");
 
 // Silent MP3: 128 kbps, 44.1 kHz frames of 417 bytes (26.12 ms) with empty data.
 const frame = Buffer.alloc(417);
@@ -67,7 +82,14 @@ await closeDb();
 const next = spawn(
   process.execPath,
   ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3100"],
-  { stdio: "inherit", env: { ...process.env, NODE_OPTIONS: "" } },
+  {
+    stdio: "inherit",
+    // The preload swaps `fetch` before Next boots: no request reaches YouTube, LRCLIB or Gemini.
+    env: {
+      ...process.env,
+      NODE_OPTIONS: `--import ${pathToFileURL(join(process.cwd(), "tests", "e2e", "fake-network.mjs")).href}`,
+    },
+  },
 );
 next.on("exit", (code) => process.exit(code ?? 1));
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => next.kill());

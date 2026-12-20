@@ -227,3 +227,23 @@ export async function finishTranslation(
   );
   return matchedCount === 1;
 }
+
+/**
+ * The stored request of a record that may be retried: `failed`, or an `ingested` one not touched
+ * since `staleBefore` (an interrupted attempt; same rule as `restartIngestion`). Else null.
+ */
+export async function findRetryRequest(
+  videoId: string,
+  staleBefore: Date,
+): Promise<SongIngestion["request"] | null> {
+  const found = await (
+    await songIngestions()
+  ).findOne(
+    {
+      _id: videoId,
+      $or: [{ status: "failed" }, { status: "ingested", updatedAt: { $lt: staleBefore } }],
+    },
+    { projection: { request: 1 } },
+  );
+  return found?.request ?? null;
+}

@@ -211,6 +211,11 @@ while the `rate_limits` document stays.
   - `ingestSongToFile` throws `Song not ingested: LRCLIB asked to wait, try again in <formatWait> (lyricsUnavailable)` when retryAtMs is set (time left = retryAtMs - now), writes no file; other failures keep the old message.
 - Open issue: unit tests pass `deadlines` which does not type-check until T2 adds the option.
 
+### backend-dev — 2026-12-19
+- Changed: src/schemas/songs.ts (`RateLimit`), src/server/db/collections.ts (`rateLimits()`), src/server/repositories/rate-limits.ts (new: `readLrclibNotBefore` with `maxTimeMS` 2000 and a throw on a non-Date `until`; `raiseLrclibNotBefore` with `$max` upsert and one retry on 11000, mirroring `pushNotBefore`), src/server/services/songs/sources.ts (`LrclibDeadlineStore`, `deadlines` option, effective deadline = max(memory, stored), `retryAtMs` on refusal and on a fresh 429/503, `raise` awaited before the task ends, the two pinned log lines with the error class name only), scripts/content/lib/songs.ts (`formatWait`, CLI refusal message, `deadlines` option), docs/architecture.md (per-process note and `rate_limits` data model).
+- Decisions: no Plan deviation; no new index (lookup by `_id`); `cli.ts` needed no change; jitter, 60 s default and the queue untouched.
+- How to verify: `vitest run` (only the known S-035 `.env.example` hygiene test fails), `tsc --noEmit`, `eslint .`.
+
 ## Review
 (code-reviewer)
 

@@ -1,6 +1,6 @@
 import "server-only";
 import type { Chapter, Song, Version } from "@/schemas/content";
-import type { SongIngestion, TranslatorUsage } from "@/schemas/songs";
+import type { RateLimit, SongIngestion, TranslatorUsage } from "@/schemas/songs";
 import type { CardDoc, ReviewLogDoc } from "@/schemas/learning";
 import { getDb } from "./client";
 
@@ -16,3 +16,4 @@ export const songIngestions = async () =>
   (await getDb()).collection<SongIngestion>("song_ingestions");
 export const translatorUsage = async () =>
   (await getDb()).collection<TranslatorUsage>("translator_usage");
+export const rateLimits = async () => (await getDb()).collection<RateLimit>("rate_limits");

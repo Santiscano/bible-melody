@@ -61,7 +61,7 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-const limits = async () => (await getDb()).collection<{ _id: string }>("rate_limits");
+const limits = async () => (await getDb()).collection<{ _id: string; until?: unknown }>("rate_limits");
 const stored = async () => (await limits()).findOne({ _id: ID });
 const store = async (until: Date | string) =>
   (await limits()).insertOne({ _id: ID, until } as never);

@@ -142,3 +142,10 @@ export const TranslatorUsage = z.object({
   until: z.date().optional(),
 });
 export type TranslatorUsage = z.infer<typeof TranslatorUsage>;
+
+/**
+ * Shared LRCLIB wait (S-037, ADR-0012): one document `{ _id: "lrclib:notBefore", until }`, the
+ * instant before which no process may call LRCLIB. Holds nothing but the time.
+ */
+export const RateLimit = z.object({ _id: z.string(), until: z.date() });
+export type RateLimit = z.infer<typeof RateLimit>;

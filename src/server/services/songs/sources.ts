@@ -3,19 +3,33 @@ import { z } from "zod";
 import { parseYouTubeId } from "@/lib/youtube";
 import type { SongFailureReason, SongSource } from "@/schemas/songs";
 import { parseLrc } from "../../domain/lrc";
+import { raiseLrclibNotBefore, readLrclibNotBefore } from "../../repositories/rate-limits";
 
 /** LRCLIB asks clients to identify themselves. No personal details. */
 export const LRCLIB_USER_AGENT = "bible-melody/0.1 (+https://github.com/Santiscano/bible-melody)";
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 export type SongSourceResult =
-  { ok: true; source: SongSource } | { ok: false; reason: SongFailureReason };
+  | { ok: true; source: SongSource }
+  /** `retryAtMs` (epoch ms) is set only when a Retry-After deadline is the cause. */
+  | { ok: false; reason: SongFailureReason; retryAtMs?: number };
+/** Where the LRCLIB deadline is shared between processes (S-037). Epoch ms in and out. */
+export type LrclibDeadlineStore = {
+  read(): Promise<number | null>;
+  raise(untilMs: number): Promise<void>;
+};
+const mongoDeadlines: LrclibDeadlineStore = {
+  read: async () => (await readLrclibNotBefore())?.getTime() ?? null,
+  raise: (untilMs) => raiseLrclibNotBefore(new Date(untilMs)),
+};
 export type FetchSongSourceOptions = {
   /** Injected in tests. Defaults to the global `fetch`, read at call time. */
   fetch?: Fetch;
   timeoutMs: number;
   /** Injected in tests: the jitter source, in [0, 1). Defaults to `Math.random`. */
   random?: () => number;
+  /** Injected in tests. Defaults to the MongoDB-backed store. */
+  deadlines?: LrclibDeadlineStore;
 };
 
 const Oembed = z.object({ title: z.string(), author_name: z.string() });
@@ -55,12 +69,16 @@ function retryAfterMs(header: string | null, now: number): number | null {
 }
 
 /** Records the process-wide deadline after a 429 or 503 (never moves it earlier). */
-function holdOff(res: Response, random: () => number): void {
+function holdOff(res: Response, random: () => number): number {
   const now = Date.now();
   const wait = retryAfterMs(res.headers.get("retry-after"), now) ?? DEFAULT_BACKOFF_MS;
   const until = now + wait * (1 + MAX_JITTER * random());
   queue.__lrclibNotBefore = Math.max(queue.__lrclibNotBefore ?? 0, until);
+  return until;
 }
+
+/** Only the error class name is logged: a message could quote third-party payloads. */
+const errorName = (error: unknown) => (error instanceof Error ? error.name : "unknown");
 
 /** Test-only: forget the Retry-After deadline. */
 export function resetLrclibBackoffForTests(): void {
@@ -71,7 +89,12 @@ export function resetLrclibBackoffForTests(): void {
 export async function fetchSongSource(
   linkOrId: string,
   lrclibId: number,
-  { fetch: injected, timeoutMs, random = Math.random }: FetchSongSourceOptions,
+  {
+    fetch: injected,
+    timeoutMs,
+    random = Math.random,
+    deadlines = mongoDeadlines,
+  }: FetchSongSourceOptions,
 ): Promise<SongSourceResult> {
   const get: Fetch = injected ?? ((input, init) => globalThis.fetch(input, init));
   const videoId = parseYouTubeId(linkOrId) ?? (/^[\w-]{11}$/.test(linkOrId) ? linkOrId : null);
@@ -94,13 +117,29 @@ export async function fetchSongSource(
   const url = `https://lrclib.net/api/get/${lrclibId}`;
   const lyrics = await oneAtATime(async () => {
     // Inside a Retry-After window nothing goes out: the song fails, the owner retries later (A2).
-    if (Date.now() < (queue.__lrclibNotBefore ?? 0)) return "lyricsUnavailable" as const;
+    // The window is the later of this process's memory and the shared record (S-037).
+    let stored: number | null = null;
+    try {
+      stored = await deadlines.read();
+    } catch (error) {
+      console.warn(`[lrclib] deadline store unreadable: ${errorName(error)}`);
+    }
+    const notBefore = Math.max(queue.__lrclibNotBefore ?? 0, stored ?? 0);
+    if (Date.now() < notBefore) return { retryAtMs: notBefore };
     try {
       const res = await get(url, {
         headers: { "User-Agent": LRCLIB_USER_AGENT },
         signal: AbortSignal.timeout(timeoutMs),
       });
-      if (res.status === 429 || res.status === 503) holdOff(res, random);
+      if (res.status === 429 || res.status === 503) {
+        const until = holdOff(res, random);
+        try {
+          await deadlines.raise(until);
+        } catch (error) {
+          console.warn(`[lrclib] deadline store write failed: ${errorName(error)}`);
+        }
+        return { retryAtMs: until };
+      }
       if (res.status === 404) return "lyricsNotFound" as const;
       if (!res.ok) return "lyricsUnavailable" as const;
       return Lrclib.parse(await res.json());
@@ -109,6 +148,9 @@ export async function fetchSongSource(
     }
   });
   if (typeof lyrics === "string") return { ok: false, reason: lyrics };
+  if ("retryAtMs" in lyrics) {
+    return { ok: false, reason: "lyricsUnavailable", retryAtMs: lyrics.retryAtMs };
+  }
   if (!lyrics.syncedLyrics) return { ok: false, reason: "lyricsNotFound" };
   const lines = parseLrc(lyrics.syncedLyrics, Math.round(lyrics.duration * 1000));
   if (lines.length === 0) return { ok: false, reason: "lyricsNotFound" };

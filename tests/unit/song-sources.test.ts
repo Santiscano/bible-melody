@@ -1,8 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchSongSource, resetLrclibBackoffForTests } from "@/server/services/songs/sources";
+import {
+  fetchSongSource as realFetchSongSource,
+  resetLrclibBackoffForTests,
+  type FetchSongSourceOptions,
+} from "@/server/services/songs/sources";
+import {
+  failingDeadlines,
+  memoryDeadlines,
+  type FakeDeadlineStore,
+} from "../helpers/lrclib-deadlines";
 import {
   GOLDEN_FETCHED_AT,
   LRCLIB_ID,
+  LYRICS,
+  captureLogs,
   VIDEO,
   VIDEO_URL,
   fakeFetch,
@@ -12,7 +23,13 @@ import {
   reply,
 } from "../helpers/songs-api";
 
+// S-037: unit tests never reach a real database, so every call gets an in-memory deadline store.
+let deadlines: FakeDeadlineStore;
+const fetchSongSource = (link: string, id: number, options: FetchSongSourceOptions) =>
+  realFetchSongSource(link, id, { deadlines, ...options });
+
 beforeEach(() => {
+  deadlines = memoryDeadlines();
   resetLrclibBackoffForTests();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(GOLDEN_FETCHED_AT);
@@ -138,7 +155,11 @@ describe("S-034 licensing A1-A4: how LRCLIB is called", () => {
     async (status) => {
       const f = fakeFetch({ lrclib: () => reply("slow down", status, { "retry-after": "120" }) });
       const result = await fetchSongSource(VIDEO, LRCLIB_ID, { fetch: f.fetch, timeoutMs: 1000 });
-      expect(result).toEqual({ ok: false, reason: "lyricsUnavailable" });
+      expect(result).toEqual({
+        ok: false,
+        reason: "lyricsUnavailable",
+        retryAtMs: expect.any(Number),
+      });
       expect(f.lrclibCalls()).toHaveLength(1);
     },
   );
@@ -161,7 +182,12 @@ describe("S-034 licensing A2: the Retry-After deadline is kept", () => {
 
     vi.setSystemTime(new Date(GOLDEN_FETCHED_AT.getTime() + 60 * second));
     const again = await fetchSongSource(VIDEO, 9002, opts(f));
-    expect(again).toEqual({ ok: false, reason: "lyricsUnavailable" });
+    // 120 s + 0.5 * 30% jitter = 138 s after the first request (S-037: the time is reported)
+    expect(again).toEqual({
+      ok: false,
+      reason: "lyricsUnavailable",
+      retryAtMs: GOLDEN_FETCHED_AT.getTime() + 138 * second,
+    });
     expect(f.lrclibCalls()).toHaveLength(1);
   });
   it("A2 adds up to 30% jitter: 120 s + 0.5 * 30% = 138 s", async () => {
@@ -208,5 +234,80 @@ describe("S-034 licensing A2: the Retry-After deadline is kept", () => {
     await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
     const ok = fakeFetch();
     expect((await fetchSongSource(VIDEO, LRCLIB_ID, opts(ok))).ok).toBe(true);
+  });
+});
+
+describe("S-037 AC5 an unreadable or missing deadline store never breaks ingestion", () => {
+  const opts = (f: ReturnType<typeof fakeFetch>) => ({
+    fetch: f.fetch,
+    timeoutMs: 1000,
+    random: () => 0,
+  });
+  const down = () => fakeFetch({ lrclib: () => reply("slow down", 429, { "retry-after": "120" }) });
+
+  it("AC5 no stored record means no wait: the call goes out", async () => {
+    deadlines = memoryDeadlines(null);
+    const f = fakeFetch();
+    const result = await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
+    expect(result.ok).toBe(true);
+    expect(f.lrclibCalls()).toHaveLength(1);
+  });
+  it("AC5 a store whose read rejects does not throw and the call goes out", async () => {
+    deadlines = failingDeadlines({ read: true });
+    const f = fakeFetch();
+    const result = await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
+    expect(result.ok).toBe(true);
+    expect(f.lrclibCalls()).toHaveLength(1);
+  });
+  it("AC5 an unreadable store is logged once without lyrics or the error message", async () => {
+    deadlines = failingDeadlines({ read: true });
+    const f = fakeFetch();
+    const logs = await captureLogs(async () => {
+      await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
+    });
+    expect(logs).toContain("[lrclib] deadline store unreadable: Error");
+    expect(logs).not.toContain("store offline");
+    for (const line of LYRICS) expect(logs).not.toContain(line);
+  });
+  it("AC5 a store whose write rejects after a 429 does not throw and memory still blocks the next call", async () => {
+    deadlines = failingDeadlines({ raise: true });
+    const f = down();
+    let first: Awaited<ReturnType<typeof fetchSongSource>> | undefined;
+    const logs = await captureLogs(async () => {
+      first = await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
+    });
+    expect(first).toMatchObject({ ok: false, reason: "lyricsUnavailable" });
+    expect(logs).toContain("[lrclib] deadline store write failed: Error");
+    const again = await fetchSongSource(VIDEO, 9002, opts(f));
+    expect(again).toMatchObject({ ok: false, reason: "lyricsUnavailable" });
+    expect(f.lrclibCalls()).toHaveLength(1);
+  });
+});
+
+describe("S-037 the deadline store is shared state", () => {
+  const opts = (f: ReturnType<typeof fakeFetch>) => ({
+    fetch: f.fetch,
+    timeoutMs: 1000,
+    random: () => 0,
+  });
+
+  it("AC1 a stored future deadline blocks the call even with empty memory", async () => {
+    const until = GOLDEN_FETCHED_AT.getTime() + 90_000;
+    deadlines = memoryDeadlines(until);
+    const f = fakeFetch();
+    const result = await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
+    expect(result).toEqual({ ok: false, reason: "lyricsUnavailable", retryAtMs: until });
+    expect(f.lrclibCalls()).toHaveLength(0);
+  });
+  it("AC1 a 429 writes the deadline to the store", async () => {
+    const f = fakeFetch({ lrclib: () => reply("slow down", 429, { "retry-after": "120" }) });
+    await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
+    expect(deadlines.value()).toBe(GOLDEN_FETCHED_AT.getTime() + 120_000);
+  });
+  it("AC4 a stored deadline in the past does not block", async () => {
+    deadlines = memoryDeadlines(GOLDEN_FETCHED_AT.getTime() - 1);
+    const f = fakeFetch();
+    expect((await fetchSongSource(VIDEO, LRCLIB_ID, opts(f))).ok).toBe(true);
+    expect(f.lrclibCalls()).toHaveLength(1);
   });
 });

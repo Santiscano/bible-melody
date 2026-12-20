@@ -12,7 +12,10 @@ import {
   markIngestionPublished,
 } from "../../../src/server/repositories/song-ingestions";
 import { publishSong } from "../../../src/server/repositories/songs";
-import { fetchSongSource } from "../../../src/server/services/songs/sources";
+import {
+  fetchSongSource,
+  type LrclibDeadlineStore,
+} from "../../../src/server/services/songs/sources";
 
 export const SONGS_DIR = "scripts/content/data/songs";
 const LINK_TIMEOUT_MS = 30_000;
@@ -76,6 +79,17 @@ const WHY = {
   internalError: "internal error",
 } as const;
 
+/** "45 s", "2 min 5 s", "1 h 3 min": the wait rounded up to whole seconds, never "0 s". */
+export function formatWait(ms: number): string {
+  const total = Math.max(1, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
+  if (m > 0) return sec > 0 ? `${m} min ${sec} s` : `${m} min`;
+  return `${sec} s`;
+}
+
 /**
  * Reads the video title and the synced lyrics and writes `<dir>/<videoId>/source.json`.
  * `dir` and `fetch` are injected by tests; the CLI uses the defaults.
@@ -83,7 +97,7 @@ const WHY = {
 export async function ingestSongToFile(
   link: string,
   lrclibId: string,
-  options: { dir?: string; fetch?: typeof fetch } = {},
+  options: { dir?: string; fetch?: typeof fetch; deadlines?: LrclibDeadlineStore } = {},
 ): Promise<void> {
   const videoId = parseYouTubeId(link);
   if (!videoId) throw new Error(`Not a YouTube video link: ${link}`);
@@ -92,7 +106,13 @@ export async function ingestSongToFile(
   const result = await fetchSongSource(link, id, {
     fetch: options.fetch,
     timeoutMs: LINK_TIMEOUT_MS,
+    deadlines: options.deadlines,
   });
+  if (!result.ok && result.retryAtMs !== undefined) {
+    throw new Error(
+      `Song not ingested: LRCLIB asked to wait, try again in ${formatWait(result.retryAtMs - Date.now())} (lyricsUnavailable)`,
+    );
+  }
   if (!result.ok) throw new Error(`Song not ingested: ${WHY[result.reason]} (${result.reason})`);
   const { source } = result;
   const path = `${options.dir ?? SONGS_DIR}/${videoId}/source.json`;

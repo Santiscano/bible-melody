@@ -4,30 +4,31 @@ import type { SongStatusAnswer, SongTranslationReason } from "@/schemas/songs";
 import { progressOf } from "@/server/services/songs/progress";
 
 const ID = "abcDEF12_-x";
-const NOW = new Date("2026-12-19T20:00:00.000Z");
 const answer = (over: Partial<SongStatusAnswer> & Pick<SongStatusAnswer, "status">) =>
   ({ songId: ID, ...over }) as SongStatusAnswer;
 
 describe("S-038 AC3 progressOf follows the status", () => {
   it("AC3 ingested -> fetching", () => {
-    expect(progressOf(answer({ status: "ingested" }), false, NOW)).toEqual({
+    expect(progressOf(answer({ status: "ingested" }), false)).toEqual({
       step: "fetching",
       songId: ID,
     });
   });
   it("AC3 pendingTranslation + translating -> translating", () => {
-    expect(
-      progressOf(answer({ status: "pendingTranslation", translating: true }), true, NOW),
-    ).toEqual({ step: "translating", songId: ID });
-  });
-  it("AC3 pendingTranslation with a translator and no reason yet -> translating", () => {
-    expect(progressOf(answer({ status: "pendingTranslation", lineCount: 10 }), true, NOW)).toEqual({
+    expect(progressOf(answer({ status: "pendingTranslation", translating: true }), true)).toEqual({
       step: "translating",
       songId: ID,
     });
   });
+  it("AC3 pendingTranslation with a translator, nothing running and no reason -> waiting (retry shown)", () => {
+    expect(progressOf(answer({ status: "pendingTranslation", lineCount: 10 }), true)).toEqual({
+      step: "waiting",
+      songId: ID,
+      translatorConfigured: true,
+    });
+  });
   it("AC3 published -> published with the song page link", () => {
-    expect(progressOf(answer({ status: "published", lineCount: 10 }), false, NOW)).toEqual({
+    expect(progressOf(answer({ status: "published", lineCount: 10 }), false)).toEqual({
       step: "published",
       songId: ID,
       href: `/songs/${ID}`,
@@ -40,7 +41,7 @@ describe("S-038 AC3 progressOf follows the status", () => {
       answer({ status: "pendingTranslation", reason: "translatorUnavailable" }),
       answer({ status: "failed", reason: "internalError" }),
     ]) {
-      const keys = Object.keys(progressOf(a, true, NOW));
+      const keys = Object.keys(progressOf(a, true));
       for (const key of keys)
         expect([
           "step",
@@ -59,7 +60,7 @@ describe("S-038 AC5 failed", () => {
   it.each(["lyricsUnavailable", "videoUnavailable", "interrupted", "internalError"] as const)(
     "AC5 failed / %s can be retried",
     (reason) => {
-      expect(progressOf(answer({ status: "failed", reason }), false, NOW)).toEqual({
+      expect(progressOf(answer({ status: "failed", reason }), false)).toEqual({
         step: "failed",
         songId: ID,
         reason,
@@ -68,7 +69,7 @@ describe("S-038 AC5 failed", () => {
     },
   );
   it("AC5 failed / lyricsNotFound cannot be retried as is (another LRCLIB id is needed)", () => {
-    expect(progressOf(answer({ status: "failed", reason: "lyricsNotFound" }), false, NOW)).toEqual({
+    expect(progressOf(answer({ status: "failed", reason: "lyricsNotFound" }), false)).toEqual({
       step: "failed",
       songId: ID,
       reason: "lyricsNotFound",
@@ -87,7 +88,7 @@ describe("S-038 AC6 waiting for the translation", () => {
   ];
   it.each(reasons)("AC6 pendingTranslation / %s -> waiting with that reason", (reason) => {
     expect(
-      progressOf(answer({ status: "pendingTranslation", lineCount: 10, reason }), true, NOW),
+      progressOf(answer({ status: "pendingTranslation", lineCount: 10, reason }), true),
     ).toEqual({ step: "waiting", songId: ID, reason, translatorConfigured: true });
   });
   it("AC6 retryAfter is passed through untouched", () => {
@@ -96,7 +97,6 @@ describe("S-038 AC6 waiting for the translation", () => {
       progressOf(
         answer({ status: "pendingTranslation", reason: "translatorQuotaExceeded", retryAfter }),
         true,
-        NOW,
       ),
     ).toEqual({
       step: "waiting",
@@ -107,15 +107,16 @@ describe("S-038 AC6 waiting for the translation", () => {
     });
   });
   it("AC6 no automatic translator -> waiting, translatorConfigured false, no reason", () => {
-    expect(progressOf(answer({ status: "pendingTranslation", lineCount: 10 }), false, NOW)).toEqual(
-      { step: "waiting", songId: ID, translatorConfigured: false },
-    );
+    expect(progressOf(answer({ status: "pendingTranslation", lineCount: 10 }), false)).toEqual({
+      step: "waiting",
+      songId: ID,
+      translatorConfigured: false,
+    });
   });
   it("AC6 a translation reason never shows up as a failed step", () => {
     const p = progressOf(
       answer({ status: "pendingTranslation", reason: "translatorUnavailable" }),
       true,
-      NOW,
     );
     expect(p.step).toBe("waiting");
   });

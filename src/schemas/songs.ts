@@ -157,6 +157,9 @@ export type AddSongField = z.infer<typeof AddSongField>;
 
 /** What the form posts: strings only (`FormData`). Each is trimmed and at most 500 characters. */
 const FormText = z.string().trim().max(500);
+/** A typed value sent back to the form: trimmed and cut at the same 500 characters. */
+export const echoFormText = (value: unknown): string =>
+  typeof value === "string" ? value.trim().slice(0, 500) : "";
 export const AddSongForm = z.object({
   youtubeUrl: FormText,
   lrclib: FormText,

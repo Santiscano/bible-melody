@@ -56,9 +56,9 @@ export function SongProgressView({
   const retryAfter = progress.step === "waiting" ? progress.retryAfter : undefined;
   useEffect(() => {
     if (!retryAfter) return;
-    const wait = Date.parse(retryAfter) - Date.now();
-    if (wait <= 0) return;
+    // A new retryAfter is compared with the time it arrived, not the time of mount.
     // Only re-enables the button; it never asks for an attempt.
+    const wait = Math.max(0, Date.parse(retryAfter) - Date.now());
     const timer = setTimeout(() => setNow(Date.now()), wait);
     return () => clearTimeout(timer);
   }, [retryAfter]);

@@ -7,12 +7,7 @@ import { getIngestionStatus } from "./status";
  * One step for the page out of the API's status answer. Pure. Ids and codes only: no title, lyric,
  * Spanish line or provider text can get through.
  */
-export function progressOf(
-  answer: SongStatusAnswer,
-  translatorConfigured: boolean,
-  now: Date = new Date(),
-): SongProgress {
-  void now;
+export function progressOf(answer: SongStatusAnswer, translatorConfigured: boolean): SongProgress {
   const songId = answer.songId;
   switch (answer.status) {
     case "ingested":
@@ -20,21 +15,14 @@ export function progressOf(
     case "published":
       return { step: "published", songId, href: `/songs/${songId}` };
     case "failed": {
-      const reason = answer.reason;
-      if (
-        reason !== "lyricsNotFound" &&
-        reason !== "lyricsUnavailable" &&
-        reason !== "videoUnavailable" &&
-        reason !== "interrupted" &&
-        reason !== "internalError"
-      )
-        return { step: "failed", songId, reason: "internalError", canRetry: true };
-      return { step: "failed", songId, reason, canRetry: reason !== "lyricsNotFound" };
+      const reason = retryableReason(answer.reason);
+      return reason === null
+        ? { step: "failed", songId, reason: "internalError", canRetry: true }
+        : { step: "failed", songId, reason: reason.reason, canRetry: reason.canRetry };
     }
     case "pendingTranslation": {
       if (answer.translating) return { step: "translating", songId };
       const reason = translationReason(answer.reason);
-      if (translatorConfigured && !reason) return { step: "translating", songId };
       return {
         step: "waiting",
         songId,
@@ -44,6 +32,23 @@ export function progressOf(
       };
     }
   }
+}
+
+const FAILURE_REASONS = [
+  "lyricsNotFound",
+  "lyricsUnavailable",
+  "videoUnavailable",
+  "interrupted",
+  "internalError",
+] as const;
+
+/**
+ * The one rule for a failed song: an unknown reason shows as `internalError`; only a missing LRCLIB
+ * entry cannot be retried as is (another LRCLIB id is needed). `retrySong` uses it too.
+ */
+export function retryableReason(reason: SongStatusAnswer["reason"]) {
+  const known = FAILURE_REASONS.find((r) => r === reason);
+  return known ? { reason: known, canRetry: known !== "lyricsNotFound" } : null;
 }
 
 const TRANSLATION_REASONS = [
@@ -61,5 +66,5 @@ export async function getSongProgress(id: string, now = new Date()): Promise<Son
   if (!VideoId.safeParse(id).success) return { step: "notFound" };
   const answer = await getIngestionStatus(id, now);
   if (!answer) return { step: "notFound" };
-  return progressOf(answer, geminiConfig() !== null, now);
+  return progressOf(answer, geminiConfig() !== null);
 }

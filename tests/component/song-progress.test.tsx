@@ -324,6 +324,25 @@ describe("S-038 AC6 waiting for the translation", () => {
     });
     expect(button("Reintentar traducción")!.disabled).toBe(false);
   });
+  it("AC6 a new retryAfter already in the past (but after mount) does not block the button", async () => {
+    const view = show({
+      step: "waiting",
+      songId: ID,
+      reason: "translatorUnavailable",
+      translatorConfigured: true,
+    });
+    await tick(5_000);
+    view.update({
+      step: "waiting",
+      songId: ID,
+      reason: "translatorQuotaExceeded",
+      translatorConfigured: true,
+      retryAfter: new Date(NOW.getTime() + 2_000).toISOString(),
+    });
+    await tick(0);
+    expect(button("Reintentar traducción")!.disabled).toBe(false);
+    expect(retryTranslationAction).not.toHaveBeenCalled();
+  });
   it("AC6 a refused retry shows a plain message and keeps the page", async () => {
     retryTranslationAction.mockResolvedValue({ ok: false, code: "serverError" });
     show({ step: "waiting", songId: ID, reason: "translationInvalid", translatorConfigured: true });

@@ -284,6 +284,19 @@ describe("S-038 AC4 validation", () => {
       expect(allCalls()).toHaveLength(0);
     },
   );
+  it("AC4 the values sent back are trimmed and capped at 500 characters", async () => {
+    const result = await add(
+      goodForm({
+        youtubeUrl: "https://example.com/x",
+        title: `  ${"t".repeat(700)}  `,
+        artist: "  Me  ",
+      }),
+    );
+    expect(result).toMatchObject({ ok: false, code: "invalidInput" });
+    const values = (result as { values: Record<string, string> }).values;
+    expect(values.artist).toBe("Me");
+    expect(values.title).toBe("t".repeat(500));
+  });
   it("AC4 the Server Action answers the same state and does not redirect", async () => {
     const data = goodForm({ youtubeUrl: "https://example.com/x" });
     let result: unknown;
@@ -427,6 +440,16 @@ describe("S-038 AC5 failure and retry", () => {
     expect(queuedJobs()).toBe(0);
     expect(allCalls()).toHaveLength(calls);
   });
+  it("AC5 retrySong refuses a failed song the page marks not retryable, with no LRCLIB call", async () => {
+    await failed({ lrclib: () => reply({ statusCode: 404 }, 404) });
+    await add();
+    await drain();
+    expect(await getSongProgress(VIDEO, NOW)).toMatchObject({ canRetry: false });
+    const calls = allCalls().length;
+    expect(await retrySong(VIDEO, { schedule })).toEqual({ ok: false, code: "notAllowed" });
+    expect(queuedJobs()).toBe(0);
+    expect(allCalls()).toHaveLength(calls);
+  });
   it("AC5 the Server Action retrySongAction answers the same shape", async () => {
     await failed({ oembed404: true });
     await add();
@@ -504,6 +527,24 @@ describe("S-038 AC6 waiting for the translation", () => {
     await drain();
     expect(fake.geminiCalls).toHaveLength(2);
     expect(await getSongProgress(VIDEO, later)).toMatchObject({ step: "published" });
+  });
+  it("AC6 a song saved before the translator was set up is waiting and its retry starts an attempt", async () => {
+    await add();
+    await drain(); // pendingTranslation, no translation record, translator off
+    translatorOn();
+    install((call) => geminiValid(call.units));
+    expect(await getSongProgress(VIDEO, NOW)).toEqual({
+      step: "waiting",
+      songId: VIDEO,
+      translatorConfigured: true,
+    });
+    expect(await retrySongTranslation(VIDEO, { schedule })).toEqual({
+      ok: true,
+      progress: { step: "translating", songId: VIDEO },
+    });
+    await drain();
+    expect(fake.geminiCalls).toHaveLength(1);
+    expect(await getSongProgress(VIDEO, NOW)).toMatchObject({ step: "published" });
   });
   it("AC6 the Server Action retryTranslationAction answers the same shape", async () => {
     translatorOn();

@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  echoFormText,
   toAddSongInput,
   VideoId,
   type AddSongField,
@@ -10,7 +11,7 @@ import { isSongsAddEnabled } from "../../auth/songs-add-gate";
 import { findRetryRequest } from "../../repositories/song-ingestions";
 import { requestTranslation } from "./auto-translation";
 import { getIngestionStatus, startIngestion, STALE_AFTER_MS } from "./ingestion";
-import { getSongProgress, progressOf } from "./progress";
+import { getSongProgress, progressOf, retryableReason } from "./progress";
 
 type Scheduler = (task: () => Promise<void>) => void;
 
@@ -46,7 +47,7 @@ export async function addSongFromForm(
       const values: Record<string, string> = {};
       for (const key of FORM_KEYS) {
         const value = raw[key];
-        values[key] = typeof value === "string" ? value : "";
+        values[key] = echoFormText(value);
       }
       return { ok: false, code: "invalidInput", fields: parsed.fields, values };
     }
@@ -72,6 +73,9 @@ export async function retrySong(
     const current = await getIngestionStatus(songId);
     if (!current) return { ok: false, code: "notFound" };
     if (current.status === "published") return { ok: false, code: "notAllowed" };
+    // Same rule as the page: a missing LRCLIB entry is not retried as is (no LRCLIB call spent).
+    if (current.status === "failed" && retryableReason(current.reason)?.canRetry === false)
+      return { ok: false, code: "notAllowed" };
     const now = new Date();
     const request = await findRetryRequest(songId, new Date(now.getTime() - STALE_AFTER_MS));
     if (!request) return { ok: false, code: "notAllowed" };

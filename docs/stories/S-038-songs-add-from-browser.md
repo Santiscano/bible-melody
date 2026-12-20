@@ -326,6 +326,9 @@ Done: gate `isSongsAddEnabled`, `parseLrclibId`, `VideoId`/`AddSongForm`/`toAddS
 - Test fixes (no assertion weakened): `tests/unit/songs-add-form.test.ts` AC4 valid 200/200 case now checks `toAddSongInput(...).ok` (the `fieldsOf` helper asserts a failure first); `tests/integration/songs-browser.test.ts` AC6 retry tests move the clock 61 s past the 60 s wait a Google 503 sets (S-035), as the preceding test already proves; `tests/e2e/songs-add.spec.ts` network helpers ignore loopback entries (Next's own RSC fetch to the e2e server after a redirect), external hosts still counted.
 - Checks (Node 24): vitest 791/792 (only `AC10 .env.example names SONGS_ADD_FROM_BROWSER`, owner task T5); tsc clean; eslint 0 errors (2 pre-existing warnings); `next build` ok; Playwright 29 passed, 1 skipped (`@live`); network log: 0 external pass-through.
 
+### frontend-dev (review loop 1) — 2026-12-19
+Finding 2 confirmed (RED test: new past `retryAfter` after mount left "Reintentar traducción" disabled). Fix in `SongProgressView`: the effect always schedules `setNow` after `max(0, retryAfter - now)`, so the enabled state follows the current time for every `retryAfter` (past, or future that elapses while mounted); no polling, never starts an attempt. A past value enables on the next tick (0 ms timer; also keeps the lint rule against setState in effects). Waiting without attempt (`reason` absent, translator configured) already renders `waitingReasons.generic` with the button enabled; no copy added.
+
 ## Review
 (code-reviewer, 2026-12-19) Diff `main...HEAD` (5 commits). Checks run (Node 24): S-038 vitest files 247/248
 (only `repo-hygiene AC10 .env.example`, owner task T5); `tsc --noEmit` clean; eslint on `src tests` clean.
@@ -387,3 +390,11 @@ drops only `127.0.0.1` and `localhost`, so external hosts are still counted.
 
 ### qa-engineer (T4) — 2026-12-19
 Full run done on HEAD 319daf6; verdict PASS (see `## QA`). Test map statuses filled. Only red test: `.env.example` name check, owner T5. No scratch left in the worktree; outside it only `%TEMP%\bible-melody-e2e-network.jsonl`.
+
+### backend-dev (review loop 1) — 2026-12-19
+Findings 1, 3, 4, 5 confirmed RED first, then fixed (finding 2 is frontend).
+- 1: `progressOf` maps `pendingTranslation` + nothing running to `waiting` (with `translatorConfigured`), so "Reintentar traducción" shows; the old "translating when configured and no reason" line is gone (deviation from Plan §3, as the reviewer noted). Frontend copy `es.songsAdd.waitingReasons.generic` already exists. Test: unit case updated; integration case proves `retrySongTranslation` starts one attempt and publishes.
+- 3: `retrySong` returns `notAllowed` for `failed/lyricsNotFound` with no LRCLIB call; the rule is `retryableReason` in `progress.ts`, shared with the progress mapping.
+- 4: the unused `now` param of `progressOf` was removed (`getSongProgress` keeps its own for the status read); test call sites updated.
+- 5: `echoFormText` (schemas) trims and caps echoed values at 500 characters.
+Checks: vitest 795/796 (only the owner T5 `.env.example` test red), tsc and eslint clean. Risk: none.

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MobileMenu, SidebarNav } from "@/components/nav/Sidebar";
 import { groupByBook, type Book } from "@/lib/library";
 import { controlOwnsKey } from "@/lib/media";
-import type { SongLink } from "@/schemas/content";
+import type { ArtistSongs } from "@/schemas/content";
 
 let pathname = "/";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
@@ -17,8 +17,22 @@ const books = groupByBook([
 const show = (
   View: typeof SidebarNav,
   list: Book[] | null = books,
-  songs: SongLink[] | null = [],
+  songs: ArtistSongs[] | null = [],
 ) => act(async () => render(<View books={Promise.resolve(list)} songs={Promise.resolve(songs)} />));
+const song = (title: string, id: string, artist = "TAYA") => ({
+  title,
+  artist,
+  href: `/songs/${id}`,
+});
+const groups: ArtistSongs[] = [
+  {
+    key: "taya",
+    name: "TAYA",
+    songs: [song("Other Song", "BBBBBBBBBBB"), song("Test Song", "AAAAAAAAAAA")],
+  },
+  { key: "zed", name: "Zed", songs: [song("Zed Song", "ZZZZZZZZZZZ", "Zed")] },
+];
+const artist = (name: string) => screen.getByRole("button", { name });
 const link = (name: string) => screen.queryByRole("link", { name });
 
 beforeEach(() => {
@@ -82,20 +96,6 @@ describe("S-022 sidebar", () => {
     await show(SidebarNav);
     expect(screen.getByText("Todavía no hay canciones.")).toBeTruthy();
   });
-  it("S-011 AC5 lists one entry per song and marks the current one", async () => {
-    pathname = "/songs/AAAAAAAAAAA";
-    const songs = [
-      { title: "Test Song", href: "/songs/AAAAAAAAAAA" },
-      { title: "Other Song", href: "/songs/BBBBBBBBBBB" },
-    ];
-    await show(SidebarNav, books, songs);
-    expect(link("Test Song")?.getAttribute("aria-current")).toBe("page");
-    expect(link("Other Song")?.hasAttribute("aria-current")).toBe(false);
-    expect(screen.queryByText("Todavía no hay canciones.")).toBeNull();
-    cleanup();
-    await show(SidebarNav, books, null);
-    expect(screen.getByText(/No se pudieron cargar las canciones/)).toBeTruthy();
-  });
 });
 
 describe("S-022 AC3 phone menu", () => {
@@ -141,8 +141,7 @@ describe("S-022 AC3 phone menu", () => {
 
 describe("S-038 sidebar link to add a song", () => {
   it("AC1 always offers 'Agregar canción' at the end of Canciones: with songs, none, or a failed list", async () => {
-    const songs = [{ title: "Test Song", href: "/songs/AAAAAAAAAAA" }];
-    for (const list of [songs, [], null] as (SongLink[] | null)[]) {
+    for (const list of [groups, [], null] as (ArtistSongs[] | null)[]) {
       await show(SidebarNav, books, list);
       expect(link("Agregar canción")?.getAttribute("href")).toBe("/songs/new");
       cleanup();
@@ -152,5 +151,168 @@ describe("S-038 sidebar link to add a song", () => {
     pathname = "/songs/new";
     await show(SidebarNav, books, []);
     expect(link("Agregar canción")?.getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("S-040 songs grouped by artist", () => {
+  it("AC1 AC7 lists one collapsed entry per artist on a non-song page, with no song title", async () => {
+    await show(SidebarNav, books, groups);
+    expect(artist("TAYA").getAttribute("aria-expanded")).toBe("false");
+    expect(artist("Zed").getAttribute("aria-expanded")).toBe("false");
+    expect(link("Test Song")).toBeNull();
+    expect(link("Zed Song")).toBeNull();
+    expect(screen.queryByText("Todavía no hay canciones.")).toBeNull();
+  });
+  it("AC7 leaves every artist collapsed on a Bible chapter", async () => {
+    pathname = "/read/TEST/JHN.2";
+    await show(SidebarNav, books, groups);
+    expect(artist("TAYA").getAttribute("aria-expanded")).toBe("false");
+    expect(artist("Zed").getAttribute("aria-expanded")).toBe("false");
+    expect(link("Test Song")).toBeNull();
+  });
+  it("AC2 an artist opens its songs, each linking to its page, and closes them again", async () => {
+    await show(SidebarNav, books, groups);
+    await userEvent.click(artist("TAYA"));
+    expect(artist("TAYA").getAttribute("aria-expanded")).toBe("true");
+    expect(link("Test Song")?.getAttribute("href")).toBe("/songs/AAAAAAAAAAA");
+    expect(link("Other Song")?.getAttribute("href")).toBe("/songs/BBBBBBBBBBB");
+    expect(link("Zed Song")).toBeNull();
+    await userEvent.click(artist("TAYA"));
+    expect(artist("TAYA").getAttribute("aria-expanded")).toBe("false");
+    expect(link("Test Song")).toBeNull();
+  });
+  it("AC2 several artists may be open at once", async () => {
+    await show(SidebarNav, books, groups);
+    await userEvent.click(artist("TAYA"));
+    await userEvent.click(artist("Zed"));
+    expect(link("Test Song")).toBeTruthy();
+    expect(link("Zed Song")).toBeTruthy();
+  });
+  it("AC6 on a song page its artist is open and marked, and the song is the current page", async () => {
+    pathname = "/songs/AAAAAAAAAAA";
+    await show(SidebarNav, books, groups);
+    expect(artist("TAYA").getAttribute("aria-expanded")).toBe("true");
+    expect(artist("TAYA").getAttribute("aria-current")).toBe("true");
+    expect(link("Test Song")?.getAttribute("aria-current")).toBe("page");
+    expect(link("Other Song")?.hasAttribute("aria-current")).toBe(false);
+    expect(artist("Zed").getAttribute("aria-expanded")).toBe("false");
+    expect(artist("Zed").hasAttribute("aria-current")).toBe(false);
+  });
+  it("AC6 opens the artist of the new song after navigating to another artist's song", async () => {
+    pathname = "/songs/AAAAAAAAAAA";
+    const view = await act(async () =>
+      render(<SidebarNav books={Promise.resolve(books)} songs={Promise.resolve(groups)} />),
+    );
+    expect(artist("Zed").getAttribute("aria-expanded")).toBe("false");
+    pathname = "/songs/ZZZZZZZZZZZ";
+    await act(async () =>
+      view.rerender(<SidebarNav books={Promise.resolve(books)} songs={Promise.resolve(groups)} />),
+    );
+    expect(artist("Zed").getAttribute("aria-expanded")).toBe("true");
+    expect(artist("Zed").getAttribute("aria-current")).toBe("true");
+    expect(link("Zed Song")?.getAttribute("aria-current")).toBe("page");
+  });
+  it("AC6 an artist the learner closed stays closed until the current song changes", async () => {
+    pathname = "/songs/AAAAAAAAAAA";
+    const view = await act(async () =>
+      render(<SidebarNav books={Promise.resolve(books)} songs={Promise.resolve(groups)} />),
+    );
+    await userEvent.click(artist("TAYA"));
+    expect(artist("TAYA").getAttribute("aria-expanded")).toBe("false");
+    await act(async () =>
+      view.rerender(<SidebarNav books={Promise.resolve(books)} songs={Promise.resolve(groups)} />),
+    );
+    expect(artist("TAYA").getAttribute("aria-expanded")).toBe("false");
+    expect(link("Test Song")).toBeFalsy();
+  });
+  it("AC12 a closed artist's list is hidden from assistive technology", async () => {
+    await show(SidebarNav, books, groups);
+    const list = document.getElementById(artist("TAYA").getAttribute("aria-controls") ?? "");
+    expect(list?.hidden).toBe(true);
+    await userEvent.click(artist("TAYA"));
+    expect(list?.hidden).toBe(false);
+  });
+  it("AC8 keeps the empty message and shows no artist entries", async () => {
+    await show(SidebarNav, books, []);
+    expect(screen.getByText("Todavía no hay canciones.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "TAYA" })).toBeNull();
+  });
+  it("AC9 shows the failure message while Biblia keeps working", async () => {
+    await show(SidebarNav, books, null);
+    expect(screen.getByText(/No se pudieron cargar las canciones/)).toBeTruthy();
+    expect(link("Juan")?.getAttribute("href")).toBe("/bible/TEST/JHN");
+    expect(link("Agregar canción")).toBeTruthy();
+  });
+  it("AC10 shows the fallback group as 'Otros artistas'", async () => {
+    const fallback: ArtistSongs[] = [
+      ...groups,
+      { key: "", name: null, songs: [song("Lost Song", "LLLLLLLLLLL", "")] },
+    ];
+    await show(SidebarNav, books, fallback);
+    expect(artist("Otros artistas")).toBeTruthy();
+    await userEvent.click(artist("Otros artistas"));
+    expect(link("Lost Song")?.getAttribute("href")).toBe("/songs/LLLLLLLLLLL");
+  });
+  it("AC12 each artist is a button that exposes and controls its list; songs are only tabbable when open", async () => {
+    await show(SidebarNav, books, groups);
+    const button = artist("TAYA");
+    expect(button.tagName).toBe("BUTTON");
+    expect(button.getAttribute("type")).toBe("button");
+    const id = button.getAttribute("aria-controls");
+    expect(id).toBeTruthy();
+    const list = document.getElementById(id!)!;
+    expect(list.tagName).toBe("UL");
+    expect(within(list).queryAllByRole("link")).toHaveLength(0);
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(within(document.getElementById(id!)!).getAllByRole("link")).toHaveLength(2);
+    await userEvent.keyboard(" ");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(within(document.getElementById(id!)!).queryAllByRole("link")).toHaveLength(0);
+  });
+  it("AC12 keeps DOM order equal to visual order: artist, its songs, next artist", async () => {
+    await show(SidebarNav, books, groups);
+    await userEvent.click(artist("TAYA"));
+    await userEvent.click(artist("Zed"));
+    const order = [
+      artist("TAYA"),
+      link("Other Song")!,
+      link("Test Song")!,
+      artist("Zed"),
+      link("Zed Song")!,
+    ];
+    for (let i = 1; i < order.length; i++) {
+      expect(
+        order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+  });
+});
+
+describe("S-040 AC11 phone menu groups songs by artist", () => {
+  const dialog = () => document.querySelector("dialog")!;
+  const open = async (songs = groups) => {
+    await show(MobileMenu, books, songs);
+    await userEvent.click(screen.getByRole("button", { name: "Abrir menú" }));
+  };
+  it("AC11 lists artists first, opens the current song's artist, and marks the song", async () => {
+    pathname = "/songs/ZZZZZZZZZZZ";
+    await open();
+    const d = within(dialog());
+    expect(d.getByRole("button", { name: "TAYA" }).getAttribute("aria-expanded")).toBe("false");
+    expect(d.getByRole("button", { name: "Zed" }).getAttribute("aria-expanded")).toBe("true");
+    expect(d.getByRole("link", { name: "Zed Song" }).getAttribute("aria-current")).toBe("page");
+    expect(d.queryByRole("link", { name: "Test Song" })).toBeNull();
+  });
+  it("AC11 toggling an artist keeps the dialog open; choosing a song closes it", async () => {
+    await open();
+    const d = within(dialog());
+    await userEvent.click(d.getByRole("button", { name: "TAYA" }));
+    expect(dialog().open).toBe(true);
+    const song = d.getByRole("link", { name: "Test Song" });
+    song.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(song);
+    expect(dialog().open).toBe(false);
   });
 });

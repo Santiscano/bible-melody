@@ -54,7 +54,7 @@ Server Actions: `mineVerse`, `mineLyricLine`, `deleteCard`, `gradeCard(cardId, r
 Auth v1: single user (owner); all mutating actions require a session (simple auth before any public deploy — S-018). Documents keep `userId` for future multi-user.
 
 ### UI (`src/app/`)
-- Layout — sidebar with reviews, Bible books and songs; a menu button opens it under 1024 px.
+- Layout — sidebar with reviews, Bible books and songs grouped by artist (collapsible artist entries, S-040); a menu button opens it under 1024 px.
 - `/` — pending reviews and books. `/bible/[version]/[book]` — chapters of a book.
 - `/read/[version]/[chapter]` — synchronized reader (Language Reactor-like).
 - `/songs/[id]` — YouTube embed (always visible, at least 200×200) + synced EN/ES lyric lines + lyric offset. Songs are listed in the sidebar and on `/`. YouTube refuses embeds on pages opened by IP address, so the app is opened as `localhost`.

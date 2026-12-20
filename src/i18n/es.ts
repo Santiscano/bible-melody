@@ -16,6 +16,7 @@ export const es = {
     booksFailed: "No se pudieron cargar los libros. Recarga la página.",
     songs: "Canciones",
     noSongs: "Todavía no hay canciones.",
+    otherArtists: "Otros artistas",
     songsFailed: "No se pudieron cargar las canciones. Recarga la página.",
     addSong: "Agregar canción",
   },

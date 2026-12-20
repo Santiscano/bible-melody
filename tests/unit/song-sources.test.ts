@@ -299,7 +299,7 @@ describe("S-037 the deadline store is shared state", () => {
     expect(result).toEqual({ ok: false, reason: "lyricsUnavailable", retryAtMs: until });
     expect(f.lrclibCalls()).toHaveLength(0);
   });
-  it("AC1 a 429 writes the deadline (with its jitter) to the store", async () => {
+  it("AC1 a 429 writes the deadline to the store", async () => {
     const f = fakeFetch({ lrclib: () => reply("slow down", 429, { "retry-after": "120" }) });
     await fetchSongSource(VIDEO, LRCLIB_ID, opts(f));
     expect(deadlines.value()).toBe(GOLDEN_FETCHED_AT.getTime() + 120_000);

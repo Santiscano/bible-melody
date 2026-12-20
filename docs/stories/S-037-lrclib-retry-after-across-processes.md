@@ -240,7 +240,28 @@ Conditions (not blockers for merge):
 - Open issues: owner smoke (see `## QA`); T4 licensing re-check pending.
 
 ## Review
-(code-reviewer)
+(code-reviewer, 2026-12-19. Diff `main...HEAD`, S-037 commits f9fc3c6..c45d106.)
+
+Verdict: **APPROVE**
+
+Checked: every change traces to the story; ADR-0012 followed (Mongo `rate_limits`, `$max` upsert with one
+retry on 11000, effective deadline `max(memory, stored)` read inside the queue before each call, `raise`
+awaited before the task ends). Unreadable store: caught, one log line with the error class name only, no
+extra wait; failed write logged and ignored, memory still blocks. Stored document is `{ _id, until }` only;
+no lyrics, error messages or request data logged or stored. Projection + `maxTimeMS` on the `_id` lookup, no
+new index needed. Unit tests inject an in-memory store through a wrapper, so they never reach a real DB.
+`formatWait` rounds up and never prints "0 s"; CLI message matches the plan and carries no lyric text. A1
+queue, jitter and 60 s default unchanged. `docs/architecture.md` accurate. Re-run: the 5 songs/LRCLIB test
+files 118/118 pass; `tsc --noEmit` and `eslint` on the changed files clean.
+
+Findings:
+1. nit — `src/server/services/songs/sources.ts:92` and `scripts/content/lib/songs.ts:15`: lines exceed the
+   Prettier `printWidth` 100 (committed bytes, not CRLF noise). Fix: run `pnpm format` on these two files.
+2. nit — `tests/unit/song-sources.test.ts:302`: the name says "with its jitter" but `random: () => 0`, so
+   no jitter is applied (expected value is exactly 120 s). Fix: rename to "a 429 writes the deadline to
+   the store", or use `random: () => 0.5` and expect 138 s.
+3. minor — owner manual smoke (`## QA`, both runs) is still pending; the AC5 behavior is covered by tests,
+   so it is not blocking, but record the result before closing.
 
 ## QA
 (qa-engineer, T3, 2026-12-19) Node 24 binary, worktree `bible-melody-S-037`.

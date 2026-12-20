@@ -12,7 +12,10 @@ import {
   markIngestionPublished,
 } from "../../../src/server/repositories/song-ingestions";
 import { publishSong } from "../../../src/server/repositories/songs";
-import { fetchSongSource, type LrclibDeadlineStore } from "../../../src/server/services/songs/sources";
+import {
+  fetchSongSource,
+  type LrclibDeadlineStore,
+} from "../../../src/server/services/songs/sources";
 
 export const SONGS_DIR = "scripts/content/data/songs";
 const LINK_TIMEOUT_MS = 30_000;

@@ -89,7 +89,12 @@ export function resetLrclibBackoffForTests(): void {
 export async function fetchSongSource(
   linkOrId: string,
   lrclibId: number,
-  { fetch: injected, timeoutMs, random = Math.random, deadlines = mongoDeadlines }: FetchSongSourceOptions,
+  {
+    fetch: injected,
+    timeoutMs,
+    random = Math.random,
+    deadlines = mongoDeadlines,
+  }: FetchSongSourceOptions,
 ): Promise<SongSourceResult> {
   const get: Fetch = injected ?? ((input, init) => globalThis.fetch(input, init));
   const videoId = parseYouTubeId(linkOrId) ?? (/^[\w-]{11}$/.test(linkOrId) ? linkOrId : null);

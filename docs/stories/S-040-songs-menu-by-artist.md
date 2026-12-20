@@ -2,7 +2,7 @@
 id: S-040
 title: Songs sidebar menu grouped by artist
 type: feature
-status: approved
+status: plan-approved
 size: S
 epic: Songs
 depends_on: [S-022, S-034]
@@ -109,7 +109,113 @@ Resolved at Gate 1 (2026-12-19): the owner approved the story with every assumpt
 - Several artists may be open at once, like books in Biblia.
 
 ## Plan
-(architect)
+(architect, 2026-12-19) — approved by the owner at Gate 2 (2026-12-19); the home page keeps its flat song list.
+
+Navigation-only change. The artist is already stored and already projected by `listSongs()`
+(`src/server/repositories/songs.ts:5`); it is dropped in `listSongLinks`
+(`src/server/services/songs/index.ts:12`). The plan carries it one step further, groups on the
+server with a pure function (same pattern as `groupByBook` in `src/lib/library.ts`), and leaves
+the client component render-only. No API, ingestion, schema-at-rest, index or dependency change,
+so **no ADR**.
+
+### 1. Impacted areas
+- `src/schemas/content.ts` — `SongLink` gains `artist`; new type `ArtistSongs`.
+- `src/lib/song-menu.ts` (new) — pure `groupSongsByArtist()`: normalize, group, sort, fallback.
+- `src/server/services/songs/index.ts` — `listSongLinks` keeps `artist`; new cached `listSongMenu`.
+- `src/app/layout.tsx` — the menu loads `listSongMenu` instead of `listSongLinks`.
+- `src/components/nav/Sidebar.tsx` — `SongList` renders artist toggles with nested songs;
+  `Props.songs` becomes `Promise<ArtistSongs[] | null>`. `MobileMenu` reuses `SidebarNav`, so
+  parity (AC11) comes for free.
+- `src/i18n/es.ts` — `nav.otherArtists: "Otros artistas"`.
+- Not touched: `src/app/page.tsx` (home keeps its flat song list; it ignores the new `artist`
+  field), repositories, `scripts/`, the ingestion API, Biblia (`BookList`, `Section`).
+- `docs/architecture.md` line 57: "sidebar with reviews, Bible books and songs grouped by artist".
+
+### 2. Document model changes
+None. No collection, field, Zod schema, index or backfill change. `listSongs()` already projects
+`{_id, title, artist}` and is already covered by the existing query path (published songs only,
+see `songs-hidden.test.ts`).
+
+### 3. Contract changes (TypeScript types; these are not request inputs, so no Zod)
+```ts
+// src/schemas/content.ts
+export type SongLink = { title: string; artist: string; href: string };
+/** One sidebar entry. `name` null = the fallback group ("Otros artistas"), always last. */
+export type ArtistSongs = { key: string; name: string | null; songs: SongLink[] };
+
+// src/lib/song-menu.ts (pure, no server-only, no i18n import)
+export function normalizeArtist(artist: string): string; // trim, collapse \s+ to " ", lowercase ("en")
+export function groupSongsByArtist(songs: SongLink[]): ArtistSongs[];
+
+// src/server/services/songs/index.ts
+export const listSongLinks = cache(async (): Promise<SongLink[]> => …); // + artist
+export const listSongMenu = cache(async (): Promise<ArtistSongs[]> =>
+  groupSongsByArtist(await listSongLinks()));
+```
+Rules of `groupSongsByArtist` (all decided at Gate 1):
+- Group key = `normalizeArtist(artist)`; empty key → the fallback group (`key: ""`, `name: null`) (AC3, AC10).
+- Songs in a group sorted by title with `Intl.Collator("en", { sensitivity: "base" })`, tie-break by
+  `href`, so the order does not depend on the database order (AC5).
+- Display `name` = the raw-but-trimmed, whitespace-collapsed `artist` of the first song in that
+  sorted order (AC3).
+- Groups sorted by `name` with the same collator, tie-break by `key`; fallback group last (AC5, AC10).
+- `[]` in → `[]` out (AC8). No route handler or server action changes.
+
+UI contract (`SongList` in `Sidebar.tsx`):
+- `songs === null` → `es.nav.songsFailed`; `[]` → `es.nav.noSongs` (unchanged, AC8/AC9).
+- One `<li>` per group with a `<button type="button" aria-expanded aria-controls={id}>` showing
+  `name ?? es.nav.otherArtists`, chevron like `Section`. The controlled `<ul id={id}>` is always
+  in the DOM; its song links render only while open, so they are not tabbable when collapsed (AC12).
+- Each song link keeps `aria-current={currentPage(pathname, href)}` (AC6).
+- `current = group.songs.some(s => s.href === pathname)`; the artist button gets
+  `aria-current={current ? "true" : undefined}`, same marker the Biblia book uses (AC6).
+- Open state is per artist (`useState(current)`), several may be open (Gate 1). When `current`
+  flips from false to true after a client navigation, open it (adjust-state-during-render with a
+  `prevCurrent` state, no `useEffect`), so the newly current artist expands (AC6). Nothing opens on
+  non-song pages (AC7). Collapsing by the learner is respected until the current song changes.
+- The artist button is not an `<a>`, so `MobileMenu`'s close-on-link logic is unaffected: toggling
+  an artist keeps the dialog open; choosing a song closes it (AC11).
+- "Agregar canción" stays after the list, unchanged.
+
+### 4. Storage impact
+Zero. No writes, no new data, no binaries. Read path unchanged (same projection, same query).
+
+### 5. Task list
+| # | Owner | Task | Depends on | Done when |
+|---|-------|------|------------|-----------|
+| T1 | qa-engineer | Write failing tests first: `tests/unit/song-menu.test.ts` (AC1, AC3, AC4, AC5, AC8, AC10); rewrite the song cases in `tests/component/sidebar.test.tsx` to the grouped props and add AC1/AC2/AC6/AC7/AC9/AC11/AC12 cases; integration case for `listSongMenu` (AC4); update e2e `tests/e2e/songs.spec.ts` (the two tests that click/see "Test Song" in the nav must first open "Test Artist") and add one e2e for AC2/AC6 | — | Tests compile and fail for the right reason (RED) |
+| T2 | backend-dev | `SongLink.artist`, `ArtistSongs` type, `src/lib/song-menu.ts`, `listSongLinks` + `listSongMenu`, `layout.tsx` switch, `es.nav.otherArtists` | T1 | Unit + integration tests green; `pnpm typecheck` green except the Sidebar props (fixed in T3) |
+| T3 | frontend-dev | `SongList` artist toggles in `Sidebar.tsx` per the UI contract; `docs/architecture.md` line | T2 (types) | Component + e2e tests green; Biblia tests untouched and green |
+| T4 | qa-engineer | Full run: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e`; fill `## QA` and Test map status | T3 | All green, Test map statuses set |
+
+Parallelism: T2 and T3 can run in parallel once T1 lands if frontend-dev codes against the types
+in section 3 (T2 adds them first in the same branch). Sequential is fine: the story is size S.
+
+### 6. Test strategy
+See `## Test map`. Pure grouping/sorting/normalization is unit-tested (cheap, exhaustive);
+rendering, toggling and ARIA are component tests with grouped fixtures; two e2e checks cover the
+real layout wiring (desktop + phone). AC13 is protected by the existing Biblia component tests and
+`navigation.spec.ts` staying green unchanged, plus song URLs untouched (hrefs still `/songs/{id}`).
+
+### 7. Risks & mitigations
+- **Existing e2e tests break** (`songs.spec.ts` clicks "Test Song" directly from `/`). Mitigation:
+  T1 updates them to open "Test Artist" first; this is an intended behavior change, not a regression.
+- **Locale-dependent sort** (`localeCompare` without a locale differs between Node and browsers).
+  Mitigation: sorting happens on the server in one place with an explicit `Intl.Collator("en")`
+  and deterministic tie-breaks.
+- **Hydration mismatch** from client-side sorting. Mitigation: the client never sorts; it renders
+  the server-built order.
+- **Artist does not open after client navigation** to another artist's song (state initialized
+  once). Mitigation: the adjust-on-`current`-change rule above, covered by a component test that
+  re-renders with a new pathname.
+- **Accents are not folded** ("Taya" vs "Tayá" stay separate). Accepted: the story only asks for
+  case/space normalization; the owner sets `artist` in the API for exact names.
+
+### 8. Needs licensing review?
+No. No content source, text, audio or lyric change; artist names are already stored.
+
+### ADRs
+None proposed.
 
 ## Licensing
 (licensing-guardian) Not needed: no new content source.
@@ -117,6 +223,19 @@ Resolved at Gate 1 (2026-12-19): the owner approved the story with every assumpt
 ## Test map
 | AC | Test | Status |
 |----|------|--------|
+| AC1 | unit `tests/unit/song-menu.test.ts` (one group per artist); component `tests/component/sidebar.test.tsx` (artist buttons shown, no song link visible on `/`) | planned |
+| AC2 | component `sidebar.test.tsx` (click/Enter opens and closes, links point to `/songs/{id}`); e2e `tests/e2e/songs.spec.ts` (open "Test Artist", click "Test Song") | planned |
+| AC3 | unit `song-menu.test.ts` ("TAYA", "Taya", " taya  " → one group, display name of first song by title) | planned |
+| AC4 | unit `song-menu.test.ts` (new artist yields new group); integration `tests/integration/songs.test.ts` (publish a song by a second artist → `listSongMenu` has two groups) | planned |
+| AC5 | unit `song-menu.test.ts` (artists and titles alphabetical, case-insensitive; same result for shuffled input) | planned |
+| AC6 | component `sidebar.test.tsx` (on `/songs/X`: artist expanded, `aria-current="true"` on artist, `"page"` on song; rerender with another artist's song opens it); e2e `songs.spec.ts` | planned |
+| AC7 | component `sidebar.test.tsx` (on `/` and `/read/...`: every artist `aria-expanded="false"`) | planned |
+| AC8 | unit `song-menu.test.ts` (`[]` → `[]`); component `sidebar.test.tsx` (existing "no songs" message, no artist buttons) | planned |
+| AC9 | component `sidebar.test.tsx` (`null` → existing failure message; Biblia still lists books; existing pending-promise test kept) | planned |
+| AC10 | unit `song-menu.test.ts` (`""` and `"   "` → one fallback group, last); component `sidebar.test.tsx` (shows "Otros artistas") | planned |
+| AC11 | component `sidebar.test.tsx` (`MobileMenu`: same structure, toggling an artist keeps the dialog open, choosing a song closes it) | planned |
+| AC12 | component `sidebar.test.tsx` (artist is a `button` with `aria-expanded`/`aria-controls` pointing to its list; song links absent when collapsed; DOM order = visual order) | planned |
+| AC13 | existing Biblia cases in `sidebar.test.tsx` and `tests/e2e/navigation.spec.ts` unchanged and green; song hrefs unchanged | planned |
 
 ## Handoffs
 

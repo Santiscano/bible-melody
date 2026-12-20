@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseLrclibId } from "../lib/lrclib";
 import { parseYouTubeId } from "../lib/youtube";
 import { PhrasePair } from "./content";
 
@@ -77,7 +78,7 @@ export const IngestionTranslation = z.object({
 });
 export type IngestionTranslation = z.infer<typeof IngestionTranslation>;
 
-const VideoId = z.string().regex(/^[\w-]{11}$/);
+export const VideoId = z.string().regex(/^[\w-]{11}$/);
 /** Same bounds as `SaveOffsetInput`: 10 s either way. */
 const OffsetMs = z.number().int().min(-10_000).max(10_000);
 
@@ -149,3 +150,97 @@ export type TranslatorUsage = z.infer<typeof TranslatorUsage>;
  */
 export const RateLimit = z.object({ _id: z.string(), until: z.date() });
 export type RateLimit = z.infer<typeof RateLimit>;
+
+/** The fields of the browser form (S-038); the names the owner sees an error on. */
+export const AddSongField = z.enum(["youtubeUrl", "lrclibId", "title", "artist", "offsetMs"]);
+export type AddSongField = z.infer<typeof AddSongField>;
+
+/** What the form posts: strings only (`FormData`). Each is trimmed and at most 500 characters. */
+const FormText = z.string().trim().max(500);
+export const AddSongForm = z.object({
+  youtubeUrl: FormText,
+  lrclib: FormText,
+  title: FormText.optional(),
+  artist: FormText.optional(),
+  offsetMs: FormText.optional(),
+});
+export type AddSongForm = z.infer<typeof AddSongForm>;
+
+export type ToAddSongInput =
+  { ok: true; input: AddSongInput } | { ok: false; fields: AddSongField[] };
+
+const FORM_KEYS = ["youtubeUrl", "lrclib", "title", "artist", "offsetMs"] as const;
+const FIELD_OF_KEY: Record<(typeof FORM_KEYS)[number], AddSongField> = {
+  youtubeUrl: "youtubeUrl",
+  lrclib: "lrclibId",
+  title: "title",
+  artist: "artist",
+  offsetMs: "offsetMs",
+};
+
+/**
+ * Browser strings -> the same `AddSongInput` the API validates (one source of rules). Keys the
+ * browser adds on its own are ignored. Errors name fields only, never the typed values.
+ */
+export function toAddSongInput(raw: Record<string, unknown>): ToAddSongInput {
+  const text: Record<string, string> = {};
+  const bad = new Set<AddSongField>();
+  for (const key of FORM_KEYS) {
+    const value = typeof raw[key] === "string" ? raw[key] : "";
+    const parsed = FormText.safeParse(value);
+    if (parsed.success) text[key] = parsed.data;
+    else {
+      text[key] = "";
+      bad.add(FIELD_OF_KEY[key]);
+    }
+  }
+
+  const candidate: Record<string, unknown> = { youtubeUrl: text.youtubeUrl };
+  const lrclibId = parseLrclibId(text.lrclib);
+  if (lrclibId !== null) candidate.lrclibId = lrclibId;
+  if (text.title) candidate.title = text.title;
+  if (text.artist) candidate.artist = text.artist;
+  if (text.offsetMs) {
+    if (/^[+-]?\d+$/.test(text.offsetMs)) candidate.offsetMs = Number(text.offsetMs);
+    else bad.add("offsetMs");
+  }
+
+  const result = AddSongInput.safeParse(candidate);
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      const parsed = AddSongField.safeParse(issue.path[0]);
+      bad.add(parsed.success ? parsed.data : "lrclibId");
+    }
+  }
+  if (bad.size > 0 || !result.success) return { ok: false, fields: [...bad] };
+  return { ok: true, input: result.data };
+}
+
+/** What the progress page shows: ids and codes only, never a title, a lyric or provider text. */
+export type SongProgress =
+  | { step: "notFound" }
+  | { step: "fetching"; songId: string }
+  | { step: "translating"; songId: string }
+  | {
+      step: "waiting";
+      songId: string;
+      reason?: SongTranslationReason;
+      translatorConfigured: boolean;
+      retryAfter?: string;
+    }
+  | { step: "failed"; songId: string; reason: SongFailureReason; canRetry: boolean }
+  | { step: "published"; songId: string; href: `/songs/${string}` };
+
+/** The state an add-song Server Action hands back to the form (failures only; success redirects). */
+export type AddSongFormState = null | {
+  ok: false;
+  code: "disabled" | "invalidInput" | "serverError";
+  fields?: AddSongField[];
+  /** The strings the owner typed, to refill the form (only with `invalidInput`). */
+  values?: Record<string, string>;
+};
+
+/** What the retry actions answer. */
+export type SongRetryResult =
+  | { ok: true; progress: SongProgress }
+  | { ok: false; code: "disabled" | "notFound" | "notAllowed" | "serverError" };

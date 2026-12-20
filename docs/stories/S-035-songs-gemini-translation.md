@@ -2,13 +2,14 @@
 id: S-035
 title: "Songs API: automatic EN→ES translation with the Gemini free tier"
 type: feature
-status: in-review
+status: done
 size: L
 epic: Songs
 depends_on: [S-034]
 adrs: [ADR-0004, ADR-0010, ADR-0011] # ADR-0011 (Accepted) supersedes ADR-0004
 needs: [architect, licensing-guardian, translation-engineer]
 created_at: 2026-12-19
+closed_at: 2026-12-19
 ---
 
 # S-035 — Songs API: automatic EN→ES translation with the Gemini free tier

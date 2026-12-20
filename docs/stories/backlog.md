@@ -40,10 +40,11 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-012 | Merged into S-011 | feature | merged |
 | S-013 | Mine lyric lines into the deck (merge short lines, dedup chorus) | feature | seed |
 | S-034 | Songs ingestion API: add a song with one authenticated request (`POST /api/songs`, status endpoint, `pendingTranslation`, in-session translation publishes) | feature | done |
-| S-035 | Songs API: automatic EN→ES translation with Gemini free tier (`Translator` port, fallback to `pendingTranslation`). Needs `licensing-guardian` verdict on sending lyrics to Google, billing never linked | feature | in-review |
+| S-035 | Songs API: automatic EN→ES translation with Gemini free tier (`Translator` port, fallback to `pendingTranslation`). Needs `licensing-guardian` verdict on sending lyrics to Google, billing never linked | feature | done |
 | S-036 | Songs API: find the LRCLIB entry by title and artist when no `lrclibId` is sent | feature | approved |
 | S-037 | Remember the LRCLIB `Retry-After` wait across processes (CLI and dev server); required before public release or automated ingestion | chore | approved |
 | S-038 | Songs: add a song from the browser (YouTube link + LRCLIB entry) and follow it through ingestion and translation to published; token never reaches the browser | feature | approved |
+| S-039 | Songs translator: honest wait labels (503 reads `translatorUnavailable`) and log wording, S-035 follow-up | chore | draft |
 
 ## Epic 4 — Scale & polish
 | ID | Title | Type | Status |

@@ -374,6 +374,24 @@ drops only `127.0.0.1` and `localhost`, so external hosts are still counted.
   UI ignores double clicks, and the translator gate (S-035 waits) is checked before claiming. There is no automatic
   retry loop.
 
+### Loop-1 re-review — 2026-12-19
+(code-reviewer, commit 91ecc99; only findings 1-5 rechecked. Ran S-038 unit, component and integration progress/browser
+files on Node 24: 109/109 pass.)
+
+1. **Resolved.** `progress.ts` drops the `translatorConfigured && !reason` line; a pending song with nothing running
+   maps to `waiting` with `translatorConfigured`, so "Reintentar traducción" shows. The unit test was updated, and an
+   integration case shows the retry starts one attempt and publishes. The Plan §3 deviation is recorded in the handoff.
+2. **Resolved.** `SongProgressView.tsx` now always schedules `setNow` after `max(0, retryAfter - now)`. The new
+   component test (a past `retryAfter` that arrives after mount leaves the button enabled, with no automatic attempt) passes.
+3. **Resolved.** `retrySong` returns `notAllowed` for `failed` with a non-retryable reason. It uses `retryableReason`,
+   the same rule the page uses. The integration test checks that no LRCLIB call is made and no job is queued.
+4. **Resolved.** The unused `now` parameter was removed from `progressOf`.
+5. **Resolved.** `echoFormText` trims the echoed values and cuts them at 500 characters; an integration test covers it.
+
+The fixes add no blocker or major issue.
+
+**Verdict: APPROVE**
+
 ## QA
 (qa-engineer, T4, 2026-12-19, HEAD 319daf6, Node 24)
 

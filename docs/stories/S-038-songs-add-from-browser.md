@@ -2,13 +2,14 @@
 id: S-038
 title: "Songs: add a song from the browser and follow it until it is published"
 type: feature
-status: in-review
+status: done
 size: M
 epic: Songs
 depends_on: [S-034, S-035]
 adrs: [ADR-0006, ADR-0010, ADR-0011, ADR-0013]
 needs: [architect]   # licensing-guardian only if the answer to the access question below changes who may trigger ingestion
 created_at: 2026-12-19
+closed_at: 2026-12-19
 ---
 
 # S-038 — Songs: add a song from the browser and follow it until it is published

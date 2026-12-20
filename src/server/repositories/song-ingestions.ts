@@ -1,12 +1,25 @@
 import "server-only";
-import type { AddSongInput, SongFailureReason, SongIngestion, SongSource } from "@/schemas/songs";
+import type {
+  AddSongInput,
+  SongFailureReason,
+  SongIngestion,
+  SongSource,
+  SongTranslationReason,
+} from "@/schemas/songs";
 import { songIngestions } from "../db/collections";
 
 /** What the status answer needs: never the lines. */
-const STATUS = { status: 1, reason: 1, attempt: 1, lineCount: 1, updatedAt: 1 } as const;
+const STATUS = {
+  status: 1,
+  reason: 1,
+  attempt: 1,
+  lineCount: 1,
+  updatedAt: 1,
+  translation: 1,
+} as const;
 export type IngestionStatusRow = Pick<
   SongIngestion,
-  "_id" | "status" | "reason" | "attempt" | "lineCount" | "updatedAt"
+  "_id" | "status" | "reason" | "attempt" | "lineCount" | "updatedAt" | "translation"
 >;
 
 const requestOf = ({
@@ -145,6 +158,72 @@ export async function markIngestionPublished(videoId: string, now = new Date()):
     await songIngestions()
   ).updateOne(
     { _id: videoId, status: { $in: ["pendingTranslation", "published"] } },
-    { $set: { status: "published", updatedAt: now }, $unset: { source: "", reason: "" } },
+    {
+      $set: { status: "published", updatedAt: now },
+      $unset: { source: "", reason: "", translation: "" },
+    },
   );
+}
+
+/**
+ * Takes the automatic translation of a waiting song: new, failed, or `running` since before
+ * `staleBefore` (its worker is gone). Atomic: of several callers exactly one gets the attempt
+ * number; the others get null (running elsewhere, published, or not waiting).
+ */
+export async function claimTranslation(
+  videoId: string,
+  now: Date,
+  staleBefore: Date,
+): Promise<number | null> {
+  const updated = await (
+    await songIngestions()
+  ).findOneAndUpdate(
+    {
+      _id: videoId,
+      status: "pendingTranslation",
+      $or: [
+        { translation: { $exists: false } },
+        { "translation.state": "failed" },
+        { "translation.state": "running", "translation.updatedAt": { $lt: staleBefore } },
+      ],
+    },
+    {
+      $set: {
+        "translation.state": "running",
+        "translation.startedAt": now,
+        "translation.updatedAt": now,
+      },
+      $unset: { "translation.reason": "" },
+      $inc: { "translation.attempt": 1 },
+    },
+    { returnDocument: "after", projection: { translation: 1 } },
+  );
+  return updated?.translation?.attempt ?? null;
+}
+
+/** Marks the attempt failed with its reason code, only if it is still this attempt and running. */
+export async function finishTranslation(
+  videoId: string,
+  attempt: number,
+  reason: SongTranslationReason,
+  now = new Date(),
+): Promise<boolean> {
+  const { matchedCount } = await (
+    await songIngestions()
+  ).updateOne(
+    {
+      _id: videoId,
+      status: "pendingTranslation",
+      "translation.attempt": attempt,
+      "translation.state": "running",
+    },
+    {
+      $set: {
+        "translation.state": "failed",
+        "translation.reason": reason,
+        "translation.updatedAt": now,
+      },
+    },
+  );
+  return matchedCount === 1;
 }

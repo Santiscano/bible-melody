@@ -1,0 +1,119 @@
+{
+  "method": "llm",
+  "model": "session",
+  "promptVersion": "v1",
+  "verses": [
+    {
+      "ref": "abcDEF12_-x.0",
+      "textEs": "Un farol en la orilla tranquila",
+      "phrasePairs": [
+        {
+          "en": "Lantern on",
+          "es": "Un farol en"
+        },
+        {
+          "en": "the quiet shore",
+          "es": "la orilla tranquila"
+        }
+      ]
+    },
+    {
+      "ref": "abcDEF12_-x.1",
+      "textEs": "Llévame por donde corren los ríos",
+      "phrasePairs": [
+        {
+          "en": "Carry me where rivers run",
+          "es": "Llévame por donde corren los ríos"
+        }
+      ]
+    },
+    {
+      "ref": "abcDEF12_-x.2",
+      "textEs": "Sostén la mañana en tus manos",
+      "phrasePairs": [
+        {
+          "en": "Hold the morning in your hands",
+          "es": "Sostén la mañana en tus manos"
+        }
+      ]
+    },
+    {
+      "ref": "abcDEF12_-x.3",
+      "textEs": "Un farol en la orilla tranquila",
+      "phrasePairs": [
+        {
+          "en": "Lantern on",
+          "es": "Un farol en"
+        },
+        {
+          "en": "the quiet shore",
+          "es": "la orilla tranquila"
+        }
+      ]
+    },
+    {
+      "ref": "abcDEF12_-x.4",
+      "textEs": "Llévame por donde corren los ríos",
+      "phrasePairs": [
+        {
+          "en": "Carry me where rivers run",
+          "es": "Llévame por donde corren los ríos"
+        }
+      ]
+    },
+    {
+      "ref": "abcDEF12_-x.5",
+      "textEs": "Sostén la mañana en tus manos",
+      "phrasePairs": [
+        {
+          "en": "Hold the morning in your hands",
+          "es": "Sostén la mañana en tus manos"
+        }
+      ]
+    },
+    {
+      "ref": "abcDEF12_-x.6",
+      "textEs": "Un farol en la orilla tranquila",
+      "phrasePairs": [
+        {
+          "en": "Lantern on",
+          "es": "Un farol en"
+        },
+        {
+          "en": "the quiet shore",
+          "es": "la orilla tranquila"
+        }
+      ]
+    },
+    {
+      "ref": "abcDEF12_-x.7",
+      "textEs": "Llévame por donde corren los ríos",
+      "phrasePairs": [
+        {
+          "en": "Carry me where rivers run",
+          "es": "Llévame por donde corren los ríos"
+        }
+      ]
+    },
+    {
+      "ref": "abcDEF12_-x.8",
+      "textEs": "Sostén la mañana en tus manos",
+      "phrasePairs": [
+        {
+          "en": "Hold the morning in your hands",
+          "es": "Sostén la mañana en tus manos"
+        }
+      ]
+    },
+    {
+      "ref": "abcDEF12_-x.9",
+      "textEs": "Descansa junto al mar abierto",
+      "phrasePairs": [
+        {
+          "en": "Rest beside the open sea",
+          "es": "Descansa junto al mar abierto"
+        }
+      ]
+    }
+  ]
+}

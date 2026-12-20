@@ -3,7 +3,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { parseYouTubeId } from "../../../src/lib/youtube";
 import { PhrasePair, Song } from "../../../src/schemas/content";
-import { SongSource } from "../../../src/schemas/songs";
+import { SongSource, SongTranslation } from "../../../src/schemas/songs";
+import { Glossary, loadGlossary } from "../../../src/server/domain/glossary";
+import { assembleSong, lineVerses } from "../../../src/server/domain/song-build";
 import { ensureIndexes } from "../../../src/server/db/indexes";
 import {
   findPendingSource,
@@ -11,7 +13,6 @@ import {
 } from "../../../src/server/repositories/song-ingestions";
 import { publishSong } from "../../../src/server/repositories/songs";
 import { fetchSongSource } from "../../../src/server/services/songs/sources";
-import { problemsOf } from "./translate";
 
 export const SONGS_DIR = "scripts/content/data/songs";
 const LINK_TIMEOUT_MS = 30_000;
@@ -24,7 +25,7 @@ export const TranslationFile = z.object({
     z.object({ ref: z.string(), textEs: z.string(), phrasePairs: z.array(PhrasePair) }),
   ),
 });
-export const Glossary = z.array(z.object({ en: z.string(), es: z.array(z.string()).min(1) }));
+export { Glossary, lineVerses };
 
 export const loadJson = async <T>(schema: z.ZodType<T>, path: string): Promise<T> =>
   schema.parse(JSON.parse(await readFile(path, "utf8")));
@@ -35,10 +36,6 @@ export function songPaths(videoId: string, dir: string = SONGS_DIR) {
   const base = `${dir}/${videoId}`;
   return { videoId, base, source: `${base}/source.json`, translation: `${base}/translation.json` };
 }
-
-/** Lyric lines as the translator's input: one "verse" per line. */
-export const lineVerses = (s: SongSource) =>
-  s.lines.map((l) => ({ ref: `${s.videoId}.${l.idx}`, n: l.idx + 1, textEn: l.textEn }));
 
 /**
  * Writes the lines of an API-added song (status `pendingTranslation`) as `source.json`, the same
@@ -62,47 +59,13 @@ export async function pullSong(videoId: string, options: { dir?: string } = {}):
 
 /**
  * Builds the publishable `Song` from source.json + translation.json, or throws listing every
- * broken line. Title, artist and offset come from the source when it carries them (API songs),
- * else from LRCLIB and 0 (file-only songs).
+ * broken line. The checks live in `assembleSong`, shared with the server (S-035).
  */
 export async function buildSong(videoId: string, options: { dir?: string } = {}): Promise<Song> {
   const files = songPaths(videoId, options.dir);
   const source = await loadJson(SongSource, files.source);
-  const { verses: translated, ...origin } = await loadJson(TranslationFile, files.translation);
-  const glossary = await loadJson(Glossary, "scripts/content/glossary.json");
-  const problems: string[] = [];
-  const lines = lineVerses(source).map((verse, i) => {
-    const t = translated.find((x) => x.ref === verse.ref);
-    for (const p of problemsOf(verse, t, glossary)) problems.push(`${verse.ref}: ${p}`);
-    const { idx, startMs, endMs, textEn } = source.lines[i];
-    return {
-      idx,
-      startMs,
-      endMs,
-      textEn,
-      textEs: t?.textEs ?? "",
-      phrasePairs: t?.phrasePairs ?? [],
-      translation: { ...origin, reviewed: false },
-    };
-  });
-  if (problems.length) throw new Error(`Song not publishable:\n  ${problems.join("\n  ")}`);
-  return Song.parse({
-    _id: videoId,
-    youtubeVideoId: videoId,
-    title: source.title ?? source.lrclib.trackName,
-    artist: source.artist ?? source.lrclib.artistName,
-    channelTitle: source.channelTitle,
-    offsetMs: source.offsetMs ?? 0,
-    lines,
-    lyrics: {
-      source: "lrclib",
-      lrclibId: source.lrclib.id,
-      url: source.lrclib.url,
-      fetchedAt: source.fetchedAt,
-      license: "Copyrighted by its authors and publishers. Personal study use only.",
-    },
-    video: { url: source.videoUrl, title: source.videoTitle, fetchedAt: source.fetchedAt },
-  });
+  const translation = await loadJson(SongTranslation, files.translation);
+  return assembleSong(source, translation, await loadGlossary());
 }
 
 const WHY = {

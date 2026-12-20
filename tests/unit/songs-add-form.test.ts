@@ -103,7 +103,9 @@ describe("S-038 AC4 field errors name the field with the problem", () => {
   it("AC4 a title or artist over 200 characters", () => {
     expect(fieldsOf({ ...valid, title: "t".repeat(201) })).toEqual(["title"]);
     expect(fieldsOf({ ...valid, artist: "a".repeat(201) })).toEqual(["artist"]);
-    expect(fieldsOf({ ...valid, title: "t".repeat(200), artist: "a".repeat(200) })).toEqual([]);
+    expect(toAddSongInput({ ...valid, title: "t".repeat(200), artist: "a".repeat(200) }).ok).toBe(
+      true,
+    );
   });
   it("AC4 a text over 500 characters is refused whatever the field", () => {
     expect(fieldsOf({ ...valid, title: "t".repeat(501) })).toEqual(["title"]);

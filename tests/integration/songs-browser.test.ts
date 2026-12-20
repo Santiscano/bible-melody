@@ -489,6 +489,8 @@ describe("S-038 AC6 waiting for the translation", () => {
     await add();
     await drain();
     expect(fake.geminiCalls).toHaveLength(1);
+    const later = new Date(NOW.getTime() + 61_000); // past the 60 s wait a Google 503 sets (S-035)
+    vi.setSystemTime(later);
 
     expect(await retrySongTranslation(VIDEO, { schedule })).toEqual({
       ok: true,
@@ -501,13 +503,14 @@ describe("S-038 AC6 waiting for the translation", () => {
     });
     await drain();
     expect(fake.geminiCalls).toHaveLength(2);
-    expect(await getSongProgress(VIDEO, NOW)).toMatchObject({ step: "published" });
+    expect(await getSongProgress(VIDEO, later)).toMatchObject({ step: "published" });
   });
   it("AC6 the Server Action retryTranslationAction answers the same shape", async () => {
     translatorOn();
     install((call) => (call.n === 1 ? unavailable503() : geminiValid(call.units)));
     await add();
     await drain();
+    vi.setSystemTime(new Date(NOW.getTime() + 61_000)); // past the 60 s wait a Google 503 sets (S-035)
     expect(await retryTranslationAction(VIDEO)).toEqual({
       ok: true,
       progress: { step: "translating", songId: VIDEO },

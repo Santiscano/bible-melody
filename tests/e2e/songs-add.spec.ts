@@ -20,7 +20,9 @@ const entries = (): NetworkEntry[] =>
   readFileSync(NETWORK_LOG, "utf8")
     .split("\n")
     .filter(Boolean)
-    .map((line) => JSON.parse(line) as NetworkEntry);
+    .map((line) => JSON.parse(line) as NetworkEntry)
+    // Next's own requests to this e2e server (RSC fetches after a redirect) are not outside traffic.
+    .filter((e) => e.host !== "127.0.0.1" && e.host !== "localhost");
 const about = (id: string) => entries().filter((e) => e.url.includes(id));
 
 const youtube = (page: Page) => page.getByLabel(/Enlace de YouTube/);

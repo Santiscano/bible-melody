@@ -314,6 +314,18 @@ bypass cannot leave the machine. **Gotcha:** `next build` type-checks `tests/**`
 
 **Owner (T5):** `repo-hygiene.test.ts :: AC10 .env.example names SONGS_ADD_FROM_BROWSER` stays red until `SONGS_ADD_FROM_BROWSER=` is added to `.env.example` (agents may not edit `.env*`).
 
+### frontend-dev (T3) — 2026-12-19
+Built to the T1 contract: `src/app/songs/new/page.tsx`, `src/app/songs/new/[id]/page.tsx`, `AddSongForm`, `SongProgressView`, `SongsAddUnavailable`, sidebar link (end of Canciones), `es.songsAdd` + `es.nav.addSong`. `tests/component`: 146 pass; `tsc --noEmit` and eslint clean. e2e not run (orchestrator). Notes: `AddSongForm` has one extra optional prop `initialYoutubeUrl` (the page passes it from `?v=`, form keyed by it). `SongProgressView` takes `refresh` out of `useRouter()` so polling is not restarted by a new router object; a retry answer shows until the server sends a new `progress` prop. Retry time uses `toLocaleTimeString("es")` with `suppressHydrationWarning`.
+
+### backend-dev (T2) — 2026-12-19
+Done: gate `isSongsAddEnabled`, `parseLrclibId`, `VideoId`/`AddSongForm`/`toAddSongInput`/`SongProgress`/`AddSongFormState`/`SongRetryResult` (`src/schemas/songs.ts`), `progress.ts`, `browser.ts`, `findRetryRequest`, the three Server Actions, `docs/architecture.md`. Route handlers untouched; no new collection or index; token never read.
+**Plan deviation:** `findRetryRequest(videoId, staleBefore)` matches `failed` OR `ingested` not touched since `staleBefore` (same rule as `restartIngestion`/`STALE_AFTER_MS`), so retry works for interrupted songs.
+**T1 test defects (tests not edited):** (1) `songs-add-form.test.ts :: AC4 a title or artist over 200 characters`: its last line expects `fieldsOf(valid 200/200)` to equal `[]`, but `fieldsOf` asserts `ok === false` first, so a valid input can never pass. (2) `songs-browser.test.ts :: AC6 one retry click…` and `AC6 the Server Action retryTranslationAction…`: the first Gemini call is a 503, which (S-035, unchanged) sets the global not-before to now+60 s, so an immediate retry at the same fake instant correctly answers `waiting / translatorQuotaExceeded + retryAfter` and starts nothing. The tests need `vi.setSystemTime(NOW + 61 s)` before the retry. (3) `repo-hygiene AC10 .env.example` stays red until T5 (owner).
+
+### orchestrator — 2026-12-19 (implementation checks)
+- Test fixes (no assertion weakened): `tests/unit/songs-add-form.test.ts` AC4 valid 200/200 case now checks `toAddSongInput(...).ok` (the `fieldsOf` helper asserts a failure first); `tests/integration/songs-browser.test.ts` AC6 retry tests move the clock 61 s past the 60 s wait a Google 503 sets (S-035), as the preceding test already proves; `tests/e2e/songs-add.spec.ts` network helpers ignore loopback entries (Next's own RSC fetch to the e2e server after a redirect), external hosts still counted.
+- Checks (Node 24): vitest 791/792 (only `AC10 .env.example names SONGS_ADD_FROM_BROWSER`, owner task T5); tsc clean; eslint 0 errors (2 pre-existing warnings); `next build` ok; Playwright 29 passed, 1 skipped (`@live`); network log: 0 external pass-through.
+
 ## Review
 (code-reviewer)
 

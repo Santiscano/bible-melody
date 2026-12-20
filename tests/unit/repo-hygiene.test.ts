@@ -44,3 +44,22 @@ describe("S-035 AC6 the Gemini key is never in git", () => {
     expect(grep().trim()).toBe("");
   });
 });
+
+describe("S-038 AC9 AC10 the browser flag is named, never valued, in git", () => {
+  // Owner action (T5): agents may not edit .env*, so this stays red until the owner adds the name.
+  it("AC10 .env.example names SONGS_ADD_FROM_BROWSER with no value (the page is off by default)", () => {
+    const lines = readFileSync(".env.example", "utf8").split(/\r?\n/);
+    expect(lines).toContain("SONGS_ADD_FROM_BROWSER=");
+  });
+  it("AC9 no client component or page of the add flow reads the API token or the Gemini key", () => {
+    const files = [
+      "src/components/songs/AddSongForm.tsx",
+      "src/components/songs/SongProgressView.tsx",
+      "src/components/songs/SongsAddUnavailable.tsx",
+    ];
+    for (const file of files) {
+      const text = readFileSync(file, "utf8");
+      expect(text, file).not.toMatch(/SONGS_API_TOKEN|GEMINI_|process\.env/);
+    }
+  });
+});

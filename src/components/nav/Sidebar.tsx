@@ -134,6 +134,13 @@ export function SidebarNav({ books, songs }: Props) {
           <Suspense fallback={<p className={note}>{es.loading}</p>}>
             <SongList songs={songs} pathname={pathname} />
           </Suspense>
+          <Link
+            href="/songs/new"
+            className={row}
+            aria-current={currentPage(pathname, "/songs/new")}
+          >
+            {es.nav.addSong}
+          </Link>
         </Section>
       </ul>
     </nav>

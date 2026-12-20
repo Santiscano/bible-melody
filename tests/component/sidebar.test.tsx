@@ -138,3 +138,19 @@ describe("S-022 AC3 phone menu", () => {
     expect(seen).toEqual([true, true, false]);
   });
 });
+
+describe("S-038 sidebar link to add a song", () => {
+  it("AC1 always offers 'Agregar canción' at the end of Canciones: with songs, none, or a failed list", async () => {
+    const songs = [{ title: "Test Song", href: "/songs/AAAAAAAAAAA" }];
+    for (const list of [songs, [], null] as (SongLink[] | null)[]) {
+      await show(SidebarNav, books, list);
+      expect(link("Agregar canción")?.getAttribute("href")).toBe("/songs/new");
+      cleanup();
+    }
+  });
+  it("AC1 is marked as the current page on /songs/new", async () => {
+    pathname = "/songs/new";
+    await show(SidebarNav, books, []);
+    expect(link("Agregar canción")?.getAttribute("aria-current")).toBe("page");
+  });
+});

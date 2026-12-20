@@ -1,0 +1,38 @@
+import { connection } from "next/server";
+import { AddSongForm } from "@/components/songs/AddSongForm";
+import { SongsAddUnavailable } from "@/components/songs/SongsAddUnavailable";
+import { es } from "@/i18n/es";
+import { VideoId } from "@/schemas/songs";
+import { isSongsAddEnabled } from "@/server/auth/songs-add-gate";
+import { addSongAction } from "./actions";
+
+export default async function NewSongPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ v?: string }>;
+}) {
+  await connection();
+  const enabled = isSongsAddEnabled();
+  const { v } = await searchParams;
+  const video = VideoId.safeParse(v);
+  return (
+    <div className="mx-auto w-full max-w-xl px-4 py-8 lg:px-0">
+      <h1 className="font-reading text-3xl font-semibold sm:text-4xl">{es.songsAdd.title}</h1>
+      {enabled ? (
+        <>
+          <p className="mt-2 text-olive">{es.songsAdd.intro}</p>
+          {/* Remount when the prefilled video changes, so the new value shows. */}
+          <AddSongForm
+            key={video.success ? video.data : ""}
+            action={addSongAction}
+            initialYoutubeUrl={
+              video.success ? `https://www.youtube.com/watch?v=${video.data}` : undefined
+            }
+          />
+        </>
+      ) : (
+        <SongsAddUnavailable />
+      )}
+    </div>
+  );
+}

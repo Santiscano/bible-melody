@@ -2,7 +2,7 @@
 id: S-040
 title: Songs sidebar menu grouped by artist
 type: feature
-status: in-progress
+status: in-review
 size: S
 epic: Songs
 depends_on: [S-022, S-034]
@@ -210,23 +210,23 @@ in section 3 (T2 adds them first in the same branch). Sequential is fine: the st
 ### 6. Test strategy
 
 See `## Test map
-Status: `red`= written, fails for the missing behavior (T1);`guard`= passes today and must stay green;`e2e-unrun` = written, not run (needs server/DB).
+Status (QA run 2026-12-19): `pass` = automated test green. Earlier T1 statuses (red, guard, e2e-unrun) are superseded.
 
-| AC   | Test                                                                                                                                                                                                                                           | Status                         |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| AC1  | unit `tests/unit/song-menu.test.ts::AC1 makes one group per artist, not one per song`; component `tests/component/sidebar.test.tsx::AC1 AC7 lists one collapsed entry per artist on a non-song page, with no song title`                       | red                            |
-| AC2  | component `sidebar.test.tsx::AC2 an artist opens its songs...`, `::AC2 several artists may be open at once`; e2e `tests/e2e/songs.spec.ts::a learner opens a song...` (opens "Test Artist" first) and `::AC2 AC6 the sidebar lists artists...` | red / e2e-unrun                |
-| AC3  | unit `song-menu.test.ts::AC3 groups artists that differ only by case or spaces...`, `::AC3 collapses repeated inner spaces...`                                                                                                                 | red                            |
-| AC4  | unit `song-menu.test.ts::AC4 a song by a new artist yields a new group...`; integration `tests/integration/songs.test.ts::AC4 a song by a second artist adds a group with no other change`                                                     | red                            |
-| AC5  | unit `song-menu.test.ts::AC5 sorts artists and titles alphabetically...`, `::AC5 breaks title ties by href...`                                                                                                                                 | red                            |
-| AC6  | component `sidebar.test.tsx::AC6 on a song page its artist is open and marked...`, `::AC6 opens the artist of the new song after navigating...`; e2e `songs.spec.ts::AC2 AC6 ...`                                                              | red / e2e-unrun                |
-| AC7  | component `sidebar.test.tsx::AC7 leaves every artist collapsed on a Bible chapter` (and the `/` case in AC1 AC7)                                                                                                                               | red                            |
-| AC8  | unit `song-menu.test.ts::AC8 returns no groups when there are no songs`; component `sidebar.test.tsx::AC8 keeps the empty message...` (+ existing "AC4 says there are no songs yet")                                                           | red (unit) / guard (component) |
-| AC9  | component `sidebar.test.tsx::AC9 shows the failure message while Biblia keeps working`; e2e `songs.spec.ts::AC9 a song waiting for its translation...` (now opens the artist first)                                                            | guard / e2e-unrun              |
-| AC10 | unit `song-menu.test.ts::AC10 keeps songs without a usable artist...`; component `sidebar.test.tsx::AC10 shows the fallback group as 'Otros artistas'`                                                                                         | red                            |
-| AC11 | component `sidebar.test.tsx` describe "S-040 AC11 phone menu..." (2 cases)                                                                                                                                                                     | red                            |
-| AC12 | component `sidebar.test.tsx::AC12 each artist is a button...`, `::AC12 keeps DOM order equal to visual order...`                                                                                                                               | red                            |
-| AC13 | existing Biblia cases in `sidebar.test.tsx` and `tests/e2e/navigation.spec.ts`, unchanged                                                                                                                                                      | guard                          |
+| AC   | Test                                                                                                                                                                                                                                           | Status |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| AC1  | unit `tests/unit/song-menu.test.ts::AC1 makes one group per artist, not one per song`; component `tests/component/sidebar.test.tsx::AC1 AC7 lists one collapsed entry per artist on a non-song page, with no song title`                       | pass   |
+| AC2  | component `sidebar.test.tsx::AC2 an artist opens its songs...`, `::AC2 several artists may be open at once`; e2e `tests/e2e/songs.spec.ts::a learner opens a song...` (opens "Test Artist" first) and `::AC2 AC6 the sidebar lists artists...` | pass   |
+| AC3  | unit `song-menu.test.ts::AC3 groups artists that differ only by case or spaces...`, `::AC3 collapses repeated inner spaces...`                                                                                                                 | pass   |
+| AC4  | unit `song-menu.test.ts::AC4 a song by a new artist yields a new group...`; integration `tests/integration/songs.test.ts::AC4 a song by a second artist adds a group with no other change`                                                     | pass   |
+| AC5  | unit `song-menu.test.ts::AC5 sorts artists and titles alphabetically...`, `::AC5 breaks title ties by href...`                                                                                                                                 | pass   |
+| AC6  | component `sidebar.test.tsx::AC6 on a song page its artist is open and marked...`, `::AC6 opens the artist of the new song after navigating...`; e2e `songs.spec.ts::AC2 AC6 ...`                                                              | pass   |
+| AC7  | component `sidebar.test.tsx::AC7 leaves every artist collapsed on a Bible chapter` (and the `/` case in AC1 AC7)                                                                                                                               | pass   |
+| AC8  | unit `song-menu.test.ts::AC8 returns no groups when there are no songs`; component `sidebar.test.tsx::AC8 keeps the empty message...` (+ existing "AC4 says there are no songs yet")                                                           | pass   |
+| AC9  | component `sidebar.test.tsx::AC9 shows the failure message while Biblia keeps working`; e2e `songs.spec.ts::AC9 a song waiting for its translation...` (now opens the artist first)                                                            | pass   |
+| AC10 | unit `song-menu.test.ts::AC10 keeps songs without a usable artist...`; component `sidebar.test.tsx::AC10 shows the fallback group as 'Otros artistas'`                                                                                         | pass   |
+| AC11 | component `sidebar.test.tsx` describe "S-040 AC11 phone menu..." (2 cases)                                                                                                                                                                     | pass   |
+| AC12 | component `sidebar.test.tsx::AC12 each artist is a button...`, `::AC12 keeps DOM order equal to visual order...`                                                                                                                               | pass   |
+| AC13 | existing Biblia cases in `sidebar.test.tsx` and `tests/e2e/navigation.spec.ts`, unchanged                                                                                                                                                      | pass   |
 
 ## Handoffs
 
@@ -236,8 +236,40 @@ Status: `red`= written, fails for the missing behavior (T1);`guard`= passes toda
 
 ## Review
 
-(code-reviewer)
+**Verdict: APPROVE** (code-reviewer, 2026-12-19, commit cc951cd). Restored by the orchestrator: the
+original text was overwritten by a parallel edit of `## QA`.
+
+Checks: song-menu, sidebar and songs integration tests 38/38, typecheck clean, lint clean on touched
+files. Grouping, sorting with tie-breaks and the fallback group match the Plan; grouping runs on the
+server only (no hydration mismatch); the current song's artist opens on first load and after client
+navigation without an effect; artist buttons expose `aria-expanded`, `aria-controls` and
+`aria-current`; no golden rule is touched.
+
+Findings (none blocking):
+
+1. minor — branch history: the S-038 merge (`7fea052`) was on this branch but not on `main`.
+   Resolved: the owner merged S-038 into `main` (`73a7c6f`), so the diff against `main` holds only S-040.
+2. minor — `tests/component/sidebar.test.tsx`: no test for "a closed artist stays closed until the
+   current song changes". Fixed: added that case (passes as a regression guard).
+3. nit — `src/components/nav/Sidebar.tsx`: a closed artist's list was an empty `<ul>`. Fixed:
+   `hidden={!open}`, with a component test (RED observed, then GREEN).
+4. nit — AC12 test checks link absence instead of moving focus with `userEvent.tab()`. Not changed:
+   links do not exist while closed, so they cannot take focus.
+
+After the fixes: Vitest 819/820 (the one failure is the pre-existing S-038 `repo-hygiene` AC10
+`.env.example` test), typecheck and lint clean, Playwright 30 passed / 1 skipped.
 
 ## QA
 
-(qa-engineer)
+**Verdict: PASS** (qa-engineer, 2026-12-19, branch story/S-040-songs-menu-by-artist)
+
+Runs (Node 24):
+
+- `tsc --noEmit`: clean.
+- ESLint: 0 errors, 6 warnings, all pre-existing in untouched files.
+- Vitest: 45 files, 818 tests: 817 passed, 1 failed. The failure is the known pre-existing `tests/unit/repo-hygiene.test.ts` "S-038 AC10 .env.example names SONGS_ADD_FROM_BROWSER" (from S-038 on main; unrelated to S-040).
+- `next build`: succeeds. Playwright: 30 passed, 1 skipped (`audio-remote.live.spec.ts`, needs `E2E_LIVE=1`, unrelated).
+
+Coverage: AC1-AC13 each have at least one passing automated test (see Test map); no AC is uncovered. AC8/AC9/AC10 are covered at unit and component level, AC11/AC12 at component level, AC2/AC6 also in e2e.
+
+Exploratory notes: nothing risky; navigation-only change with no storage or API impact. Mobile and keyboard behavior is verified by jsdom component tests plus the existing e2e phone/keyboard navigation tests, not by a dedicated real-device run.

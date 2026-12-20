@@ -2,11 +2,11 @@
 id: S-037
 title: "Remember the LRCLIB Retry-After wait across processes"
 type: chore
-status: approved
+status: plan-approved
 size: S
 epic: Songs
 depends_on: [S-034]
-adrs: [ADR-0010]
+adrs: [ADR-0010, ADR-0012]
 needs: [architect, licensing-guardian]
 created_at: 2026-12-19
 ---
@@ -69,7 +69,110 @@ And the stored record is never committed to git and holds no lyrics, only the ti
 <!-- Sections below are appended by agents during the workflow -->
 
 ## Plan
-(architect)
+(architect, 2026-12-19. ADR: [ADR-0012](../adr/0012-lrclib-retry-after-shared-deadline.md), Accepted; amends ADR-0010.)
+
+### Decision summary
+- **Store: MongoDB**, not a local file. One document `{ _id: "lrclib:notBefore", until: Date }` in a new
+  collection `rate_limits`. Why: the dev server, every `song-ingest` run, every sibling worktree and a future
+  hosted instance (S-018) all use the same Atlas database, while a gitignored file is per worktree and per
+  cwd and needs file locking for "never earlier". Same shape and `$max` rule as S-035's `gemini:notBefore`.
+- **Never earlier:** written with `updateOne({ _id }, { $max: { until } }, { upsert: true })`, retried
+  once on duplicate key (11000), exactly as S-035 does. The in-memory `__lrclibNotBefore` stays as a floor:
+  effective deadline = `max(memory, stored)`.
+- **AC5 rule:** missing record → no wait. Unreadable record (database error, timeout, missing env, `until`
+  not a Date) → **no extra wait** (the in-memory floor still applies), one log line, never a crash. Not the
+  60 s default: an unreadable store almost always means Atlas is offline or unconfigured, and a 60 s
+  default would block every offline or misconfigured CLI run for a reason LRCLIB never gave. Residual risk:
+  one LRCLIB request inside another process's window while Atlas is down (single owner; accepted in ADR-0012).
+  A failed write is logged and ignored (memory already raised).
+- **API answer:** unchanged (`failed` / `lyricsUnavailable`, no time left). Story keeps "only the CLI
+  message and the existing status answer". Adding `retryAfter` to the status answer (S-035 adds that field
+  for the translator) is a possible follow-up, not this story.
+- **Scope kept:** the one-request-at-a-time queue stays per process (A1, out of scope); jitter and 60 s
+  default unchanged.
+
+### 1. Impacted areas
+- `src/schemas/songs.ts` — `RateLimit` Zod schema `{ _id: string, until: Date }`.
+- `src/server/db/collections.ts` — `rateLimits()` accessor for `rate_limits`.
+- `src/server/repositories/rate-limits.ts` (new) — `readLrclibNotBefore(): Promise<Date | null>` (projection
+  `{ until: 1 }`, `maxTimeMS: 2000`; throws on a non-Date `until`, so the caller treats it as unreadable)
+  and `raiseLrclibNotBefore(until: Date): Promise<void>` (`$max` upsert, one retry on 11000).
+- `src/server/services/songs/sources.ts` — a store port
+  `LrclibDeadlineStore = { read(): Promise<number | null>; raise(untilMs: number): Promise<void> }`,
+  default = the Mongo repository, injectable as `FetchSongSourceOptions.deadlines` (unit tests).
+  Inside the queue task, before the call: `read` (errors caught → `null` + log) → if
+  `now < max(memory, stored)` return `lyricsUnavailable` with `retryAtMs`, zero LRCLIB calls. On 429/503:
+  `holdOff` raises memory as today, returns `until`, then `await raise(until)` (errors caught + log) before
+  the task ends, so the next queued task and other processes see it. Failure result gains an optional
+  `retryAtMs?: number`, set only for a deadline (refused, or just set by 429/503). `resetLrclibBackoffForTests`
+  stays sync and only clears memory (the DB record is cleared by `setupTestDb`'s per-test `deleteMany`).
+- `scripts/content/lib/songs.ts` — pure `formatWait(ms)` ("45 s", "2 min 5 s", "1 h 3 min"; rounds up, never
+  "0 s"); `ingestSongToFile` takes optional `deadlines` (tests) and, when `retryAtMs` is set, throws
+  `Song not ingested: LRCLIB asked to wait, try again in <formatWait> (lyricsUnavailable)`. No lyric text.
+- `scripts/content/cli.ts` — no logic change (`closeDb()` already runs at the end; `song-ingest` now opens
+  the client through the store). Usage comment unchanged.
+- `src/server/services/songs/ingestion.ts` — no change (ignores `retryAtMs`).
+- Docs: `docs/architecture.md` line 48 (deadline shared across processes in `rate_limits`, queue still per
+  process) and the Data model list (`rate_limits`). ADR-0010 is not edited (accepted); ADR-0012 amends it.
+- Logging (no lyrics, no error messages of third-party payloads): `[lrclib] deadline store unreadable: <error.name>`
+  and `[lrclib] deadline store write failed: <error.name>`.
+
+### 2. Document model changes
+- New collection `rate_limits`, one document: `{ _id: "lrclib:notBefore", until: Date }`. No other fields
+  (no song id, no lyrics, no request data). Lookup by `_id` only → no new index.
+- No change to `songs`, `song_ingestions` or any existing document; no backfill.
+- Note for merge order: S-035 adds `translator_usage` with the same `{ _id, until }` shape. Both can coexist;
+  folding `gemini:notBefore` into `rate_limits` is an optional later chore.
+
+### 3. Contract changes
+- No Route Handler or Server Action change. `POST /api/songs` / `GET /api/songs/[id]` answers are unchanged.
+- Internal: `fetchSongSource(link, lrclibId, { fetch?, timeoutMs, random?, deadlines? })`; failure result
+  `{ ok: false; reason; retryAtMs?: number }`. `ingestSongToFile(link, lrclibId, { dir?, fetch?, deadlines? })`.
+
+### 4. Storage impact
+- One document, about 60 bytes. Ops: +1 `_id` read per LRCLIB call, +1 write per 429/503. Negligible on the
+  free cluster. No binaries, no raw payloads, no lyrics in MongoDB from this story.
+
+### 5. Task list (in order)
+| # | Owner | Task | Depends | Done when |
+|---|-------|------|---------|-----------|
+| T1 | `qa-engineer` | Write AC1-AC6 tests first (see Test strategy). Add `tests/helpers/lrclib-deadlines.ts` (in-memory fake store, and a failing one). Update existing `tests/unit/song-sources.test.ts` to inject the fake store (unit tests must never reach a real database) and adjust any `toEqual` on failure results for the optional `retryAtMs`. | — | New tests fail for the right reason (red); existing tests still compile |
+| T2 | `backend-dev` | Schema, collection accessor, `repositories/rate-limits.ts`, store port + read/raise in `sources.ts`, `retryAtMs`, `formatWait` + CLI message, `docs/architecture.md` (line 48 + data model). | T1 | All T1 tests green; `pnpm typecheck`, `pnpm lint`, `pnpm test` green; no lyric text in any new log line |
+| T3 | `qa-engineer` | Green run, fill `## Test map`. Manual smoke (a real 429 cannot be forced): one real `song-ingest` with Atlas reachable (works as before) and one with `MONGODB_URI` unset (logs "unreadable", still ingests, no crash). | T2 | Test map complete; manual notes in `## QA` |
+| T4 | `licensing-guardian` | Light re-check: A2 now met across processes (code + tests read only). | T2 | Verdict in `## Licensing` |
+
+T3 and T4 can run in parallel after T2. No `frontend-dev`, `content-engineer`, `alignment-engineer` or
+`translation-engineer` work. `pnpm e2e` is unaffected (no UI change) but runs for the DoD.
+
+### 6. Test strategy
+"New process" is simulated by `resetLrclibBackoffForTests()` (clears memory, as a fresh process has none)
+while the `rate_limits` document stays.
+
+| AC | Level | Location | What |
+|----|-------|----------|------|
+| AC1 | integration | `tests/integration/lrclib-deadline.test.ts` (new, `setupTestDb`) | 429 with `Retry-After: 120` → reset memory → next `fetchSongSource` makes 0 LRCLIB calls, `lyricsUnavailable`; via the API path the record ends `failed/lyricsUnavailable` |
+| AC2 | integration | same file | API `POST` + `drain()` gets 429 → reset memory → `ingestSongToFile` makes 0 LRCLIB calls; and the reverse (CLI 429 → reset → `POST` → `failed/lyricsUnavailable`, 0 calls) |
+| AC3 | unit + integration | `tests/unit/song-wait-format.test.ts`; AC2 file | `formatWait` rounds up to whole seconds: 1 → "1 s", 59 001 → "1 min", 125 000 → "2 min 5 s", 3 780 000 → "1 h 3 min"; `ingestSongToFile` rejects with "try again in" and the message contains none of the fixture lyric lines |
+| AC4 | integration | same file | stored `until` in the past → exactly one LRCLIB call, ok result; existing A1 serial-queue tests stay green |
+| AC5 | unit + integration | `tests/unit/song-sources.test.ts`; same integration file | no record → call goes out; `until: "garbage"` → call goes out, no throw, one log line without lyrics; store `read` rejects → call goes out, no throw; store `raise` rejects after a 429 → no throw and the in-memory deadline still blocks the next call |
+| AC6 | integration | same file | stored deadline 10 min ahead, then a 429 with `Retry-After: 5` → stored `until` unchanged; the stored document's keys are exactly `_id`, `until`; no file is written outside the songs data folder |
+
+### 7. Risks & mitigations
+- **Atlas down while another process holds a deadline** → one request inside the window. Accepted (AC5 rule,
+  ADR-0012); the in-memory floor still protects within the process.
+- **Offline `song-ingest` is slower** (up to the client's 5 s server selection + 2 s read) before it goes on.
+  Accepted; it fails on LRCLIB anyway when truly offline.
+- **Unit tests reaching a real database** through the default store if `MONGODB_URI` happens to be in the
+  shell env. Mitigation: T1 injects a fake store in every unit test of `fetchSongSource`.
+- **Corrupt `until` of a BSON type above Date** would make `$max` keep it. Reads treat it as no wait; the owner
+  deletes the document. Very unlikely (only our code writes it).
+- **A huge stored deadline** (bad clock, bad header) blocks LRCLIB until it passes. The CLI prints the time left,
+  so it is visible; the owner can delete the document. No cap added (a cap could shorten a real `Retry-After`).
+- **Merge order with S-035**: both touch `collections.ts` and `src/schemas/songs.ts` → small textual conflict,
+  resolve by keeping both accessors and schemas.
+
+### 8. Needs licensing review?
+**Yes, light:** `licensing-guardian` confirms A2 is met across processes (T4). No new source or terms.
 
 ## Licensing
 (licensing-guardian)
@@ -80,6 +183,9 @@ And the stored record is never committed to git and holds no lyrics, only the ti
 
 ## Owner decisions (Gate 1, 2026-12-19)
 - Approved. Ships before S-036 (which adds a new LRCLIB search call).
+
+## Owner decisions (Gate 2, 2026-12-19)
+- Plan approved; ADR-0012 accepted.
 
 ## Handoffs
 ### product-owner — 2026-12-19

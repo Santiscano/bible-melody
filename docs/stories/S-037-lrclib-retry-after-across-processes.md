@@ -2,7 +2,7 @@
 id: S-037
 title: "Remember the LRCLIB Retry-After wait across processes"
 type: chore
-status: plan-approved
+status: in-progress
 size: S
 epic: Songs
 depends_on: [S-034]
@@ -180,6 +180,12 @@ while the `rate_limits` document stays.
 ## Test map
 | AC | Test | Status |
 |----|------|--------|
+| AC1 | tests/integration/lrclib-deadline.test.ts::"AC1 a 429 with Retry-After is stored; after a restart no LRCLIB call goes out", "AC1 a 503 without Retry-After stores the 60 s default", "AC1 through the API the song ends failed/lyricsUnavailable with zero LRCLIB calls"; tests/unit/song-sources.test.ts::"AC1 a stored future deadline blocks the call even with empty memory", "AC1 a 429 writes the deadline (with its jitter) to the store" | RED |
+| AC2 | tests/integration/lrclib-deadline.test.ts::"AC2 set by the API, the CLI honors it...", "AC2 set by the CLI, the API honors it..." | RED |
+| AC3 | tests/unit/song-wait-format.test.ts::"AC3 formatWait" (table); tests/integration/lrclib-deadline.test.ts::"AC3 the refusal names the time left..." | RED |
+| AC4 | tests/integration/lrclib-deadline.test.ts::"AC4 ..." (3 tests); tests/unit/song-sources.test.ts::"AC4 a stored deadline in the past does not block" | RED (integration) / green (unit, passes already) |
+| AC5 | tests/unit/song-sources.test.ts::"AC5 ..." (4 tests); tests/integration/lrclib-deadline.test.ts::"AC5 ..." (4 tests) | RED |
+| AC6 | tests/integration/lrclib-deadline.test.ts::"AC6 ..." (5 tests) | RED |
 
 ## Owner decisions (Gate 1, 2026-12-19)
 - Approved. Ships before S-036 (which adds a new LRCLIB search call).
@@ -192,6 +198,18 @@ while the `rate_limits` document stays.
 - Changed: story drafted from the S-034 licensing loop-1 re-check follow-up.
 - How to verify: read the ACs.
 - Open issues: see Open questions.
+
+### qa-engineer — 2026-12-19
+- Changed: tests/helpers/lrclib-deadlines.ts (memoryDeadlines, failingDeadlines), tests/integration/lrclib-deadline.test.ts (new), tests/unit/song-wait-format.test.ts (new), tests/unit/song-sources.test.ts (injects a fresh fake store per test through a local wrapper; the two A2 toEqual on a 429 result now include retryAtMs).
+- RED evidence: song-wait-format 13 fail (formatWait is not a function); song-sources 7 fail (3 adjusted A2 tests, 2 AC5 log tests, 2 AC1 store tests; the other 28 pass); lrclib-deadline.test.ts fails at import (Cannot find package @/server/repositories/rate-limits). Full suite: 21 failed, 523 passed; the only unrelated failure is tests/unit/repo-hygiene.test.ts (S-035 .env.example GEMINI_LYRICS_OPT_IN), which fails with or without this story.
+- Contract pinned for backend-dev T2:
+  - `@/server/repositories/rate-limits` exports `readLrclibNotBefore(): Promise<Date | null>` (missing -> null; non-Date until -> rejects) and `raiseLrclibNotBefore(until: Date)`; collection `rate_limits`, document `{ _id: "lrclib:notBefore", until: Date }` only, `$max` semantics, safe under concurrent raises.
+  - `FetchSongSourceOptions.deadlines?: { read(): Promise<number | null>; raise(untilMs: number): Promise<void> }`; default is the Mongo store.
+  - Failure result carries `retryAtMs` (epoch ms, = max(memory, stored)) when refused by a deadline AND when this call just got a 429/503 (with jitter); other failures have no `retryAtMs` key.
+  - A 429/503 awaits `raise(until)` before returning; read/raise errors never throw. Logs exactly `[lrclib] deadline store unreadable: <error.name>` / `[lrclib] deadline store write failed: <error.name>`, never the error message or lyrics; a non-Date stored until counts as unreadable (one log line) and means no extra wait.
+  - `formatWait(ms)` exported from scripts/content/lib/songs.ts: ceil to whole seconds, min "1 s", "45 s", "1 min", "2 min 5 s", "1 h", "1 h 3 min".
+  - `ingestSongToFile` throws `Song not ingested: LRCLIB asked to wait, try again in <formatWait> (lyricsUnavailable)` when retryAtMs is set (time left = retryAtMs - now), writes no file; other failures keep the old message.
+- Open issue: unit tests pass `deadlines` which does not type-check until T2 adds the option.
 
 ## Review
 (code-reviewer)

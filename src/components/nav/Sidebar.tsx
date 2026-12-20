@@ -5,10 +5,10 @@ import { Suspense, use, useEffect, useId, useRef, useState, type ReactNode } fro
 import { Icon } from "@/components/player/icons";
 import { es } from "@/i18n/es";
 import type { Book } from "@/lib/library";
-import type { SongLink } from "@/schemas/content";
+import type { ArtistSongs } from "@/schemas/content";
 
 /** Promises, so the rest of the menu does not wait for the database. Null: could not be loaded. */
-type Props = { books: Promise<Book[] | null>; songs: Promise<SongLink[] | null> };
+type Props = { books: Promise<Book[] | null>; songs: Promise<ArtistSongs[] | null> };
 
 const row =
   "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-mist aria-[current=page]:bg-ink aria-[current=page]:font-semibold aria-[current=page]:text-paper aria-[current=true]:font-semibold";
@@ -92,17 +92,57 @@ function BookList({ books: loading, pathname }: { books: Props["books"]; pathnam
   );
 }
 
+function ArtistGroup({ group, pathname }: { group: ArtistSongs; pathname: string }) {
+  const holdsCurrent = group.songs.some(({ href }) => href === pathname);
+  const [open, setOpen] = useState(holdsCurrent);
+  const [seenPath, setSeenPath] = useState(pathname);
+  const id = useId();
+  // Navigating (also without a reload) to a song of this artist opens it; closing stays the learner's choice.
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    if (holdsCurrent && !open) setOpen(true);
+  }
+  return (
+    <li>
+      <button
+        type="button"
+        className={row}
+        aria-expanded={open}
+        aria-controls={id}
+        aria-current={holdsCurrent ? "true" : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="flex-1">{group.name ?? es.nav.otherArtists}</span>
+        <span className={open ? "rotate-180" : ""}>
+          <Icon name="chevron" />
+        </span>
+      </button>
+      <ul id={id} className="ml-3 border-l border-ink/15 pl-2">
+        {open &&
+          group.songs.map((song) => (
+            <li key={song.href}>
+              <Link
+                href={song.href}
+                className={row}
+                aria-current={currentPage(pathname, song.href)}
+              >
+                {song.title}
+              </Link>
+            </li>
+          ))}
+      </ul>
+    </li>
+  );
+}
+
 function SongList({ songs: loading, pathname }: { songs: Props["songs"]; pathname: string }) {
-  const songs = use(loading);
-  if (!songs?.length) return <p className={note}>{songs ? es.nav.noSongs : es.nav.songsFailed}</p>;
+  const groups = use(loading);
+  if (!groups?.length)
+    return <p className={note}>{groups ? es.nav.noSongs : es.nav.songsFailed}</p>;
   return (
     <ul>
-      {songs.map((song) => (
-        <li key={song.href}>
-          <Link href={song.href} className={row} aria-current={currentPage(pathname, song.href)}>
-            {song.title}
-          </Link>
-        </li>
+      {groups.map((group) => (
+        <ArtistGroup key={group.key} group={group} pathname={pathname} />
       ))}
     </ul>
   );

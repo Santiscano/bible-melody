@@ -45,7 +45,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-037 | Remember the LRCLIB `Retry-After` wait across processes (CLI and dev server); required before public release or automated ingestion | chore | done |
 | S-038 | Songs: add a song from the browser (YouTube link + LRCLIB entry) and follow it through ingestion and translation to published; token never reaches the browser | feature | done |
 | S-039 | Songs translator: honest wait labels (503 reads `translatorUnavailable`) and log wording, S-035 follow-up | chore | draft |
-| S-040 | Songs sidebar menu grouped by artist (artist -> songs submenu, normalized names, no API change) | feature | plan-approved |
+| S-040 | Songs sidebar menu grouped by artist (artist -> songs submenu, normalized names, no API change) | feature | in-progress |
 
 ## Epic 4 — Scale & polish
 | ID | Title | Type | Status |

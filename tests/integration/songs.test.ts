@@ -33,3 +33,26 @@ describe("S-011 AC4 the song keeps the learner's offset", () => {
     expect(await setSongOffset("BBBBBBBBBBB", 250)).toBe(false);
   });
 });
+
+describe("S-040 AC4 the menu groups published songs by artist", () => {
+  it("AC4 a song by a second artist adds a group with no other change", async () => {
+    const { listSongMenu } = await import("@/server/services/songs");
+    await publishSong(song);
+    const one = await listSongMenu();
+    expect(one.map((g) => g.name)).toEqual(["Test Artist"]);
+    expect(one[0].songs).toEqual([
+      { title: "Test Song", artist: "Test Artist", href: "/songs/AAAAAAAAAAA" },
+    ]);
+
+    await publishSong({
+      ...song,
+      _id: "EEEEEEEEEEE",
+      youtubeVideoId: "EEEEEEEEEEE",
+      title: "Another Song",
+      artist: "  another   ARTIST ",
+    });
+    const two = await listSongMenu();
+    expect(two.map((g) => g.name)).toEqual(["another ARTIST", "Test Artist"]);
+    expect(two[0].songs.map((x) => x.href)).toEqual(["/songs/EEEEEEEEEEE"]);
+  });
+});

@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
+import { groupSongsByArtist } from "@/lib/song-menu";
 import {
+  type ArtistSongs,
   SaveOffsetInput,
   type SaveOffsetResult,
   type SongLink,
@@ -10,7 +12,12 @@ import { findSong, listSongs, setSongOffset } from "../../repositories/songs";
 
 /** Cached per request: the menu and the home page both need it. */
 export const listSongLinks = cache(async (): Promise<SongLink[]> =>
-  (await listSongs()).map((s) => ({ title: s.title, href: `/songs/${s._id}` })),
+  (await listSongs()).map((s) => ({ title: s.title, artist: s.artist, href: `/songs/${s._id}` })),
+);
+
+/** Sidebar menu: songs grouped by artist (pure grouping in `@/lib/song-menu`). */
+export const listSongMenu = cache(async (): Promise<ArtistSongs[]> =>
+  groupSongsByArtist(await listSongLinks()),
 );
 
 export async function getSongView(id: string): Promise<SongView | null> {

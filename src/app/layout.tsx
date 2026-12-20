@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { MobileMenu, SidebarNav } from "@/components/nav/Sidebar";
 import { es } from "@/i18n/es";
 import { listBooks } from "@/server/services/content";
-import { listSongLinks } from "@/server/services/songs";
+import { listSongMenu } from "@/server/services/songs";
 import "./globals.css";
 
 const literata = Literata({ variable: "--font-literata", subsets: ["latin"] });
@@ -25,7 +25,7 @@ const forMenu = <T,>(what: string, load: () => Promise<T>) =>
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   const books = forMenu("books", listBooks);
-  const songs = forMenu("songs", listSongLinks);
+  const songs = forMenu("songs", listSongMenu);
   return (
     <html lang="es" className={`${literata.variable} ${atkinson.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans lg:flex-row">

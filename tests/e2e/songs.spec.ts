@@ -30,10 +30,9 @@ test.beforeEach(async ({ page }) => {
 
 test("a learner opens a song and the lyrics follow the video", async ({ page }) => {
   await page.goto("/");
-  await page
-    .getByRole("navigation", { name: "Principal" })
-    .getByRole("link", { name: "Test Song" })
-    .click();
+  const nav = page.getByRole("navigation", { name: "Principal" });
+  await nav.getByRole("button", { name: "Test Artist" }).click();
+  await nav.getByRole("link", { name: "Test Song" }).click();
   await expect(page.getByRole("heading", { name: "Test Song", level: 1 })).toBeVisible();
   await expect(page.getByText("Camina conmigo otra vez")).toBeVisible();
 
@@ -85,11 +84,40 @@ test("an unknown song explains itself", async ({ page }) => {
 test("AC9 a song waiting for its translation is not listed and has no page", async ({ page }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Principal" });
+  await nav.getByRole("button", { name: "Test Artist" }).click();
   await expect(nav.getByRole("link", { name: "Test Song" })).toBeVisible();
+  await expect(nav.getByRole("button", { name: "Hidden Artist" })).toHaveCount(0);
   await expect(page.getByText("Pending Hidden Song")).toHaveCount(0);
   await expect(page.getByText("Failed Hidden Song")).toHaveCount(0);
   for (const id of ["CCCCCCCCCCC", "DDDDDDDDDDD"]) {
     await page.goto(`/songs/${id}`);
     await expect(page.getByText(/Esa página no existe/)).toBeVisible();
   }
+});
+
+// S-040 AC2 AC6
+test("AC2 AC6 the sidebar lists artists, opens one, and keeps the current song's artist open", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Principal" });
+  const artist = nav.getByRole("button", { name: "Test Artist" });
+  await expect(artist).toHaveAttribute("aria-expanded", "false");
+  await expect(nav.getByRole("link", { name: "Test Song" })).toHaveCount(0);
+
+  await artist.click();
+  await expect(artist).toHaveAttribute("aria-expanded", "true");
+  await artist.click();
+  await expect(artist).toHaveAttribute("aria-expanded", "false");
+  await artist.click();
+
+  await nav.getByRole("link", { name: "Test Song" }).click();
+  await expect(page.getByRole("heading", { name: "Test Song", level: 1 })).toBeVisible();
+  await page.reload();
+  await expect(artist).toHaveAttribute("aria-expanded", "true");
+  await expect(artist).toHaveAttribute("aria-current", "true");
+  await expect(nav.getByRole("link", { name: "Test Song" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 });

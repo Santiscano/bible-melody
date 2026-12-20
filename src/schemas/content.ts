@@ -134,4 +134,6 @@ export type SongView = {
   offsetMs: number;
   lines: Pick<LyricLine, "idx" | "startMs" | "endMs" | "textEn" | "textEs">[];
 };
-export type SongLink = { title: string; href: string };
+export type SongLink = { title: string; artist: string; href: string };
+/** One sidebar entry. `name` null = the fallback group ("Otros artistas"), always last. */
+export type ArtistSongs = { key: string; name: string | null; songs: SongLink[] };

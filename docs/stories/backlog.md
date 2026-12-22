@@ -55,7 +55,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-015 | Timing correction UI (nudge verse boundaries) | feature | seed |
 | S-016 | Translation review/fix UI | feature | seed |
 | S-017 | Progress dashboard (cards per stage, streak, minutes listened) | feature | seed |
-| S-018 | Single-user auth + deploy (ADR: hosting). Must carry S-024 licensing C4: before any public access, self-host the aligned mp3s or get OpenBible's OK; until then the deploy stays private behind auth | chore | seed |
+| S-018 | Login and admin role: every page, route and action requires a session; only admins add songs (replaces ADR-0013 flag). Slice 1; registration of basic users, per-user decks and deploy/hosting ADR are later stories. Public access still needs S-024 licensing C4 (self-host the aligned mp3s or get OpenBible's OK) | feature | in-progress |
 | S-026 | Acts 1 to 6 | feature | in-review |
 | S-028 | Acts 7 to 10 | feature | in-review |
 | S-030 | Acts 15 to 21 | feature | in-review |

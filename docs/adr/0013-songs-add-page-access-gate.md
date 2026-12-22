@@ -1,6 +1,7 @@
 # ADR-0013: Adding songs from the browser: Server Actions behind a default-off server flag
 
-- **Status:** Accepted (Gate 2 of S-038 delegated by the owner, 2026-12-19)
+- **Status:** Superseded by ADR-0014 (owner, Gate 2 of S-018, 2026-12-22). Previously accepted at
+  Gate 2 of S-038, 2026-12-19.
 - **Date:** 2026-12-19
 - **Deciders:** Owner (human), proposed by `architect`
 - **Related stories:** S-038 (builds on S-034 / ADR-0010 and S-035 / ADR-0011; replaced at S-018)

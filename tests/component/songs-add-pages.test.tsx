@@ -1,8 +1,11 @@
 // S-038 AC8 + AC10: the two pages and the "no disponible" message (the gate's page side).
 import { cleanup, render, screen } from "@testing-library/react";
+import { Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SongsNewPage from "@/app/songs/new/page";
+import { NewSongContent } from "@/app/songs/new/NewSongContent";
 import SongsNewProgressPage from "@/app/songs/new/[id]/page";
+import { SongProgressContent } from "@/app/songs/new/[id]/SongProgressContent";
 import { SongsAddUnavailable } from "@/components/songs/SongsAddUnavailable";
 import type { SongProgress } from "@/schemas/songs";
 
@@ -39,10 +42,10 @@ afterEach(() => {
 });
 
 const formPage = async (search: Record<string, string> = {}) =>
-  render(await SongsNewPage({ searchParams: Promise.resolve(search) }));
+  render(await NewSongContent({ searchParams: Promise.resolve(search) }));
 const progressPage = async (id: string, search: Record<string, string> = {}) =>
   render(
-    await SongsNewProgressPage({
+    await SongProgressContent({
       params: Promise.resolve({ id }),
       searchParams: Promise.resolve(search),
     }),
@@ -82,6 +85,13 @@ describe("S-038 AC10 the pages follow the gate", () => {
 });
 
 describe("S-038 the form page", () => {
+  it("keeps request-time rendering behind a Suspense boundary", () => {
+    expect(SongsNewPage({ searchParams: Promise.resolve({}) })).toMatchObject({
+      type: Suspense,
+      props: { children: { type: NewSongContent }, fallback: expect.anything() },
+    });
+  });
+
   it("AC1 with the flag on it shows the title and the form", async () => {
     await formPage();
     expect(screen.getByRole("heading", { name: "Agregar canción", level: 1 })).toBeTruthy();
@@ -105,6 +115,18 @@ describe("S-038 the form page", () => {
 });
 
 describe("S-038 AC8 coming back to a song", () => {
+  it("keeps request-time rendering behind a Suspense boundary", () => {
+    expect(
+      SongsNewProgressPage({
+        params: Promise.resolve({ id: "x" }),
+        searchParams: Promise.resolve({}),
+      }),
+    ).toMatchObject({
+      type: Suspense,
+      props: { children: { type: SongProgressContent }, fallback: expect.anything() },
+    });
+  });
+
   it("AC8 shows the state the server has, by the song's id", async () => {
     getSongProgress.mockResolvedValue({ step: "translating", songId: ID });
     await progressPage(ID);

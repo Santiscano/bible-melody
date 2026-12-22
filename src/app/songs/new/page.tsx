@@ -1,38 +1,17 @@
-import { connection } from "next/server";
-import { AddSongForm } from "@/components/songs/AddSongForm";
-import { SongsAddUnavailable } from "@/components/songs/SongsAddUnavailable";
+import { Suspense } from "react";
 import { es } from "@/i18n/es";
-import { VideoId } from "@/schemas/songs";
-import { isSongsAddEnabled } from "@/server/auth/songs-add-gate";
-import { addSongAction } from "./actions";
+import { NewSongContent, type NewSongContentProps } from "./NewSongContent";
 
-export default async function NewSongPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ v?: string }>;
-}) {
-  await connection();
-  const enabled = isSongsAddEnabled();
-  const { v } = await searchParams;
-  const video = VideoId.safeParse(v);
+export default function NewSongPage({ searchParams }: NewSongContentProps) {
   return (
-    <div className="mx-auto w-full max-w-xl px-4 py-8 lg:px-0">
-      <h1 className="font-reading text-3xl font-semibold sm:text-4xl">{es.songsAdd.title}</h1>
-      {enabled ? (
-        <>
-          <p className="mt-2 text-olive">{es.songsAdd.intro}</p>
-          {/* Remount when the prefilled video changes, so the new value shows. */}
-          <AddSongForm
-            key={video.success ? video.data : ""}
-            action={addSongAction}
-            initialYoutubeUrl={
-              video.success ? `https://www.youtube.com/watch?v=${video.data}` : undefined
-            }
-          />
-        </>
-      ) : (
-        <SongsAddUnavailable />
-      )}
-    </div>
+    <Suspense
+      fallback={
+        <p role="status" className="px-6 py-20 text-center text-olive">
+          {es.loading}
+        </p>
+      }
+    >
+      <NewSongContent searchParams={searchParams} />
+    </Suspense>
   );
 }

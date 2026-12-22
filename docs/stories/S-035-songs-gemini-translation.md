@@ -460,6 +460,12 @@ Shared helpers and fixtures: `tests/helpers/gemini-fake.ts` (fake Gemini fetch, 
 - Model `gemini-3.8-flash`; daily cap 20 calls per Pacific day, at least 6 s between calls; one corrective re-ask per batch, never a loop; owner retry via `POST /api/songs/[id]/translation`; `repeat-mismatch` also applies to in-session songs.
 - Licensing: the owner did not choose to accept the §5b risk, so option B applies: build and test with invented lyrics and a fake Gemini client only; NO real lyric line is sent to Gemini (no live smoke) until the owner records either publisher permission or an explicit risk acceptance here.
 
+## Owner decisions (licensing risk acceptance, 2026-12-22)
+
+- Risk accepted (option 2 of the licensing verdict). The owner accepts sending copyrighted lyric lines to the Gemini API free tier for private study. Google may use them for training and human review, and Google APIs ToS §5b is not strictly met. No publisher permission was obtained.
+- Effect: the owner may set `GEMINI_LYRICS_OPT_IN=yes` in their own environment, which enables automatic translation of songs added through the API or the browser.
+- Limits: this covers the private v1 only. A public release is still BLOCKED by the licensing verdict and needs a new review.
+
 ## Handoffs
 
 ### product-owner — 2026-12-19

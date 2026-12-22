@@ -121,7 +121,8 @@ export const SaveOffsetInput = z.object({
 export type LyricLine = z.infer<typeof LyricLine>;
 export type Song = z.infer<typeof Song>;
 export type SaveOffsetInput = z.infer<typeof SaveOffsetInput>;
-export type SaveOffsetResult = { ok: true } | { ok: false; code: "invalid_input" | "server_error" };
+export type SaveOffsetResult =
+  { ok: true } | { ok: false; code: "invalid_input" | "unauthenticated" | "server_error" };
 
 /** What the song page receives. */
 export type SongView = {

@@ -1,4 +1,4 @@
 import "server-only";
 
-/** v1 has a single user. S-018 replaces this with the signed-in user. */
+/** Learning data belongs to this one id even after S-018: login adds identity and a role, not per-user decks. */
 export const OWNER_ID = "owner";

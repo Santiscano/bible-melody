@@ -102,9 +102,9 @@ export type ReviewCard = {
 
 export type MineResult =
   | { ok: true; created: boolean }
-  | { ok: false; code: "invalid_input" | "verse_not_found" | "server_error" };
+  | { ok: false; code: "invalid_input" | "verse_not_found" | "unauthenticated" | "server_error" };
 
 export type GradeResult =
   /** `repeat` is set when the card is due again within the same session. */
   | { ok: true; repeat: ReviewCard | null; nextReviewMinutes: number | null }
-  | { ok: false; code: "invalid_input" | "stale_card" | "server_error" };
+  | { ok: false; code: "invalid_input" | "stale_card" | "unauthenticated" | "server_error" };

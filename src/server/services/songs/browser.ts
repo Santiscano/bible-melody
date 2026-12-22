@@ -7,7 +7,7 @@ import {
   type AddSongInput,
   type SongRetryResult,
 } from "@/schemas/songs";
-import { isSongsAddEnabled } from "../../auth/songs-add-gate";
+import { getSongsAddAccess } from "../../auth/songs-add-gate";
 import { findRetryRequest } from "../../repositories/song-ingestions";
 import { requestTranslation } from "./auto-translation";
 import { getIngestionStatus, startIngestion, STALE_AFTER_MS } from "./ingestion";
@@ -19,7 +19,7 @@ export type AddSongFromFormResult =
   | { ok: true; songId: string; started: boolean }
   | {
       ok: false;
-      code: "disabled" | "invalidInput" | "serverError";
+      code: "unauthenticated" | "forbidden" | "invalidInput" | "serverError";
       fields?: AddSongField[];
       values?: Record<string, string>;
     };
@@ -32,13 +32,14 @@ const logFailure = (where: string, error: unknown) =>
 
 /**
  * The browser form of `POST /api/songs`: same validation (`AddSongInput`), same service. The gate
- * is checked first: with it off nothing is parsed, read, written or fetched.
+ * is checked first: without the admin role nothing is parsed, read, written or fetched.
  */
 export async function addSongFromForm(
   formData: FormData,
   { schedule }: { schedule: Scheduler },
 ): Promise<AddSongFromFormResult> {
-  if (!isSongsAddEnabled()) return { ok: false, code: "disabled" };
+  const access = await getSongsAddAccess();
+  if (access !== "admin") return { ok: false, code: access };
   try {
     const raw: Record<string, unknown> = {};
     for (const key of FORM_KEYS) raw[key] = formData.get(key);
@@ -67,7 +68,8 @@ export async function retrySong(
   songId: string,
   { schedule }: { schedule: Scheduler },
 ): Promise<SongRetryResult> {
-  if (!isSongsAddEnabled()) return { ok: false, code: "disabled" };
+  const access = await getSongsAddAccess();
+  if (access !== "admin") return { ok: false, code: access };
   try {
     if (!VideoId.safeParse(songId).success) return { ok: false, code: "notFound" };
     const current = await getIngestionStatus(songId);
@@ -99,7 +101,8 @@ export async function retrySongTranslation(
   songId: string,
   { schedule }: { schedule: Scheduler },
 ): Promise<SongRetryResult> {
-  if (!isSongsAddEnabled()) return { ok: false, code: "disabled" };
+  const access = await getSongsAddAccess();
+  if (access !== "admin") return { ok: false, code: access };
   try {
     if (!VideoId.safeParse(songId).success) return { ok: false, code: "notFound" };
     const result = await requestTranslation(songId, { schedule });

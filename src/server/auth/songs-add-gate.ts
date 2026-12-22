@@ -1,10 +1,14 @@
 import "server-only";
+import { getCurrentUser } from "./session";
+
+export type SongsAddAccess = "admin" | "forbidden" | "unauthenticated";
 
 /**
- * Who may add songs from the browser (ADR-0013): only when the server runs with
- * `SONGS_ADD_FROM_BROWSER=yes`, exactly. Anything else, or nothing, is off (fails closed). Read at
- * call time. S-018 swaps this check for an owner session. The value is never logged.
+ * Who may add songs from the browser (ADR-0014, which supersedes ADR-0013's env flag): only a
+ * signed-in user whose CURRENT stored role is `admin`. Fails closed.
  */
-export function isSongsAddEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return env.SONGS_ADD_FROM_BROWSER === "yes";
+export async function getSongsAddAccess(): Promise<SongsAddAccess> {
+  const user = await getCurrentUser();
+  if (!user) return "unauthenticated";
+  return user.role === "admin" ? "admin" : "forbidden";
 }

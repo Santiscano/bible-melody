@@ -1,11 +1,15 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/server/db/client";
 import { ensureIndexes } from "@/server/db/indexes";
 import { listChapters, publishChapter } from "@/server/repositories/chapters";
 import { getChapterView } from "@/server/services/content";
 import { getReviewSession, gradeCard, mineVerse } from "@/server/services/learning";
 import { chapter, version } from "../helpers/fixtures";
+import { resetJar, signInAs } from "../helpers/auth";
 import { setupTestDb } from "../helpers/db";
+
+// S-018 AC16: the Server Actions need a session (cookie jar stand-in).
+vi.mock("next/headers", async () => (await import("../helpers/auth")).nextHeadersMock);
 
 setupTestDb();
 const now = new Date("2026-01-10T12:00:00Z");
@@ -185,5 +189,52 @@ describe("S-020 AC2 chapter list", () => {
     for (const n of [10, 2])
       await publishChapter(version, { ...chapter, _id: `TEST:JHN.${n}`, ref: `JHN.${n}` });
     expect((await listChapters()).map((c) => c.ref)).toEqual(["JHN.1", "JHN.2", "JHN.10"]);
+  });
+});
+
+describe("S-018 AC16 learning data is unchanged by login", () => {
+  it.each(["admin", "user"] as const)(
+    "AC16 a signed-in %s mines and grades into the same OWNER_ID data",
+    async (role) => {
+      resetJar();
+      await signInAs(role);
+      const { mineVerseAction } = await import("@/app/(app)/read/[version]/[chapter]/actions");
+      const { gradeCardAction } = await import("@/app/(app)/review/actions");
+      expect(await mineVerseAction(verse(1))).toEqual({ ok: true, created: true });
+      const db = await getDb();
+      const card = await db.collection("cards").findOne({});
+      expect(card).toMatchObject({ userId: "owner", sourceRef: { verseRef: "JHN.1.1" } });
+      const graded = await gradeCardAction({
+        cardId: String(card?._id),
+        expectedReps: 0,
+        rating: 3,
+        hintUsed: false,
+        elapsedMs: 1500,
+      });
+      expect(graded).toMatchObject({ ok: true });
+      expect(await db.collection("review_logs").find({}).toArray()).toEqual([
+        expect.objectContaining({ userId: "owner" }),
+      ]);
+      expect(await db.collection("cards").distinct("userId")).toEqual(["owner"]);
+    },
+  );
+  it("AC16 two different users share the one deck: no per-user split", async () => {
+    const { mineVerseAction } = await import("@/app/(app)/read/[version]/[chapter]/actions");
+    resetJar();
+    await signInAs("admin");
+    await mineVerseAction(verse(1));
+    resetJar();
+    await signInAs("user");
+    expect(await mineVerseAction(verse(1))).toEqual({ ok: true, created: false }); // already in the deck
+    expect(await count("cards")).toBe(1);
+  });
+  it("AC16 no migration: the existing collections get no new fields and no user link", async () => {
+    resetJar();
+    await signInAs("admin");
+    const { mineVerseAction } = await import("@/app/(app)/read/[version]/[chapter]/actions");
+    await mineVerseAction(verse(2));
+    const card = await (await getDb()).collection("cards").findOne({});
+    expect(Object.keys(card ?? {})).not.toContain("ownerId");
+    expect(JSON.stringify(card)).not.toMatch(/admin|@example/);
   });
 });

@@ -4,14 +4,15 @@
 import { Collection } from "mongodb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/songs/route";
-import { addSongAction } from "@/app/songs/new/actions";
-import { retrySongAction, retryTranslationAction } from "@/app/songs/new/[id]/actions";
+import { addSongAction } from "@/app/(app)/songs/new/actions";
+import { retrySongAction, retryTranslationAction } from "@/app/(app)/songs/new/[id]/actions";
 import { getDb } from "@/server/db/client";
 import { publishSong } from "@/server/repositories/songs";
 import { addSongFromForm, retrySong, retrySongTranslation } from "@/server/services/songs/browser";
 import { getSongProgress } from "@/server/services/songs/progress";
 import { resetLrclibBackoffForTests } from "@/server/services/songs/sources";
 import { song as publishedFixture } from "../helpers/fixtures";
+import { resetJar, signInAs } from "../helpers/auth";
 import { setupTestDb } from "../helpers/db";
 import {
   BODY_MARKER,
@@ -45,6 +46,8 @@ vi.mock("next/server", async (original) => ({
   ...(await original<typeof import("next/server")>()),
   after: (await import("../helpers/songs-api")).after,
 }));
+// S-018: the add-song access is the stored role of the signed-in user (cookie jar stand-in).
+vi.mock("next/headers", async () => (await import("../helpers/auth")).nextHeadersMock);
 // redirect() throws in Next; the stand-in throws an error that carries the target.
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
@@ -76,7 +79,9 @@ beforeEach(async () => {
   resetLrclibBackoffForTests();
   // The owner's token is NOT needed on the browser path: it stays unset for every test but POST.
   vi.stubEnv("SONGS_API_TOKEN", undefined);
-  vi.stubEnv("SONGS_ADD_FROM_BROWSER", "yes");
+  // S-018 AC7: an admin is signed in; the S-038 behavior is unchanged for them.
+  resetJar();
+  await signInAs("admin");
   vi.stubEnv("GEMINI_API_KEY", "");
   vi.stubEnv("GEMINI_LYRICS_OPT_IN", "no");
   vi.stubEnv("GEMINI_MODEL", undefined);
@@ -672,53 +677,103 @@ describe("S-038 AC9 secrets and private data stay on the server", () => {
   });
 });
 
-describe("S-038 AC10 not usable by anyone else", () => {
-  const off: [string, string | undefined][] = [
-    ["absent", undefined],
-    ["empty", ""],
-    ["no", "no"],
-    ["Yes (case matters)", "Yes"],
-    ["true", "true"],
+describe("S-018 AC7 only admins add songs (replaces S-038 AC10)", () => {
+  type Who = [string, () => Promise<unknown>, { ok: false; code: string }];
+  const as = (role: "user" | "none"): (() => Promise<unknown>) =>
+    role === "user"
+      ? async () => {
+          resetJar();
+          await signInAs("user");
+        }
+      : async () => resetJar();
+  const cases: Who[] = [
+    ["a signed-in user", as("user"), { ok: false, code: "forbidden" }],
+    ["nobody (no cookie)", as("none"), { ok: false, code: "unauthenticated" }],
   ];
-  it.each(off)(
-    "AC10 flag %s: every action says disabled before looking at the input",
-    async (_n, value) => {
-      vi.stubEnv("SONGS_ADD_FROM_BROWSER", value);
+  it.each(cases)(
+    "AC7 %s: every service says so before looking at the input",
+    async (_who, setup, refusal) => {
+      await setup();
       const garbage = form({ youtubeUrl: "\u0000", lrclib: "{}" });
-      expect(await add(garbage)).toEqual({ ok: false, code: "disabled" });
-      expect(await add()).toEqual({ ok: false, code: "disabled" });
-      expect(await retrySong(VIDEO, { schedule })).toEqual({ ok: false, code: "disabled" });
-      expect(await retrySongTranslation(VIDEO, { schedule })).toEqual({
-        ok: false,
-        code: "disabled",
-      });
+      expect(await add(garbage)).toEqual(refusal);
+      expect(await add()).toEqual(refusal);
+      expect(await retrySong(VIDEO, { schedule })).toEqual(refusal);
+      expect(await retrySongTranslation(VIDEO, { schedule })).toEqual(refusal);
       expect(await stored()).toBe(0);
       expect(queuedJobs()).toBe(0);
+      expect(allCalls()).toHaveLength(0); // no LRCLIB, YouTube or Gemini request
+    },
+  );
+  it.each(cases)(
+    "AC7 %s: the Server Actions themselves refuse: no redirect, no record, no fetch",
+    async (_who, setup, refusal) => {
+      await setup();
+      let result: unknown;
+      const target = await redirectOf(async () => {
+        result = await addSongAction(null, goodForm());
+      });
+      expect(target).toBeUndefined();
+      expect(result).toEqual(refusal);
+      expect(await retrySongAction(VIDEO)).toEqual(refusal);
+      expect(await retryTranslationAction(VIDEO)).toEqual(refusal);
+      expect(await stored()).toBe(0);
       expect(allCalls()).toHaveLength(0);
     },
   );
-  it("AC10 the Server Actions themselves check the gate: no redirect, no record, no fetch", async () => {
-    vi.stubEnv("SONGS_ADD_FROM_BROWSER", "no");
-    let result: unknown;
-    const target = await redirectOf(async () => {
-      result = await addSongAction(null, goodForm());
-    });
-    expect(target).toBeUndefined();
-    expect(result).toEqual({ ok: false, code: "disabled" });
-    expect(await retrySongAction(VIDEO)).toEqual({ ok: false, code: "disabled" });
-    expect(await retryTranslationAction(VIDEO)).toEqual({ ok: false, code: "disabled" });
-    expect(await stored()).toBe(0);
-    expect(allCalls()).toHaveLength(0);
-  });
-  it("AC10 a song that exists is not retried or touched while the gate is off", async () => {
+  it("AC7 a refusal touches nothing: no new outgoing request, the stored record is unchanged", async () => {
     await add();
     await drain();
     const calls = allCalls().length;
-    vi.stubEnv("SONGS_ADD_FROM_BROWSER", undefined);
+    const before = await record();
+    resetJar();
+    await signInAs("user");
     expect(await retrySongTranslation(VIDEO, { schedule })).toEqual({
       ok: false,
-      code: "disabled",
+      code: "forbidden",
     });
+    expect(await retrySong(VIDEO, { schedule })).toEqual({ ok: false, code: "forbidden" });
     expect(allCalls()).toHaveLength(calls);
+    expect(await record()).toEqual(before);
+  });
+  it("AC7 an admin works as in S-038 (same ingestion flow)", async () => {
+    expect(await add()).toMatchObject({ ok: true, started: true });
+    await drain();
+    expect(await record()).toMatchObject({ status: expect.any(String) });
+  });
+  it("AC15 a demoted admin loses the add flow on the very next call", async () => {
+    expect(await add()).toMatchObject({ ok: true });
+    await (await getDb()).collection("users").updateMany({}, { $set: { role: "user" } });
+    expect(await add(goodForm({ title: "Again" }))).toEqual({ ok: false, code: "forbidden" });
+  });
+});
+
+describe("S-018 AC8 the env flag has no effect any more", () => {
+  const flags: (string | undefined)[] = [undefined, "", "yes", "no", "Yes", "true"];
+  it.each(flags)("AC8 SONGS_ADD_FROM_BROWSER=%j never lets a plain user in", async (value) => {
+    vi.stubEnv("SONGS_ADD_FROM_BROWSER", value);
+    resetJar();
+    await signInAs("user");
+    expect(await add()).toEqual({ ok: false, code: "forbidden" });
+    expect(await stored()).toBe(0);
+    expect(allCalls()).toHaveLength(0);
+  });
+  it.each(flags)("AC8 SONGS_ADD_FROM_BROWSER=%j never lets nobody in", async (value) => {
+    vi.stubEnv("SONGS_ADD_FROM_BROWSER", value);
+    resetJar();
+    expect(await add()).toEqual({ ok: false, code: "unauthenticated" });
+    expect(await stored()).toBe(0);
+  });
+  it.each(flags)("AC8 an admin adds songs with SONGS_ADD_FROM_BROWSER=%j", async (value) => {
+    vi.stubEnv("SONGS_ADD_FROM_BROWSER", value);
+    expect(await add()).toMatchObject({ ok: true });
+    expect(await stored()).toBe(1);
+  });
+  it("AC8 the add services do not read the flag at all", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const file of [
+      "src/server/auth/songs-add-gate.ts",
+      "src/server/services/songs/browser.ts",
+    ])
+      expect(readFileSync(file, "utf8"), file).not.toContain("SONGS_ADD_FROM_BROWSER");
   });
 });

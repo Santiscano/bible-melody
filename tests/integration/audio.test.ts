@@ -1,8 +1,17 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/audio/[file]/route";
+import { newToken, signInAs } from "../helpers/auth";
+import { setupTestDb } from "../helpers/db";
+
+// S-018 AC6: the audio route needs a session. The route reads the `Cookie` header of the request.
+setupTestDb();
+let cookie: string;
+beforeEach(async () => {
+  cookie = (await signInAs("user", { putInJar: false })).cookie;
+});
 
 let dir: string;
 beforeAll(async () => {
@@ -16,10 +25,16 @@ beforeAll(async () => {
 });
 afterAll(() => rm(dir, { recursive: true }));
 
-const get = (file: string, range?: string) =>
-  GET(new Request("http://localhost/x", { headers: range ? { Range: range } : {} }), {
-    params: Promise.resolve({ file }),
-  });
+const get = (file: string, range?: string, withCookie: string | null = cookie) =>
+  GET(
+    new Request("http://localhost/x", {
+      headers: {
+        ...(range ? { Range: range } : {}),
+        ...(withCookie ? { cookie: withCookie } : {}),
+      },
+    }),
+    { params: Promise.resolve({ file }) },
+  );
 
 describe("S-003 AC4 audio playback", () => {
   it("serves the whole file and announces range support", async () => {
@@ -123,5 +138,47 @@ describe("S-024 remote fallback", () => {
     expect(res.headers.get("location")).toBe(`${REMOTE}BSB_43_Jhn_999_D.mp3`);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+});
+
+describe("S-018 AC6 chapter audio needs a session", () => {
+  it("AC6 with a session the whole file still plays", async () => {
+    const res = await get("a.mp3");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("0123456789");
+  });
+  it("AC6 with a session a seek (range request) is still a 206 with the same bytes", async () => {
+    const res = await get("a.mp3", "bytes=2-4");
+    expect(res.status).toBe(206);
+    expect(res.headers.get("content-range")).toBe("bytes 2-4/10");
+    expect(await res.text()).toBe("234");
+  });
+  it("AC6 AC5 without a session it is 401 JSON: no bytes, no redirect", async () => {
+    const res = await get("a.mp3", "bytes=2-4", null);
+    expect(res.status).toBe(401);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("content-range")).toBeNull();
+    expect(await res.json()).toEqual({ error: "unauthorized" });
+  });
+  it("AC5 a missing local file does not redirect to openbible.com without a session", async () => {
+    const res = await get("BSB_43_Jhn_004_D.mp3", undefined, null);
+    expect(res.status).toBe(401);
+    expect(res.headers.get("location")).toBeNull();
+  });
+  it("AC5 the check comes before the file name check: even an invalid name is 401, not 404", async () => {
+    expect((await get("secret.txt", undefined, null)).status).toBe(401);
+    expect((await get("../a.mp3", undefined, null)).status).toBe(401);
+  });
+  it.each([
+    ["an unknown token", () => `bm_session=${newToken()}`],
+    ["a malformed cookie", () => "bm_session=not-a-token"],
+    ["another cookie name", () => `other=${cookie.split("=")[1]}`],
+  ])("AC5 %s is 401", async (_n, make) => {
+    expect((await get("a.mp3", undefined, make())).status).toBe(401);
+  });
+  it("AC5 a session whose user was deleted is 401 (AC15)", async () => {
+    const { getDb } = await import("@/server/db/client");
+    await (await getDb()).collection("users").deleteMany({});
+    expect((await get("a.mp3")).status).toBe(401);
   });
 });

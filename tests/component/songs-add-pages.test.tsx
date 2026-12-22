@@ -1,11 +1,12 @@
-// S-038 AC8 + AC10: the two pages and the "no disponible" message (the gate's page side).
+// S-038 AC8 + S-018 AC7: the two pages and the "no disponible" message (the gate's page side).
+// S-018 replaced the env flag of S-038 AC10 with the role: `getSongsAddAccess()` is the stand-in below.
 import { cleanup, render, screen } from "@testing-library/react";
 import { Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import SongsNewPage from "@/app/songs/new/page";
-import { NewSongContent } from "@/app/songs/new/NewSongContent";
-import SongsNewProgressPage from "@/app/songs/new/[id]/page";
-import { SongProgressContent } from "@/app/songs/new/[id]/SongProgressContent";
+import SongsNewPage from "@/app/(app)/songs/new/page";
+import { NewSongContent } from "@/app/(app)/songs/new/NewSongContent";
+import SongsNewProgressPage from "@/app/(app)/songs/new/[id]/page";
+import { SongProgressContent } from "@/app/(app)/songs/new/[id]/SongProgressContent";
 import { SongsAddUnavailable } from "@/components/songs/SongsAddUnavailable";
 import type { SongProgress } from "@/schemas/songs";
 
@@ -18,10 +19,17 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/songs/new",
 }));
 // The pages only wire things up: the database and the actions are not under test here.
-vi.mock("@/app/songs/new/actions", () => ({ addSongAction: vi.fn() }));
-vi.mock("@/app/songs/new/[id]/actions", () => ({
+vi.mock("@/app/(app)/songs/new/actions", () => ({ addSongAction: vi.fn() }));
+vi.mock("@/app/(app)/songs/new/[id]/actions", () => ({
   retrySongAction: vi.fn(),
   retryTranslationAction: vi.fn(),
+}));
+// The session and the gate are stand-ins: the pages only wire them up (the logic is in auth-session.test.ts).
+const access = vi.fn<() => Promise<"admin" | "forbidden" | "unauthenticated">>();
+vi.mock("@/server/auth/songs-add-gate", () => ({ getSongsAddAccess: () => access() }));
+vi.mock("@/server/auth/session", () => ({
+  requirePageUser: vi.fn(async () => ({ id: "u1", email: "a@example.test", role: "admin" })),
+  getCurrentUser: vi.fn(async () => ({ id: "u1", email: "a@example.test", role: "admin" })),
 }));
 const getSongProgress = vi.fn<(id: string) => Promise<SongProgress>>();
 vi.mock("@/server/services/songs/progress", () => ({
@@ -32,7 +40,8 @@ const UNAVAILABLE = "Agregar canciones desde el navegador no está disponible en
 const ID = "abcDEF12_-x";
 
 beforeEach(() => {
-  vi.stubEnv("SONGS_ADD_FROM_BROWSER", "yes");
+  access.mockReset();
+  access.mockResolvedValue("admin");
   getSongProgress.mockReset();
   getSongProgress.mockResolvedValue({ step: "notFound" });
 });
@@ -59,29 +68,36 @@ describe("S-038 AC10 the unavailable message", () => {
   });
 });
 
-describe("S-038 AC10 the pages follow the gate", () => {
-  it.each([undefined, "", "no", "Yes", "true"])(
-    "AC10 flag %j: the form page shows only the message",
-    async (value) => {
+describe("S-018 AC7 the pages follow the role", () => {
+  it("AC7 a user with role `user`: the form page shows only the message", async () => {
+    access.mockResolvedValue("forbidden");
+    const { container } = await formPage();
+    expect(screen.getByText(UNAVAILABLE)).toBeTruthy();
+    expect(container.querySelector("form, input, textarea")).toBeNull();
+    expect(screen.queryByLabelText(/Enlace de YouTube/)).toBeNull();
+  });
+  it("AC7 a user with role `user`: the progress page shows only the message and never reads the song", async () => {
+    access.mockResolvedValue("forbidden");
+    getSongProgress.mockResolvedValue({ step: "published", songId: ID, href: `/songs/${ID}` });
+    const { container } = await progressPage(ID);
+    expect(screen.getByText(UNAVAILABLE)).toBeTruthy();
+    expect(getSongProgress).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: "Abrir canción" })).toBeNull();
+    expect(container.textContent).not.toContain("Lista");
+  });
+  it("AC8 the SONGS_ADD_FROM_BROWSER variable has no effect on the pages", async () => {
+    for (const value of [undefined, "yes", "no"]) {
       vi.stubEnv("SONGS_ADD_FROM_BROWSER", value);
-      const { container } = await formPage();
+      access.mockResolvedValue("forbidden");
+      cleanup();
+      await formPage();
       expect(screen.getByText(UNAVAILABLE)).toBeTruthy();
-      expect(container.querySelector("form, input, textarea")).toBeNull();
-      expect(screen.queryByLabelText(/Enlace de YouTube/)).toBeNull();
-    },
-  );
-  it.each([undefined, "no"])(
-    "AC10 flag %j: the progress page shows only the message and never reads the song",
-    async (value) => {
-      vi.stubEnv("SONGS_ADD_FROM_BROWSER", value);
-      getSongProgress.mockResolvedValue({ step: "published", songId: ID, href: `/songs/${ID}` });
-      const { container } = await progressPage(ID);
-      expect(screen.getByText(UNAVAILABLE)).toBeTruthy();
-      expect(getSongProgress).not.toHaveBeenCalled();
-      expect(screen.queryByRole("link", { name: "Abrir canción" })).toBeNull();
-      expect(container.textContent).not.toContain("Lista");
-    },
-  );
+      cleanup();
+      access.mockResolvedValue("admin");
+      await formPage();
+      expect(screen.getByLabelText(/Enlace de YouTube/)).toBeTruthy();
+    }
+  });
 });
 
 describe("S-038 the form page", () => {
@@ -92,7 +108,7 @@ describe("S-038 the form page", () => {
     });
   });
 
-  it("AC1 with the flag on it shows the title and the form", async () => {
+  it("AC1 AC7 for an admin it shows the title and the form", async () => {
     await formPage();
     expect(screen.getByRole("heading", { name: "Agregar canción", level: 1 })).toBeTruthy();
     expect(screen.getByLabelText(/Enlace de YouTube/)).toBeTruthy();

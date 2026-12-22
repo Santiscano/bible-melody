@@ -1,33 +1,22 @@
-// S-038 AC10: the access rule of the "add a song" page and its Server Actions (ADR-0013).
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { isSongsAddEnabled } from "@/server/auth/songs-add-gate";
+// S-018 AC8: ADR-0014 replaces the ADR-0013 env flag with the admin role. The role logic itself is
+// proved in tests/integration/auth-session.test.ts (AC7, AC15) and songs-browser.test.ts (AC7, AC8).
+// This file replaces the S-038 AC10 flag tests (`isSongsAddEnabled`), which no longer describe the app.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
 
-afterEach(() => vi.unstubAllEnvs());
-
-describe("S-038 AC10 the add-from-browser gate", () => {
-  it("AC10 is on only for the exact value `yes`", () => {
-    expect(isSongsAddEnabled({ SONGS_ADD_FROM_BROWSER: "yes" })).toBe(true);
+describe("S-018 AC8 the gate decides by role, not by environment", () => {
+  it("AC8 exports getSongsAddAccess and no longer exports the flag check", async () => {
+    const gate = await import("@/server/auth/songs-add-gate");
+    expect(typeof gate.getSongsAddAccess).toBe("function");
+    expect(gate).not.toHaveProperty("isSongsAddEnabled");
   });
-  it.each([undefined, "", "no", "Yes", "YES", "true", "1", " yes", "yes ", "yes\n", "on"])(
-    "AC10 is off for %j (fails closed)",
-    (value) => {
-      expect(isSongsAddEnabled({ SONGS_ADD_FROM_BROWSER: value })).toBe(false);
-    },
-  );
-  it("AC10 is off when the variable is absent", () => {
-    expect(isSongsAddEnabled({})).toBe(false);
+  it("AC8 the gate source does not read SONGS_ADD_FROM_BROWSER or process.env", () => {
+    const text = readFileSync("src/server/auth/songs-add-gate.ts", "utf8");
+    expect(text).not.toContain("SONGS_ADD_FROM_BROWSER");
+    expect(text).not.toMatch(/process\.env/);
   });
-  it("AC10 reads process.env at call time by default", () => {
-    vi.stubEnv("SONGS_ADD_FROM_BROWSER", "yes");
-    expect(isSongsAddEnabled()).toBe(true);
-    vi.stubEnv("SONGS_ADD_FROM_BROWSER", "no");
-    expect(isSongsAddEnabled()).toBe(false);
-    vi.stubEnv("SONGS_ADD_FROM_BROWSER", undefined);
-    expect(isSongsAddEnabled()).toBe(false);
-  });
-  it("AC10 a Gemini or token variable never turns it on", () => {
-    expect(
-      isSongsAddEnabled({ SONGS_API_TOKEN: "x".repeat(40), GEMINI_LYRICS_OPT_IN: "yes" }),
-    ).toBe(false);
+  it("AC8 ADR-0013 is marked superseded by ADR-0014", () => {
+    const adr = readFileSync("docs/adr/0013-songs-add-page-access-gate.md", "utf8");
+    expect(adr).toMatch(/Status:\*{0,2}\s*Superseded by ADR-0014/i);
   });
 });

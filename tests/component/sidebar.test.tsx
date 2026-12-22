@@ -8,6 +8,11 @@ import type { ArtistSongs } from "@/schemas/content";
 
 let pathname = "/";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
+// S-018: "Cerrar sesión" is a form bound to a Server Action; the action itself is tested elsewhere.
+vi.mock("@/app/login/actions", () => ({ logoutAction: vi.fn() }));
+
+const admin = { id: "u1", email: "admin@example.test", role: "admin" as const };
+const plainUser = { id: "u2", email: "ana@example.test", role: "user" as const };
 
 const books = groupByBook([
   { versionId: "TEST", ref: "JHN.1", title: "Juan 1" },
@@ -18,7 +23,11 @@ const show = (
   View: typeof SidebarNav,
   list: Book[] | null = books,
   songs: ArtistSongs[] | null = [],
-) => act(async () => render(<View books={Promise.resolve(list)} songs={Promise.resolve(songs)} />));
+  viewer: typeof admin | typeof plainUser = admin,
+) =>
+  act(async () =>
+    render(<View books={Promise.resolve(list)} songs={Promise.resolve(songs)} viewer={viewer} />),
+  );
 const song = (title: string, id: string, artist = "TAYA") => ({
   title,
   artist,
@@ -314,5 +323,40 @@ describe("S-040 AC11 phone menu groups songs by artist", () => {
     song.addEventListener("click", (e) => e.preventDefault());
     fireEvent.click(song);
     expect(dialog().open).toBe(false);
+  });
+});
+
+describe("S-018 sidebar by role", () => {
+  it("AC7 an admin sees the 'Agregar canción' link", async () => {
+    await show(SidebarNav, books, [], admin);
+    expect(link("Agregar canción")?.getAttribute("href")).toBe("/songs/new");
+  });
+  it("AC7 a user with role `user` does not see the link (sidebar and mobile menu)", async () => {
+    await show(SidebarNav, books, groups, plainUser);
+    expect(link("Agregar canción")).toBeNull();
+    expect(document.querySelector('a[href="/songs/new"]')).toBeNull();
+    cleanup();
+    await show(MobileMenu, books, groups, plainUser);
+    expect(document.querySelector('a[href="/songs/new"]')).toBeNull();
+  });
+  it.each([
+    ["admin", admin],
+    ["user", plainUser],
+  ])(
+    "AC3 AC14 a %s sees 'Cerrar sesión' as a form button (POST/action), never a link",
+    async (_n, viewer) => {
+      await show(SidebarNav, books, [], viewer);
+      const button = screen.getByRole("button", { name: "Cerrar sesión" });
+      expect(button.closest("form")).not.toBeNull();
+      expect((button as HTMLButtonElement).type).toBe("submit");
+      expect(screen.queryByRole("link", { name: "Cerrar sesión" })).toBeNull();
+      expect(document.querySelector('a[href*="logout" i], a[href*="signout" i]')).toBeNull();
+    },
+  );
+  it("AC3 the mobile menu also has 'Cerrar sesión'", async () => {
+    await show(MobileMenu, books, [], plainUser);
+    expect(
+      screen.getAllByRole("button", { name: "Cerrar sesión", hidden: true }).length,
+    ).toBeGreaterThan(0);
   });
 });

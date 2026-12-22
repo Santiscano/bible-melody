@@ -11,16 +11,16 @@ import { ensureIndexes } from "../../src/server/db/indexes";
 import { publishChapter } from "../../src/server/repositories/chapters";
 import { publishSong } from "../../src/server/repositories/songs";
 import { chapter, song, version } from "../helpers/fixtures";
-import { E2E_TOKEN, NETWORK_LOG } from "./constants";
+import { hashPassword } from "../../src/server/auth/password";
+import { ADMIN_EMAIL, E2E_PASSWORD, E2E_TOKEN, NETWORK_LOG, USER_EMAIL } from "./constants";
 
 const mongo = await MongoMemoryServer.create();
 const audioDir = await mkdtemp(join(tmpdir(), "e2e-audio-"));
 Object.assign(process.env, { MONGODB_URI: mongo.getUri(), MONGODB_DB: "e2e", AUDIO_DIR: audioDir });
-// S-038: the add-a-song flow runs with the browser flag on and can never see the owner's real
-// settings: every variable it reads is set here (an empty string counts as set, so `next start`
-// does not load .env.local over it).
+// S-038: the add-a-song flow can never see the owner's real settings: every variable it reads is
+// set here (an empty string counts as set, so `next start` does not load .env.local over it).
+// S-018: adding songs needs an admin session, not a flag (the seeded users are below).
 Object.assign(process.env, {
-  SONGS_ADD_FROM_BROWSER: "yes",
   SONGS_API_TOKEN: E2E_TOKEN,
   GEMINI_LYRICS_OPT_IN: "no",
   GEMINI_API_KEY: "",
@@ -37,6 +37,13 @@ const frames = Math.ceil(chapter.audio.durationMs / 26.12);
 await writeFile(join(audioDir, "fixture.mp3"), Buffer.concat(Array(frames).fill(frame)));
 
 await ensureIndexes();
+// S-018 (contract of the e2e seed): one admin and one basic user, signed in later through the UI by
+// `auth.setup.ts`. Raw inserts with the real hash function: no registration exists in the app.
+const passwordHash = await hashPassword(E2E_PASSWORD);
+await (await getDb()).collection("users").insertMany([
+  { email: ADMIN_EMAIL, passwordHash, role: "admin", createdAt: new Date() },
+  { email: USER_EMAIL, passwordHash, role: "user", createdAt: new Date() },
+] as never);
 await publishChapter(version, chapter);
 await publishSong(song);
 // S-034 AC9: songs added through the API that are not published yet. Raw inserts on purpose: the

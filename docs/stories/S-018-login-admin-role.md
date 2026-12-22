@@ -338,8 +338,28 @@ No new dependency (ADR-0014 uses `node:crypto`). S-024 C4 and the S-035 Gemini a
 (licensing-guardian)
 
 ## Test map
-| AC | Test | Status |
-|----|------|--------|
+Status legend: RED = fails today for the missing behavior or module (T1, 2026-12-22); PIN = already green today, pins behavior that must not regress; E2E = written, not run in T1 (needs the build + T5/T6).
+
+| AC | Test (file :: describe / test) | Status |
+|----|-------------------------------|--------|
+| AC1 | `tests/integration/auth-users.test.ts` :: "S-018 AC1 users collection" (case-insensitive unique index, validator refuses role `owner`/`ADMIN`/null, required fields, idempotent `ensureIndexes`); "the Zod schemas" (Role, Email, UserDoc) | RED |
+| AC2 | `tests/integration/auth-create-admin.test.ts` :: "creates one admin ...", "the created admin can sign in", "running it again ... unchanged", "an existing user is NOT promoted", "--update sets the new password AND role admin, deletes sessions", "no src/app file can create a user" (runs the real CLI with `--password-stdin`) | RED |
+| AC3 | `tests/integration/auth-login.test.ts` :: "S-018 AC3 successful sign-in"; `tests/component/login-form.test.tsx` :: "AC3 ..." (labels, autocomplete, keyboard, pending state, Spanish); `tests/e2e/auth.spec.ts` :: "AC3 signs in ...", "AC3 works with the keyboard only", "AC3 on a phone"; `tests/component/sidebar.test.tsx` :: "AC3 AC14 ... 'Cerrar sesión'" | RED (e2e: E2E) |
+| AC4 | `tests/unit/proxy.test.ts` :: "AC4 proxy: pages without a cookie go to login", "AC4 proxy matcher"; `tests/integration/auth-session.test.ts` :: "AC4 requirePageUser ...", "AC4 no token ... WITHOUT touching the database"; `tests/unit/repo-hygiene.test.ts` :: "S-018 AC4 AC5 structure that keeps the app locked"; `tests/e2e/auth.spec.ts` :: "AC4 <every page> goes to the login screen and leaks no learner content", "AC4 the login screen is reachable ..." | RED (e2e: E2E) |
+| AC5 | `tests/integration/auth-coverage.test.ts` :: "every handler and action is in the manifest" (discovery), "refused without a valid session" x 5 credential states x 9 recipes, "the songs API keeps the bearer token only", "the public actions"; `tests/unit/proxy.test.ts` :: "AC5 proxy: API paths"; `tests/integration/auth-session.test.ts` :: "AC5 requireActionUser / requireRequestUser"; `tests/e2e/auth.spec.ts` :: "AC5 AC6 the audio URL and the songs API answer 401" | RED; the bearer-handler recipes without a session are PIN (already 401) |
+| AC6 | `tests/integration/audio.test.ts` :: "S-018 AC6 chapter audio needs a session" (200 / 206 with a session, 401 without, no redirect to openbible.com); existing S-003/S-024 audio tests now send the session cookie; `tests/e2e/auth.spec.ts` :: "AC6 the audio route plays and seeks with the session cookie" | RED (with-session cases PIN) (e2e: E2E) |
+| AC7 | `tests/integration/songs-browser.test.ts` :: "S-018 AC7 only admins add songs" (user -> `forbidden`, nobody -> `unauthenticated`, before input, no write, no fetch); `tests/integration/auth-session.test.ts` :: "AC7 a promoted user ..."; `tests/component/songs-add-pages.test.tsx` :: "S-018 AC7 the pages follow the role"; `tests/component/sidebar.test.tsx` :: "S-018 sidebar by role"; `tests/e2e/auth.spec.ts` :: "S-018 AC7 only admins add songs"; `tests/e2e/songs-add.spec.ts` runs as admin | RED (e2e: E2E) |
+| AC8 | `tests/integration/songs-browser.test.ts` :: "S-018 AC8 the env flag has no effect any more"; `tests/unit/songs-add-gate.test.ts` (gate has no flag; ADR-0013 superseded PIN); `tests/component/songs-add-pages.test.tsx` :: "AC8 the SONGS_ADD_FROM_BROWSER variable has no effect"; `tests/unit/repo-hygiene.test.ts` :: "S-018 AC8 the env flag is gone" (needs owner T9 for `.env.example`) | RED |
+| AC9 | `tests/unit/return-path.test.ts` (table); `tests/integration/auth-login.test.ts` :: "S-018 AC9 safe return path after login"; `tests/e2e/auth.spec.ts` :: "AC9 the return path" | RED (e2e: E2E) |
+| AC10 | `tests/integration/auth-login.test.ts` :: "S-018 AC10 generic login error" (identical result, hash check runs once in both cases); `tests/unit/password.test.ts` :: "AC10 exports a dummy hash"; `tests/component/login-form.test.tsx` :: "AC10 ..."; `tests/e2e/auth.spec.ts` :: "AC10 a wrong password and an unknown email show the same message" | RED (e2e: E2E) |
+| AC11 | `tests/integration/auth-login.test.ts` :: "S-018 AC11 login rate limiting" (5 per email, 20 per address, window from first failure, success clears email only, survives `closeDb()`, stored hashed); `tests/component/login-form.test.tsx` :: "AC11 too many attempts ..." | RED |
+| AC12 | `tests/unit/password.test.ts` (scrypt format, salt, verify); `tests/integration/auth-create-admin.test.ts` :: "S-018 AC12 ..." (14/129 chars refused, 15/128 accepted, never echoed); `tests/integration/auth-login.test.ts` :: "AC12 no plain-text password anywhere"; `tests/integration/auth-users.test.ts` :: "AC12 Password is 15 to 128" | RED |
+| AC13 | `tests/integration/auth-login.test.ts` :: "S-018 AC13 session cookie is hardened" (flags, 30-day expiry, `secure` via x-forwarded-proto, 43-char opaque value, only sha256 stored, edited cookie refused); `tests/e2e/auth.spec.ts` :: "AC13 the cookie is httpOnly, SameSite=Lax ..." | RED (e2e: E2E) |
+| AC14 | `tests/integration/auth-session.test.ts` :: "S-018 AC14 logout invalidates the session" (session deleted, cookie cleared, replay refused by page/handler/action helpers, logout is a form action not a GET route); `tests/e2e/auth.spec.ts` :: "AC14 'Cerrar sesión' ends the session ..." | RED (e2e: E2E) |
+| AC15 | `tests/integration/auth-session.test.ts` :: "AC15 the add-songs access follows the stored role", "resolveSession" (demoted admin, deleted user); `tests/integration/songs-browser.test.ts` :: "AC15 a demoted admin loses the add flow"; `tests/integration/audio.test.ts` :: "a session whose user was deleted is 401" | RED |
+| AC16 | `tests/integration/learning.test.ts` :: "S-018 AC16 learning data is unchanged by login" (mine and grade as admin and user write `userId: "owner"`, one shared deck); the whole existing learning, review and songs suites stay as the regression net | RED |
+
+Existing tests changed by this story: `tests/unit/songs-add-gate.test.ts` (S-038 AC10 `isSongsAddEnabled` tests replaced by the role gate, S-018 AC8), `tests/unit/repo-hygiene.test.ts` (S-038 AC10 "`.env.example` names `SONGS_ADD_FROM_BROWSER`" flipped to "does not name it"), `tests/integration/songs-browser.test.ts` (flag stub replaced by signing in as admin; S-038 AC10 block replaced by S-018 AC7/AC8; imports moved to `@/app/(app)/...`), `tests/component/songs-add-pages.test.tsx` (flag stubs replaced by a `getSongsAddAccess` stand-in; imports moved), `tests/component/sidebar.test.tsx` (`viewer` prop, default admin), `tests/integration/audio.test.ts` (requests carry a session cookie), `tests/integration/learning.test.ts` (new AC16 block only), `tests/e2e/server.ts` (no flag; seeds `admin@e2e.test` and `user@e2e.test`), `tests/e2e/constants.ts`, `tests/e2e/songs-add.spec.ts` (comment only).
 
 ## Owner decisions (Gate 1, 2026-12-22)
 
@@ -351,10 +371,23 @@ No new dependency (ADR-0014 uses `node:crypto`). S-024 C4 and the S-035 Gemini a
 - Sessions: 30 days, fixed (not sliding). Login rate limit: 5 failures per email or 20 per client address within 15 minutes. Password length 15 to 128 characters. The songs API (`/api/songs/**`) stays bearer-token only; sessions are not accepted there.
 
 ## Handoffs
-### <agent> — YYYY-MM-DD
-- Changed:
-- How to verify:
-- Open issues:
+### qa-engineer — 2026-12-22
+- Changed (T1, tests only, nothing committed): new `tests/helpers/auth.ts`, `tests/unit/{return-path,password,proxy}.test.ts`, `tests/integration/auth-{users,login,session,coverage,create-admin}.test.ts`, `tests/component/login-form.test.tsx`, `tests/e2e/{auth.setup.ts,auth.spec.ts,.auth/.gitignore}`; updated the existing tests listed under `## Test map`.
+- How to verify: `"$LOCALAPPDATA/nvm/v24.24.0/node.exe" node_modules/vitest/vitest.mjs run` (Node 24). Baseline at T1: 757 passed, 183 failed, 40 skipped (the `auth-login` file is blocked by its missing import), 3 files failed to load (`login-form`, `songs-add-pages`, `songs-browser`: module not found). Every failure is a missing module or missing behavior; the previously green suites outside the files changed here are untouched. Playwright was not run.
+- Contract the tests assume (backend-dev / frontend-dev: shapes the Plan names but not fully specifies):
+  - `@/server/auth/password`: `hashPassword(plain): Promise<string>`, `verifyPassword(plain, hash): Promise<boolean>` (false, never throws, on a malformed hash), `DUMMY_HASH`. `loginAction` must call `verifyPassword` exactly once per attempt through that module (the test spies on it).
+  - `@/server/auth/session`: `resolveSession(token, now)`, `getCurrentUser`, `requirePageUser` (redirect `/login`), `requireActionUser(role?)`, `requireRequestUser(request)` (401 `{ error: "unauthorized" }`). `@/server/auth/songs-add-gate`: `getSongsAddAccess()`, `isSongsAddEnabled` removed.
+  - `@/app/login/actions`: `loginAction(prev, formData)` reads `email`, `password`, `next`; failure results `{ ok: false, code: "invalidCredentials" | "rateLimited" | "invalidInput" | "serverError" }`; success redirects (no result). `logoutAction()` redirects to `/login`. `@/app/login/LoginForm` exports `LoginForm({ next? })` (labels /correo/ and /contraseña/, a submit button named entrar, iniciar sesión or ingresar, `role="alert"` message).
+  - Cookie `bm_session`, set through `cookies().set` with `{ httpOnly, sameSite: "lax", path: "/", expires, secure }`; session `_id` = sha256(token); login attempts `_id` = `email:<sha256 of the lower-cased email>` / `ip:<sha256 of the first x-forwarded-for value>` with `{ count, resetAt }`; collections `users`, `sessions`, `login_attempts`.
+  - `src/proxy.ts` exports `proxy` and `config`. Sidebar/MobileMenu take `viewer: { id, email, role }`; the add-song link and "Cerrar sesión" (a `<form>` submit button bound to `logoutAction`) depend on it.
+  - CLI `scripts/auth/create-admin.ts`: `--email`, `--password-stdin`, `--update`; prints `created` | `unchanged` | `updated` plus the email; exit non-zero on a bad password or email. The tests run it for real with `tsx --conditions=react-server`.
+  - `tests/e2e/server.ts` seeds users with raw inserts using `hashPassword` (the users repository signature is not specified in the Plan).
+- Open issues / plan gaps:
+  - `playwright.config.ts` and `.gitignore` are outside the T1 edit surface. T7 must add the `setup` project (`testMatch: /auth\.setup\.ts/`) and make the `chromium` project depend on it with `storageState: "tests/e2e/.auth/admin.json"` (`ADMIN_STATE` in `tests/e2e/constants.ts`). `.gitignore` for `/tests/e2e/.auth/` is covered by `tests/e2e/.auth/.gitignore`.
+  - `.env.example` still has the line `SONGS_ADD_FROM_BROWSER=yes` (seen through the hygiene test output; agents may not read `.env*`). The AC8 hygiene test stays red until the owner removes it (T9). A committed example holding `yes` is worth a look.
+  - Plan note: `(app)/layout.tsx` must call `getCurrentUser()` (hygiene test asserts it) and every `(app)` page directory must reference `requirePageUser(` in a `.tsx` next to `page.tsx` (hygiene test asserts it).
+  - Test files that import moved paths (`@/app/(app)/...`) fail to load until T6 moves the routes, so the S-038 browser suite (`songs-browser`, `songs-add-pages`) is red as a whole until then. Intentional.
+  - AC11 e2e is not written (a lockout would break the shared e2e database); covered at integration level.
 
 ## Review
 (code-reviewer)

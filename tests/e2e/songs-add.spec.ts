@@ -1,9 +1,9 @@
 // S-038 T1: a song is added from the browser and followed until the translation step.
-// The server runs with SONGS_ADD_FROM_BROWSER=yes and no translator; `fake-network.mjs` answers
+// Runs signed in as the seeded admin (S-018) with no translator; `fake-network.mjs` answers
 // YouTube and LRCLIB from fixtures (invented lyrics) and refuses everything else, so no request
 // leaves the machine. Seeds: AAAAAAAAAAA published, CCCCCCCCCCC pending, DDDDDDDDDDD failed
-// (lyricsNotFound, no stored request). AC10 (flag off) is covered by unit/integration/component
-// tests: this server always runs with the flag on.
+// (lyricsNotFound, no stored request). Who may add songs (S-018 AC7) is covered here for the
+// basic user in `auth.spec.ts` and by integration/component tests for every other case.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import {

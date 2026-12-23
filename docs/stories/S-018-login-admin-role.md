@@ -2,7 +2,7 @@
 id: S-018
 title: Login and admin role (every page requires a session; only admins add songs)
 type: feature        # feature | spike | chore | bug
-status: in-progress         # draft | approved | planned | plan-approved | in-progress | in-review | done | blocked | dropped
+status: in-review           # draft | approved | planned | plan-approved | in-progress | in-review | done | blocked | dropped
 size: L              # S | M | L
 epic: Scale & polish
 depends_on: [S-038]
@@ -359,6 +359,8 @@ Status legend: RED = fails today for the missing behavior or module (T1, 2026-12
 | AC15 | `tests/integration/auth-session.test.ts` :: "AC15 the add-songs access follows the stored role", "resolveSession" (demoted admin, deleted user); `tests/integration/songs-browser.test.ts` :: "AC15 a demoted admin loses the add flow"; `tests/integration/audio.test.ts` :: "a session whose user was deleted is 401" | GREEN, except the `audio` deleted-user case (not re-run, see handoff) |
 | AC16 | `tests/integration/learning.test.ts` :: "S-018 AC16 learning data is unchanged by login" (mine and grade as admin and user write `userId: "owner"`, one shared deck); the whole existing learning, review and songs suites stay as the regression net | GREEN (T6) |
 
+**QA run 2026-12-22 (final):** all rows above are now PASS (vitest 1078 passed; Playwright 57 passed, 1 skipped = the `.live` audio spec), except AC8's `.env.example` hygiene test, which is OWNER-PENDING (T9: delete `SONGS_ADD_FROM_BROWSER=yes`). Every AC1-AC16 has at least one passing test.
+
 Existing tests changed by this story: `tests/unit/songs-add-gate.test.ts` (S-038 AC10 `isSongsAddEnabled` tests replaced by the role gate, S-018 AC8), `tests/unit/repo-hygiene.test.ts` (S-038 AC10 "`.env.example` names `SONGS_ADD_FROM_BROWSER`" flipped to "does not name it"), `tests/integration/songs-browser.test.ts` (flag stub replaced by signing in as admin; S-038 AC10 block replaced by S-018 AC7/AC8; imports moved to `@/app/(app)/...`), `tests/component/songs-add-pages.test.tsx` (flag stubs replaced by a `getSongsAddAccess` stand-in; imports moved), `tests/component/sidebar.test.tsx` (`viewer` prop, default admin), `tests/integration/audio.test.ts` (requests carry a session cookie), `tests/integration/learning.test.ts` (new AC16 block only), `tests/e2e/server.ts` (no flag; seeds `admin@e2e.test` and `user@e2e.test`), `tests/e2e/constants.ts`, `tests/e2e/songs-add.spec.ts` (comment only).
 
 ## Owner decisions (Gate 1, 2026-12-22)
@@ -418,7 +420,38 @@ Existing tests changed by this story: `tests/unit/songs-add-gate.test.ts` (S-038
 - Note: the e2e web server log prints a Next "blocking-prerender-current-time" (`new Date`) message during requests; tests pass, not investigated (product code).
 
 ## Review
-(code-reviewer)
+(code-reviewer, 2026-12-22, diff `728d642...HEAD`, 6 commits)
+
+**Verdict: CHANGES_REQUESTED** (one major finding; the rest are minor/nit).
+
+Checked and fine: scrypt N=2^17/r=8/p=1, 16-byte salt, 64-byte key, `timingSafeEqual`, bounded params from stored hashes, `verifyPassword` never throws; unknown email runs one scrypt against `DUMMY_HASH` with the same params and both failure paths do the same writes (AC10); token = 32 random bytes, only sha256 stored, TTL index, absolute 30 days, cookie `httpOnly`/`lax`/`path=/`/`expires` (AC13); logout deletes the row and the cookie through a form action (AC14; CSRF covered by Next's built-in Origin/Host check on Server Actions); `resolveSession` re-reads session and user on every call, no `use cache`, deleted user -> session deleted (AC15); every page (`requirePageUser` after `connection()`, before data), every action (`requireActionUser` or `getSongsAddAccess` as first statement) and `GET /api/audio/[file]` (first line) are guarded (AC5/AC6), and the AC5 manifest test pins it; `/api/songs/**` handlers untouched (bearer only); root layout and login page load no learner data, menu loaders wait for the session (AC4); `safeReturnPath` rejects every AC9 variant I tried (`//`, `/\`, `%2F%2F`, `/%2F%2F`, `%252F` double encoding, `/.//host`, tabs/newlines, `javascript:`); `src/proxy.ts` matches this Next.js version (named `proxy` export, no `runtime`, Server Functions still checked inside, per `node_modules/next/dist/docs/app/api-reference/file-conventions/proxy.md`); logs carry no email/password (only error names); indexes cover every new filter (`users.email` collated unique, `sessions._id`/`userId`/TTL, `login_attempts._id`/TTL); storage impact noted (< 100 KB); no new dependency; ADR-0013 superseded, ADR-0014 present, architecture.md has an Auth section. Ran (Node 24) the 9 auth-related Vitest files: 260 passed, 1 failed (the known owner-pending `.env.example` AC8 hygiene test, T9).
+
+1. **major** — `src/server/auth/login.ts:38-51` with `src/server/repositories/login-attempts.ts:7-12`: the rate limit is check-then-act. `activeFailures` reads the counters, then the attempt waits for scrypt (queued in the 4-thread libuv pool, ~100+ ms each), and only then `recordFailure` increments. N concurrent POSTs all read `count < 5` before any increment lands, so a scripted burst gets N password guesses per window for one email, and a correct password inside the burst signs in even after 5 failures. AC11 ("further attempts are refused ... even with the correct password") is not met under concurrency, and the Plan's "atomic upsert" only covers the increment, not the decision. **Fix:** reserve before hashing: for both keys run the same pipeline upsert as `findOneAndUpdate(..., { upsert: true, returnDocument: "after" })` and refuse with `rateLimited` when the returned count is above the limit (email > 5, address > 20); only then call `verifyPassword`; on success `clearFailures(emailKey)` as today. Add an integration test that fires e.g. 10 wrong attempts with `Promise.all` for one email and asserts `verifyPassword` ran at most 5 times and a following correct attempt is `rateLimited`.
+2. **minor** — `src/app/login/actions.ts:31`: the address key is the FIRST `x-forwarded-for` value, which the client controls even behind a proxy (proxies append on the right). Besides rotating it to skip the 20/address limit (accepted in the Plan), anyone can send `x-forwarded-for: <owner address>` (`::1`/`127.0.0.1` locally, or the owner's IP) 20 times and lock the owner's address out for 15 min without knowing the email. Accepted risk while private/localhost; **fix in the hosting story:** take the rightmost hop added by the trusted proxy (or the socket address) and record that in ADR-0014's follow-up.
+3. **minor** — `src/server/auth/password.ts:11,31` + `login.ts:47-48`: each unauthenticated login costs one 128 MiB scrypt run; rotating emails and `x-forwarded-for` avoids both limits, so an anonymous client can keep the pool and ~512 MiB busy. Listed in Plan risks for later; **fix in the hosting story:** a global concurrent-hash cap (e.g. a small semaphore that answers `rateLimited` when full) or a platform rate limit.
+4. **minor** — `src/server/db/indexes.ts:21-25`: `ensureUsersValidator` runs first in `ensureIndexes` and calls `collMod` whenever `users` exists. `collMod` is not in MongoDB's `readWrite`/`readWriteAnyDatabase` roles (it is `dbAdmin`), so with a typical Atlas "read and write" user the first `pnpm db:indexes` works (createCollection) but every later run throws before any index is created. memory-server has no auth, so tests cannot see it. **Fix:** read `options.validator` from `listCollections` and skip `collMod` when it already equals `USERS_VALIDATOR`, and/or run the validator step after the indexes with a clear error message; or document that the db:indexes user needs `dbAdmin` on this database. Owner: confirm the Atlas user's role when running T9.
+5. **nit** — `src/lib/return-path.ts:11` with `src/app/login/page.tsx:9`: `searchParams.next` is already decoded by Next, and `safeReturnPath` decodes again, so a legitimate path containing `%25`, `%3F` or `%26` returns to a different (still same-origin) URL. Safe as is (decoding before checking is conservative); optional fix: validate the decoded form but return the URL built from the raw value.
+6. **nit** — `src/app/login/actions.ts:42`: signing in while a valid `bm_session` is already present overwrites the cookie but leaves the old session row valid for up to 30 days. **Fix:** before setting the new cookie, `deleteSession(hashToken(old))` when the old value matches `TOKEN_SHAPE`.
+7. **nit** — `docs/architecture.md:44,53`: line 44 still says the audio handler is unauthenticated in effect (no mention of the session / `401`), and line 53 points at `src/app/songs/new/actions.ts` and `src/app/songs/new/[id]/actions.ts`, now under `src/app/(app)/`. **Fix:** add "needs a session (`401` without)" to the audio entry and update the two paths.
+8. **nit** — `scripts/auth/create-admin.ts:54-57,67`: Ctrl-C rejects without `stdin.pause()`/`off("data")` (the process may hang until the DB closes), and `--password-stdin` on an interactive TTY echoes the password. **Fix:** clean up the listener on cancel; refuse `--password-stdin` when `process.stdin.isTTY`.
+
+Owner-pending (not a code defect): delete `SONGS_ADD_FROM_BROWSER=yes` from `.env.example` (T9) so the AC8 hygiene test goes green.
 
 ## QA
-(qa-engineer)
+(qa-engineer, 2026-12-22, Node 24, memory DB only, nothing pointed at Atlas)
+
+**Verdict: PASS, with one owner-pending item (not a code defect).**
+
+Suites run on the committed branch `story/S-018-login-admin-role`:
+| Suite | Result |
+|-------|--------|
+| `tsc --noEmit` | clean, 0 errors |
+| `eslint .` | 0 errors, 6 pre-existing warnings (unused vars in `.github/modernize/...` and `scripts/content/cli.ts`, not S-018) |
+| `vitest run` | 1078 passed, 1 failed, 0 skipped (54 files: 53 passed, 1 failed) |
+| `next build` + Playwright | 57 passed, 1 skipped, 0 failed |
+
+- **Failed vitest test (owner-pending, AC8):** `tests/unit/repo-hygiene.test.ts` > "S-018 AC8 the env flag is gone" > "AC8 .env.example no longer names SONGS_ADD_FROM_BROWSER": `.env.example` still contains `SONGS_ADD_FROM_BROWSER=yes`. Owner action (T9): delete that line (agents may not touch `.env*`). The code, docs and e2e setup no longer use the variable (the sibling test "no source, e2e setup or current doc mentions it" passes), and the integration test "the env flag has no effect" passes.
+- **Skipped Playwright test:** `tests/e2e/audio-remote.live.spec.ts` (the S-024 live remote-audio check against openbible.com) via `test.skip(!process.env.E2E_LIVE, ...)`. Skipped by design unless `E2E_LIVE=1`; it needs the live network, so it is not part of the S-018 criteria.
+- **Environment note:** the e2e web server needs `tsx` on PATH (`node_modules/.bin`) when run from this shell; without it the config's webServer fails to start (tooling, not a product issue). Run with Node 24 and `node_modules/.bin` on PATH.
+- **Exploratory note (not blocking, product code):** during e2e the Next server logs `Route "/songs/[id]": ... unstable value new Date() while prerendering` (blocking-prerender-current-time). Tests pass and pages render; it is the message already noted by the T7 handoff. Suspected cause: a `new Date()` read in the song page before `connection()`/a Suspense boundary. Worth a follow-up, not an AC failure.
+- **AC coverage:** every AC1-AC16 maps to at least one test in `## Test map` and all of those tests pass today; the only red test is the AC8 `.env.example` hygiene one above.

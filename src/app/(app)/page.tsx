@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { es } from "@/i18n/es";
+import { requirePageUser } from "@/server/auth/session";
 import { listBooks } from "@/server/services/content";
 import { getReviewSession } from "@/server/services/learning";
 import { listSongLinks } from "@/server/services/songs";
 
 export default async function HomePage() {
   await connection();
+  await requirePageUser();
   const [books, songs, { cards }] = await Promise.all([
     listBooks(),
     listSongLinks(),

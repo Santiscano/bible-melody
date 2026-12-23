@@ -3,7 +3,8 @@ import { AddSongForm } from "@/components/songs/AddSongForm";
 import { SongsAddUnavailable } from "@/components/songs/SongsAddUnavailable";
 import { es } from "@/i18n/es";
 import { VideoId } from "@/schemas/songs";
-import { isSongsAddEnabled } from "@/server/auth/songs-add-gate";
+import { requirePageUser } from "@/server/auth/session";
+import { getSongsAddAccess } from "@/server/auth/songs-add-gate";
 import { addSongAction } from "./actions";
 
 export type NewSongContentProps = {
@@ -12,7 +13,8 @@ export type NewSongContentProps = {
 
 export async function NewSongContent({ searchParams }: NewSongContentProps) {
   await connection();
-  const enabled = isSongsAddEnabled();
+  await requirePageUser();
+  const enabled = (await getSongsAddAccess()) === "admin";
   const { v } = await searchParams;
   const video = VideoId.safeParse(v);
   return (

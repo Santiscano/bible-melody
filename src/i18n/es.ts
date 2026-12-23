@@ -19,6 +19,7 @@ export const es = {
     otherArtists: "Otros artistas",
     songsFailed: "No se pudieron cargar las canciones. Recarga la página.",
     addSong: "Agregar canción",
+    logout: "Cerrar sesión",
   },
   book: {
     chapters: (n: number) => (n === 1 ? "1 capítulo" : `${n} capítulos`),
@@ -165,6 +166,19 @@ export const es = {
     invalid_input: "No se pudo guardar. Recarga la página e inténtalo de nuevo.",
     stale_card: "Esa tarjeta ya estaba calificada en otra ventana. Seguimos con la siguiente.",
     server_error: "No se pudo guardar. Revisa la conexión e inténtalo de nuevo.",
+    unauthenticated: "Tu sesión terminó. Vuelve a iniciar sesión.",
+  },
+  login: {
+    title: "Iniciar sesión",
+    intro: "Entra para seguir aprendiendo inglés con la Biblia y canciones.",
+    email: "Correo",
+    password: "Contraseña",
+    submit: "Entrar",
+    pending: "Entrando…",
+    invalidCredentials: "Correo o contraseña incorrectos",
+    rateLimited: "Demasiados intentos, espera unos minutos e inténtalo de nuevo.",
+    invalidInput: "Correo o contraseña incorrectos",
+    serverError: "No se pudo iniciar sesión. Inténtalo de nuevo.",
   },
   loading: "Cargando…",
 } as const;

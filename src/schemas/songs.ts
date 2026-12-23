@@ -237,8 +237,7 @@ export type SongProgress =
 /** The state an add-song Server Action hands back to the form (failures only; success redirects). */
 export type AddSongFormState = null | {
   ok: false;
-  /** `disabled` is the retired S-038 flag code: only the old form reads it (frontend-dev removes it in T6). */
-  code: "disabled" | "unauthenticated" | "forbidden" | "invalidInput" | "serverError";
+  code: "unauthenticated" | "forbidden" | "invalidInput" | "serverError";
   fields?: AddSongField[];
   /** The strings the owner typed, to refill the form (only with `invalidInput`). */
   values?: Record<string, string>;

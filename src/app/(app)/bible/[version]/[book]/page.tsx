@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { es } from "@/i18n/es";
+import { requirePageUser } from "@/server/auth/session";
 import { listBooks } from "@/server/services/content";
 
 export default async function BookPage({ params }: PageProps<"/bible/[version]/[book]">) {
   await connection();
+  await requirePageUser();
   const { version, book: code } = await params;
   const book = (await listBooks()).find(({ href }) => href === `/bible/${version}/${code}`);
   if (!book) notFound();

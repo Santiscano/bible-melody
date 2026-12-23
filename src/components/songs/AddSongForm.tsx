@@ -74,11 +74,12 @@ export function AddSongForm({ action, initialYoutubeUrl = "" }: Props) {
           {es.songsAdd.serverError}
         </p>
       )}
-      {state?.code === "disabled" && (
-        <p role="alert" className="font-semibold">
-          {es.songsAdd.unavailable}
-        </p>
-      )}
+      {state?.code === "unauthenticated" ||
+        (state?.code === "forbidden" && (
+          <p role="alert" className="font-semibold">
+            {es.songsAdd.unavailable}
+          </p>
+        ))}
 
       <div className="flex flex-wrap items-center gap-4">
         <button

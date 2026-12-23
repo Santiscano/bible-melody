@@ -2,7 +2,8 @@ import { connection } from "next/server";
 import { SongProgressView } from "@/components/songs/SongProgressView";
 import { SongsAddUnavailable } from "@/components/songs/SongsAddUnavailable";
 import { es } from "@/i18n/es";
-import { isSongsAddEnabled } from "@/server/auth/songs-add-gate";
+import { requirePageUser } from "@/server/auth/session";
+import { getSongsAddAccess } from "@/server/auth/songs-add-gate";
 import { getSongProgress } from "@/server/services/songs/progress";
 import { retrySongAction, retryTranslationAction } from "./actions";
 
@@ -13,7 +14,8 @@ export type SongProgressContentProps = {
 
 export async function SongProgressContent({ params, searchParams }: SongProgressContentProps) {
   await connection();
-  const enabled = isSongsAddEnabled();
+  await requirePageUser();
+  const enabled = (await getSongsAddAccess()) === "admin";
   const { id } = await params;
   const { existing } = await searchParams;
   const progress = enabled ? await getSongProgress(id) : null;

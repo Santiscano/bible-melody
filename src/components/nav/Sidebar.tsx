@@ -2,13 +2,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, use, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { logoutAction } from "@/app/login/actions";
 import { Icon } from "@/components/player/icons";
 import { es } from "@/i18n/es";
 import type { Book } from "@/lib/library";
+import type { SessionUser } from "@/schemas/auth";
 import type { ArtistSongs } from "@/schemas/content";
 
 /** Promises, so the rest of the menu does not wait for the database. Null: could not be loaded. */
-type Props = { books: Promise<Book[] | null>; songs: Promise<ArtistSongs[] | null> };
+type Props = {
+  books: Promise<Book[] | null>;
+  songs: Promise<ArtistSongs[] | null>;
+  /** Who is signed in: only admins get "Agregar canción", and "Cerrar sesión" needs a session. */
+  viewer?: SessionUser;
+};
 
 const row =
   "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-mist aria-[current=page]:bg-ink aria-[current=page]:font-semibold aria-[current=page]:text-paper aria-[current=true]:font-semibold";
@@ -148,7 +155,7 @@ function SongList({ songs: loading, pathname }: { songs: Props["songs"]; pathnam
   );
 }
 
-export function SidebarNav({ books, songs }: Props) {
+export function SidebarNav({ books, songs, viewer }: Props) {
   const pathname = usePathname();
   return (
     <nav aria-label={es.nav.label}>
@@ -174,20 +181,30 @@ export function SidebarNav({ books, songs }: Props) {
           <Suspense fallback={<p className={note}>{es.loading}</p>}>
             <SongList songs={songs} pathname={pathname} />
           </Suspense>
-          <Link
-            href="/songs/new"
-            className={row}
-            aria-current={currentPage(pathname, "/songs/new")}
-          >
-            {es.nav.addSong}
-          </Link>
+          {viewer?.role === "admin" && (
+            <Link
+              href="/songs/new"
+              className={row}
+              aria-current={currentPage(pathname, "/songs/new")}
+            >
+              {es.nav.addSong}
+            </Link>
+          )}
         </Section>
       </ul>
+      {viewer && (
+        <form action={logoutAction} className="mt-4 border-t border-ink/15 pt-3">
+          <p className="truncate px-3 pb-1 text-sm text-olive">{viewer.email}</p>
+          <button type="submit" className={row}>
+            {es.nav.logout}
+          </button>
+        </form>
+      )}
     </nav>
   );
 }
 
-export function MobileMenu({ books, songs }: Props) {
+export function MobileMenu({ books, songs, viewer }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
   const pathname = usePathname();
@@ -231,7 +248,7 @@ export function MobileMenu({ books, songs }: Props) {
               <Icon name="close" />
             </button>
           </div>
-          <SidebarNav books={books} songs={songs} />
+          <SidebarNav books={books} songs={songs} viewer={viewer} />
         </div>
       </dialog>
     </>

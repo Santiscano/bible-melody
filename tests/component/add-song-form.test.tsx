@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AddSongForm } from "@/components/songs/AddSongForm";
 import type { AddSongFormState } from "@/schemas/songs";
+import { es } from "@/i18n/es";
 
 afterEach(cleanup);
 
@@ -165,14 +166,13 @@ describe("S-038 AC5 AC10 other answers of the action", () => {
     expect(submit().disabled).toBe(false);
     expect(document.body.textContent).not.toContain("serverError");
   });
-  it("AC10 a 'disabled' answer says it is not available and shows no raw code", async () => {
-    render(<AddSongForm action={async () => ({ ok: false, code: "disabled" })} />);
-    await fillAndSend(userEvent.setup());
-    expect(
-      await screen.findByText(
-        "Agregar canciones desde el navegador no está disponible en este equipo.",
-      ),
-    ).toBeTruthy();
-    expect(document.body.textContent).not.toContain("disabled");
-  });
+  it.each(["unauthenticated", "forbidden"] as const)(
+    "S-018 AC7 a '%s' answer says it is not available and shows no raw code",
+    async (code) => {
+      render(<AddSongForm action={async () => ({ ok: false, code })} />);
+      await fillAndSend(userEvent.setup());
+      expect((await screen.findByRole("alert")).textContent).toBe(es.songsAdd.unavailable);
+      expect(document.body.textContent).not.toContain(code);
+    },
+  );
 });

@@ -126,7 +126,7 @@ describe("S-024 remote fallback", () => {
   });
   it("AC4 always points at the declared provider, whatever the request says", async () => {
     const req = new Request("http://evil.example/x?next=http://evil.com", {
-      headers: { Host: "evil.example", "X-Forwarded-Host": "evil.example" },
+      headers: { Host: "evil.example", "X-Forwarded-Host": "evil.example", cookie },
     });
     const res = await GET(req, { params: Promise.resolve({ file: "BSB_43_Jhn_005_D.mp3" }) });
     expect(res.headers.get("location")).toBe(`${REMOTE}BSB_43_Jhn_005_D.mp3`);

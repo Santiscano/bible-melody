@@ -161,7 +161,7 @@ describe("S-018 AC2 the create-admin ops command", () => {
     for (const file of files.filter((f) => /\.(ts|tsx)$/.test(f))) {
       const text = readFileSync(file, "utf8");
       expect(text, file).not.toMatch(/createUser|createAdmin|repositories\/users/);
-      expect(text, file).not.toMatch(/insert(One|Many)\([^)]*role/s);
+      expect(text, file).not.toMatch(/insert(One|Many)\([^)]*role/);
     }
     expect(files.filter((f) => /(register|signup|sign-up)/i.test(f))).toEqual([]);
     const login = readFileSync("src/app/login/actions.ts", "utf8");

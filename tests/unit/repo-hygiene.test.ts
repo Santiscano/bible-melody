@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 describe("S-024 AC6 no audio in the repository", () => {
@@ -122,7 +122,17 @@ describe("S-018 AC4 AC5 structure that keeps the app locked", () => {
   it("AC4 every learner page checks the session before reading data (requirePageUser)", () => {
     expect(exists("src/app/(app)")).toBe(true);
     const dirs = pageDirs("src/app/(app)");
-    expect(dirs.length).toBeGreaterThanOrEqual(8); // home, bible, read, review, songs/[id], songs/new, songs/new/[id]
+    expect(dirs.map((d) => relative("src/app/(app)", d).split(sep).join("/")).sort()).toEqual(
+      [
+        "",
+        "bible/[version]/[book]",
+        "read/[version]/[chapter]",
+        "review",
+        "songs/[id]",
+        "songs/new",
+        "songs/new/[id]",
+      ].sort(),
+    );
     for (const dir of dirs) {
       const code = readdirSync(dir)
         .filter((name) => /\.tsx$/.test(name) && !/^loading|^layout/.test(name))

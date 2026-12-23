@@ -146,12 +146,16 @@ test.describe("S-018 a visitor without a session", () => {
 
   test("AC10 a wrong password and an unknown email show the same message", async ({ page }) => {
     await signIn(page, USER_EMAIL, "not-the-right-password");
-    const wrong = page.getByRole("alert");
+    const wrong = page.locator('[role="alert"]:not(#__next-route-announcer__)');
     await expect(wrong).toContainText("Correo o contraseña incorrectos");
     const first = await wrong.innerText();
     await signIn(page, "nobody@e2e.test", "not-the-right-password");
-    await expect(page.getByRole("alert")).toContainText("Correo o contraseña incorrectos");
-    expect(await page.getByRole("alert").innerText()).toBe(first);
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText(
+      "Correo o contraseña incorrectos",
+    );
+    expect(await page.locator('[role="alert"]:not(#__next-route-announcer__)').innerText()).toBe(
+      first,
+    );
     await expect(page).toHaveURL(/\/login/);
   });
 

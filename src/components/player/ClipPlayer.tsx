@@ -13,8 +13,13 @@ type Props = {
   /** The clip played to its end (not a pause). */
   onEnd?: () => void;
   onPlaying?: (playing: boolean) => void;
+  /** The clip did not start or was cut short: hidden tab, or player out of view (video only). */
+  onStopped?: () => void;
   onProblem: (message: string) => void;
 };
+
+/** Frames (about 5 s) after which a seek that has not arrived is no longer waited for. */
+const SEEK_FRAMES = 300;
 
 /** Plays the clip of a card: its verse in the chapter recording, or its lines in the video. */
 export function ClipPlayer(props: Props) {
@@ -94,7 +99,7 @@ function mostlyVisible(element: HTMLElement): boolean {
  * The segment of a song in YouTube's own player, always on screen, uncovered and at least
  * 200x200 (S-013 licensing). It pauses when the tab is hidden or the player leaves the view.
  */
-function VideoClip({ ref, card, speed, onEnd, onPlaying, onProblem }: Props) {
+function VideoClip({ ref, card, speed, onEnd, onPlaying, onStopped, onProblem }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YouTubePlayer | null>(null);
   const ready = useRef(false);
@@ -102,14 +107,22 @@ function VideoClip({ ref, card, speed, onEnd, onPlaying, onProblem }: Props) {
   const waiting = useRef(false);
   /** A clip is under way; the learner may also use YouTube's own controls outside of one. */
   const active = useRef(false);
+  /** Frames left to wait: YouTube may still answer the position from before the seek. */
+  const seeking = useRef(0);
   const { startMs, endMs, video } = card.snapshot;
   const videoId = video?.videoId;
   const offset = card.offsetMs ?? 0;
 
+  const stopped = () => {
+    pause();
+    onStopped?.();
+  };
   const start = () => {
     if (!host.current) return;
+    if (document.hidden) return stopped();
     if (!mostlyVisible(host.current)) host.current.scrollIntoView({ block: "nearest" });
     active.current = true;
+    seeking.current = SEEK_FRAMES;
     player.current?.setPlaybackRate?.(speed);
     player.current?.seekTo(Math.max(0, startMs - offset) / 1000, true);
     player.current?.playVideo();
@@ -120,7 +133,11 @@ function VideoClip({ ref, card, speed, onEnd, onPlaying, onProblem }: Props) {
     if (ready.current) player.current?.pauseVideo();
   };
   useImperativeHandle(ref, () => ({
-    listen: () => (ready.current ? start() : void (waiting.current = true)),
+    listen() {
+      if (ready.current) start();
+      else if (document.hidden) stopped();
+      else waiting.current = true;
+    },
     pause,
   }));
 
@@ -131,15 +148,26 @@ function VideoClip({ ref, card, speed, onEnd, onPlaying, onProblem }: Props) {
   });
   const report = useEffectEvent((message: string) => onProblem(message));
   const playing = useEffectEvent((on: boolean) => onPlaying?.(on));
-  const leave = useEffectEvent(pause);
+  const leave = useEffectEvent(() => {
+    if (active.current || waiting.current) stopped();
+    else pause();
+  });
+  // On its first report the player may be below the fold, waiting: `start` scrolls to it.
+  const outOfView = useEffectEvent(() => !waiting.current && leave());
+  const finish = () => {
+    if (!active.current) return;
+    pause();
+    onEnd?.();
+  };
+  const ended = useEffectEvent(finish);
 
   useFrames(() => {
     if (!active.current || !ready.current) return;
     const time = (player.current?.getCurrentTime() ?? 0) * 1000 + offset;
-    // Right after a seek YouTube may still answer the old position: only near the end counts.
-    if (time < endMs || time > endMs + 2000) return;
-    pause();
-    onEnd?.();
+    if (time >= startMs && time < endMs) seeking.current = 0;
+    if (seeking.current > 0) return void (seeking.current -= 1);
+    // Far past the end is the learner moving with YouTube's own controls.
+    if (time >= endMs && time <= endMs + 2000) finish();
   });
 
   useEffect(() => {
@@ -159,7 +187,11 @@ function VideoClip({ ref, card, speed, onEnd, onPlaying, onProblem }: Props) {
           playerVars: { playsinline: 1, rel: 0, origin: window.location.origin },
           events: {
             onReady: () => !gone && whenReady(),
-            onStateChange: ({ data }) => playing(data === YT.PlayerState.PLAYING),
+            onStateChange: ({ data }) => {
+              playing(data === YT.PlayerState.PLAYING);
+              // The video may be shorter than the last line says.
+              if (data === YT.PlayerState.ENDED) ended();
+            },
             onError: ({ data }) =>
               report(
                 embedProblem(data, window.location.hostname) === "use-localhost"
@@ -175,7 +207,9 @@ function VideoClip({ ref, card, speed, onEnd, onPlaying, onProblem }: Props) {
     const watcher =
       typeof IntersectionObserver === "undefined"
         ? null
-        : new IntersectionObserver(([entry]) => !entry.isIntersecting && leave());
+        : new IntersectionObserver(
+            (entries) => !entries[entries.length - 1].isIntersecting && outOfView(),
+          );
     watcher?.observe(container);
     return () => {
       gone = true;

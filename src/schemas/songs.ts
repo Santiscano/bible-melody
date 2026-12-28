@@ -147,7 +147,7 @@ export const SongStatusAnswer = z.object({
   candidateIds: z.array(z.number().int()).optional(),
   /** An automatic translation is running for this song. */
   translating: z.literal(true).optional(),
-  /** ISO instant; only with `translatorQuotaExceeded` / `translatorDailyCapReached`. */
+  /** ISO instant; only with a reason of the translator that can be tried again. */
   retryAfter: z.string().optional(),
 });
 export type SongStatusAnswer = z.infer<typeof SongStatusAnswer>;

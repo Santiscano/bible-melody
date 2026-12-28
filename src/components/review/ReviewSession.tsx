@@ -45,13 +45,20 @@ export function ReviewSession({
   const changedAt = useRef(0);
   const card = queue[0] as ReviewCard | undefined;
 
+  /** The learner has already pressed something here. */
+  const started = useRef(false);
+
   // If autoplay is blocked, "Escuchar" remains.
-  const listen = useCallback(() => clip.current?.listen(), []);
+  const listen = useCallback(() => {
+    started.current = true;
+    clip.current?.listen();
+  }, []);
 
   useEffect(() => {
     shownAt.current = Date.now();
-    if (card) listen();
-  }, [card, listen]);
+    // A video never starts on its own before the first click (S-013 licensing, Y5').
+    if (card && (started.current || !card.snapshot.video)) clip.current?.listen();
+  }, [card]);
 
   // Keeps keyboard and screen reader users on the card when it changes or is revealed.
   useLayoutEffect(() => {
@@ -69,6 +76,7 @@ export function ReviewSession({
         return;
       }
       busy.current = true;
+      started.current = true;
       setMessage("");
       const result = await gradeCard({
         cardId: card.id,

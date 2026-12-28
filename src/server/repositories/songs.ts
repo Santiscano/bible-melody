@@ -1,9 +1,12 @@
 import "server-only";
+import type { ObjectId } from "mongodb";
 import { Song, type LyricLine } from "@/schemas/content";
-import { lyricUnits } from "@/lib/lyric-units";
+import type { CardDoc } from "@/schemas/learning";
+import { followUnit, lyricUnits } from "@/lib/lyric-units";
 import { cards, songs } from "../db/collections";
 import { keepSongCorrections } from "../domain/corrections";
 import { lyricSnapshot, lyricSourceRef } from "../domain/snapshot";
+import { OWNER_ID } from "../services/user";
 
 export async function listSongs(): Promise<Pick<Song, "_id" | "title" | "artist">[]> {
   return (await songs())
@@ -64,20 +67,44 @@ async function refreshLyricCards(songId: string): Promise<void> {
   // Read again: another save may have finished since this one.
   const song = await findFullSong(songId);
   if (!song) return;
-  const units = lyricUnits(song.lines).filter((u) => u.key === u.lines[0]);
-  await (
-    await cards()
-  ).bulkWrite(
-    units.map((unit) => {
-      const ref = lyricSourceRef(song._id, unit.key);
-      return {
-        updateMany: {
-          filter: { "sourceRef.chapterId": ref.chapterId, "sourceRef.verseRef": ref.verseRef },
-          update: { $set: { snapshot: lyricSnapshot(song, unit) } },
-        },
-      };
-    }),
-  );
+  const units = lyricUnits(song.lines);
+  const collection = await cards();
+  const { chapterId } = lyricSourceRef(songId, 0);
+  const mined = await collection
+    // userId first: it is what the index starts with.
+    .find({ userId: OWNER_ID, "sourceRef.chapterId": chapterId })
+    .project<Pick<CardDoc, "sourceRef" | "snapshot"> & { _id: ObjectId }>({
+      sourceRef: 1,
+      "snapshot.textEn": 1,
+    })
+    .toArray();
+  let moves = mined.flatMap((card) => {
+    const key = Number(card.sourceRef.verseRef.slice(songId.length + 1));
+    const unit = followUnit(units, song.lines, key, card.snapshot.textEn);
+    // A sentence that is gone keeps its last snapshot (ADR-0015).
+    return unit ? [{ _id: card._id, key, unit }] : [];
+  });
+  const taken = new Set(mined.map((card) => card.sourceRef.verseRef));
+  // A card moves only to a free place, so the ones ahead of it go first.
+  for (let pending = -1; moves.length !== pending;) {
+    pending = moves.length;
+    const blocked: typeof moves = [];
+    for (const move of moves) {
+      const from = lyricSourceRef(songId, move.key).verseRef;
+      const sourceRef = lyricSourceRef(songId, move.unit.key);
+      if (from !== sourceRef.verseRef && taken.has(sourceRef.verseRef)) {
+        blocked.push(move);
+        continue;
+      }
+      await collection.updateOne(
+        { _id: move._id },
+        { $set: { sourceRef, snapshot: lyricSnapshot(song, move.unit) } },
+      );
+      taken.delete(from);
+      taken.add(sourceRef.verseRef);
+    }
+    moves = blocked;
+  }
 }
 
 /** Saves reviewed lines only if nobody changed the song since it was read. */

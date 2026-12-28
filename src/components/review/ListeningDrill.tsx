@@ -49,12 +49,18 @@ export function ListeningDrill({
     (target: number) => {
       clearTimeout(gap.current);
       setProblem("");
-      if (target < cards.length) return setIndex(Math.max(0, target));
+      setFinished(false);
+      if (target < cards.length) {
+        const next = Math.max(0, target);
+        // Back from the first sentence: the index does not change, so play it again here.
+        if (next === index && running) clip.current?.listen();
+        return setIndex(next);
+      }
       clip.current?.pause();
       setRunning(false);
       setFinished(true);
     },
-    [cards.length],
+    [cards.length, index, running],
   );
 
   const toggle = useCallback(() => {
@@ -126,6 +132,7 @@ export function ListeningDrill({
         card={card}
         speed={speed}
         onPlaying={setPlaying}
+        onStopped={stop}
         onProblem={(message) => {
           setProblem(message);
           setRunning(false);

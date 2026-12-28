@@ -129,6 +129,11 @@ Then there is still one song for that video and the existing id and status are a
 - Open issues: see Open questions.
 
 ## Review
+### code-reviewer (2026-12-28): CHANGES REQUESTED, fixed
+- Fixed: one incomplete LRCLIB record made the whole search fail. Such records are left out; only when none can be read the answer is `lyricsUnavailable`.
+- For the owner: a single synced result is accepted even if its title and artist differ from the request, as AC1 says. The alternative is to ask with its id.
+- Nit left: the form schema uses a fake id to go past validation of a field already marked wrong.
+
 (code-reviewer)
 
 ## QA

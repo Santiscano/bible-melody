@@ -118,6 +118,49 @@ describe("S-013 lyric cards", () => {
     expect(after?.snapshot.title).toBe("New Title · Test Artist");
     expect(after?.srs).toEqual(before?.srs);
   });
+  const text = async () =>
+    (await (await cards()).find().sort({ "sourceRef.verseRef": 1 }).toArray()).map((c) => [
+      c.sourceRef.verseRef.split(".")[1],
+      c.snapshot.textEn,
+      c.snapshot.startMs,
+    ]);
+  it("AC5 cards follow their sentences when a line is added at the top", async () => {
+    await mine(0);
+    await mine(1);
+    const [first, second] = await text();
+    const moved = song.lines.map((l) => ({
+      ...l,
+      idx: l.idx + 1,
+      startMs: l.startMs + 2000,
+      endMs: l.endMs + 2000,
+    }));
+    await publishSong({
+      ...song,
+      lines: [line(0, "A brand new first line", "Una primera línea nueva"), ...moved],
+    });
+    expect(await text()).toEqual([
+      ["1", first[1], 3000], // no room for the lead-in: a line ends right before
+      ["2", second[1], (second[2] as number) + 2000],
+    ]);
+    expect((await getSongView(song._id))?.minedUnits).toEqual([1, 2]);
+  });
+  it("AC5 a corrected word reaches the card; another sentence in its place does not", async () => {
+    await mine(0);
+    await mine(1);
+    const [a, b, c] = song.lines;
+    await publishSong({
+      ...song,
+      lines: [
+        { ...a, textEn: "Lights are on the hill" },
+        { ...b, textEn: "Something else entirely here" },
+        c,
+      ],
+    });
+    expect((await text()).map((t) => t[1])).toEqual([
+      "Lights are on the hill",
+      "Oh my\nriver home",
+    ]);
+  });
   it.each([
     [{ songId: "AAAAAAAAAAA", lineIdx: 99 }, "line_not_found"],
     [{ songId: "BBBBBBBBBBB", lineIdx: 0 }, "line_not_found"],

@@ -78,3 +78,12 @@ At stage 3 a lyric video may show the words itself. YouTube does not allow cover
 
 ## Owner decisions (2026-12-28)
 - The owner asked for every pending story to be finished in one run. Gate 1 and Gate 2 are recorded under that blanket approval; no individual review of this story or plan took place. Gate 3 (merge) stays with the owner.
+
+## Review
+### code-reviewer (2026-12-28): CHANGES REQUESTED, fixed
+- Fixed: replay stopped at once while YouTube still answered the old position (the end counts only after the seek arrives).
+- Fixed: a video could start in a hidden tab. `ClipPlayer` refuses and tells its parent (`onStopped`).
+- Fixed: publishing again could put another sentence in a card. Cards now follow their sentence (`followUnit`, ADR-0015 updated); a sentence that is gone keeps its snapshot. The query starts with `userId`.
+- Fixed: the review session no longer starts a video before the first click (Y5'): if the first card is a lyric, the learner presses "Escuchar".
+- Open: the owner has not accepted ADR-0015 yet.
+- The fixes have tests seen failing first; they were not reviewed again.

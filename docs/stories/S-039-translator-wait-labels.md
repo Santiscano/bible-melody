@@ -42,3 +42,7 @@ Then the log says so, and never says this attempt published it
 
 ## Owner decisions (2026-12-28)
 - The owner asked for every pending story to be finished in one run. Gate 1 and Gate 2 are recorded under that blanket approval; no individual review of this story or plan took place. Gate 3 (merge) stays with the owner.
+
+## Review
+### code-reviewer (2026-12-28): APPROVE
+- Comment about `retryAfter` corrected. Not covered by a test: the song published by hand while the translator is answering.

@@ -52,6 +52,34 @@ export function unitOfLine(units: readonly LyricUnit[], idx: number): LyricUnit 
   return own && units.find((u) => u.key === own.key);
 }
 
+/**
+ * The unit that a card belongs to after its song changed (S-013 AC5): the one with the same words
+ * wherever it is now, or the one in its place when it is the same sentence with a correction.
+ */
+export function followUnit(
+  units: readonly LyricUnit[],
+  lines: readonly Line[],
+  key: number,
+  textEn: string,
+): LyricUnit | undefined {
+  const firsts = units.filter((u) => u.key === u.lines[0]);
+  const textOf = (u: LyricUnit) =>
+    plain(
+      lines
+        .filter((l) => u.lines.includes(l.idx))
+        .map((l) => l.textEn)
+        .join(" "),
+    );
+  const same = firsts.find((u) => textOf(u) === plain(textEn));
+  if (same) return same;
+  const here = firsts.find((u) => u.key === key);
+  if (!here) return undefined;
+  const before = new Set(plain(textEn).split(" "));
+  const now = new Set(textOf(here).split(" "));
+  const shared = [...before].filter((word) => now.has(word)).length;
+  return shared * 2 >= Math.max(before.size, now.size) ? here : undefined;
+}
+
 /** Texts of a unit, one lyric line per row. The wording is never changed. */
 export function unitText(
   unit: LyricUnit,

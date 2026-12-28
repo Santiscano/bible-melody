@@ -44,6 +44,13 @@ const Lrclib = z.object({
   syncedLyrics: z.string().nullable(),
 });
 
+/** Search results. Incomplete records are left out, so one of them does not spoil the search. */
+const LrclibResults = z.array(z.unknown()).transform((items, ctx) => {
+  const good = items.flatMap((item) => Lrclib.safeParse(item).data ?? []);
+  if (items.length && !good.length) ctx.addIssue({ code: "custom", message: "no readable record" });
+  return good;
+});
+
 // One LRCLIB request at a time for the whole process (licensing A1). A failed call never
 // blocks the ones behind it. Kept on globalThis so every route bundle shares the same queue.
 const queue = globalThis as typeof globalThis & {
@@ -160,7 +167,7 @@ export async function fetchSongSource(
       )
     : await ask(
         `https://lrclib.net/api/search?${new URLSearchParams({ track_name: wanted.title, artist_name: wanted.artist })}`,
-        z.array(Lrclib),
+        LrclibResults,
       );
   if (typeof answer === "string") return { ok: false, reason: answer };
   if ("retryAtMs" in answer) {

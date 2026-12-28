@@ -114,6 +114,19 @@ describe("S-036 add a song by title and artist", () => {
     expect(later.status).toBe("pendingTranslation");
     expect(later).not.toHaveProperty("candidateIds");
   });
+  it("AC2 an incomplete record among the results does not spoil the search", async () => {
+    network(found({ id: 77 }, { id: 78, duration: null as never, syncedLyrics: null }));
+    await add(SEARCH);
+    await drain();
+    expect((await status()).body).toMatchObject({ status: "pendingTranslation" });
+    expect((await record())?.source.lrclib.id).toBe(77);
+  });
+  it("AC4 only unreadable records is a failure of the service, not a missing lyric", async () => {
+    network(found({ id: 78, duration: null as never }));
+    await add(SEARCH);
+    await drain();
+    expect((await status()).body).toMatchObject({ status: "failed", reason: "lyricsUnavailable" });
+  });
   it.each([
     ["no candidates", found()],
     ["none synced", found({ id: 77, syncedLyrics: null })],

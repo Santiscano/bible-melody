@@ -55,3 +55,10 @@ Covered by the S-013 verdict (conditions Y5' and 5): starts with a click, visibl
 
 ## Owner decisions (2026-12-28)
 - The owner asked for every pending story to be finished in one run. Gate 1 and Gate 2 are recorded under that blanket approval; no individual review of this story or plan took place. Gate 3 (merge) stays with the owner.
+
+## Review
+### code-reviewer (2026-12-28): CHANGES REQUESTED, fixed
+- Fixed: the drill stops before a video when the tab is hidden; a verse goes on.
+- Fixed: "Frase anterior" on the first sentence during the pause plays it again; a video that ends before its last line counts as the end of the clip; a player out of view stops the drill; going back after the end leaves the finished state.
+- Not covered by a test: the limit of 50 cards.
+- The fixes have tests seen failing first; they were not reviewed again.

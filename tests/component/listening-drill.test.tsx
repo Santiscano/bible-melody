@@ -81,6 +81,15 @@ describe("S-010 listening drill", () => {
     expect(shows("2 de 2")).toBe(true);
     expect(media.play).toHaveBeenCalledTimes(1); // moving while stopped does not play
   });
+  it("AC1 going back after the end leaves the finished state", () => {
+    render(<ListeningDrill cards={[card(1, 1), card(2, 1)]} />);
+    click("Frase siguiente");
+    click("Frase siguiente");
+    expect(shows("Escuchaste todas las frases.")).toBe(true);
+    click("Frase anterior");
+    expect(shows("Escuchaste todas las frases.")).toBe(false);
+    expect(shows("1 de 2")).toBe(true);
+  });
   it("AC4 a broken recording stops the drill and says so", () => {
     render(<ListeningDrill cards={[card(1, 1), card(2, 1)]} />);
     click("Empezar");

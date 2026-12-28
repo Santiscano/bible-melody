@@ -42,7 +42,10 @@ export async function loginAction(
     const jar = await cookies();
     // Signing in again replaces the session of this browser: do not leave the old one valid.
     const previous = jar.get(SESSION_COOKIE)?.value;
-    if (previous && TOKEN_SHAPE.test(previous)) await deleteSession(hashToken(previous));
+    if (previous && TOKEN_SHAPE.test(previous))
+      await deleteSession(hashToken(previous)).catch((error: unknown) =>
+        console.error(`[auth] old session kept: ${(error as Error)?.name ?? "Error"}`),
+      );
     jar.set(SESSION_COOKIE, outcome.token, sessionCookieOptions(outcome.expiresAt, secure));
     next = safeReturnPath(outcome.next);
   } catch (error) {

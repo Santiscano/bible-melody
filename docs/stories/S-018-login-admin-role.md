@@ -445,6 +445,9 @@ Owner-pending (not a code defect): delete `SONGS_ADD_FROM_BROWSER=yes` from `.en
 - 6, 7, 8 (nits): fixed (old session of the browser deleted on sign-in; architecture paths; cancel cleanup and no `--password-stdin` on a terminal).
 - Still pending for the owner (T9): delete the `SONGS_ADD_FROM_BROWSER` line from `.env.example`; its hygiene test stays red until then.
 
+### Review round 2 (code-reviewer, 2026-12-28, commit 5dc4c42)
+**Verdict: APPROVE.** Two minors and three nits, handled after it: a database error before the password verdict gives the attempts back; the address is reserved before the email; a failed delete of the old session no longer fails a correct login. The Plan text on "check, verify, increment" is superseded by round 1. Not done: a test proving `collMod` is skipped. Must be closed before any public deploy: round-1 findings 2 and 3.
+
 ## QA
 (qa-engineer, 2026-12-22, Node 24, memory DB only, nothing pointed at Atlas)
 

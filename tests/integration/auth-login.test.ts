@@ -277,6 +277,15 @@ describe("S-018 AC11 login rate limiting", () => {
     jar.headers = { "x-forwarded-for": "198.51.100.7" };
     expect((await login("admin@example.test", GOOD)).redirectTo).toBe("/");
   });
+  it("AC11 an error before the password verdict does not use up an attempt", async () => {
+    await seed();
+    jar.headers = { "x-forwarded-for": "203.0.113.9" };
+    const { verifyPassword } = await passwordModule();
+    vi.mocked(verifyPassword).mockRejectedValueOnce(new Error("blip"));
+    expect((await fail()).result).toEqual({ ok: false, code: "serverError" });
+    const rows = await (await getDb()).collection("login_attempts").find().toArray();
+    expect(rows.map((r) => r.count)).toEqual([0, 0]);
+  });
   it("AC11 a successful sign-in does not use up the attempts of the address", async () => {
     await seed();
     jar.headers = { "x-forwarded-for": "203.0.113.9" };

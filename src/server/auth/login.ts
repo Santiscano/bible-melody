@@ -40,14 +40,26 @@ export async function attemptLogin(
     console.warn("[auth] rate limited");
     return { ok: false, code: "rateLimited" } as const;
   };
-  if (!(await reserveAttempt(emailKey, EMAIL_LIMIT, now, WINDOW_MS))) return limited();
-  if (addressKey && !(await reserveAttempt(addressKey, ADDRESS_LIMIT, now, WINDOW_MS))) {
-    await releaseAttempt(emailKey); // a blocked address must not lock the email for others
+  // The address goes first: a blocked one never touches the email's attempts.
+  if (addressKey && !(await reserveAttempt(addressKey, ADDRESS_LIMIT, now, WINDOW_MS)))
     return limited();
-  }
+  const reserved = addressKey ? [addressKey] : [];
 
-  const user = await findUserByEmail(email);
-  const valid = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
+  let user: Awaited<ReturnType<typeof findUserByEmail>>;
+  let valid: boolean;
+  try {
+    if (!(await reserveAttempt(emailKey, EMAIL_LIMIT, now, WINDOW_MS))) {
+      if (addressKey) await releaseAttempt(addressKey);
+      return limited();
+    }
+    reserved.push(emailKey);
+    user = await findUserByEmail(email);
+    valid = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
+  } catch (error) {
+    // No verdict on the password (a database error): it does not count as a failure.
+    await Promise.allSettled(reserved.map(releaseAttempt));
+    throw error;
+  }
   if (!user || !valid) {
     console.warn("[auth] login failed");
     return { ok: false, code: "invalidCredentials" };

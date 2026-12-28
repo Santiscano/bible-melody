@@ -348,10 +348,11 @@ const steps: Record<string, (files: Files) => Promise<unknown>> = {
 const [command, target, range] = process.argv.slice(2);
 if (command === "book" && target) await book(target, range);
 else if (command === "song-ingest" && target && range) await ingestSongToFile(target, range);
+else if (command === "pairs" && target && range) await pairs(paths(target), range);
 else if (songSteps[command] && target) await songSteps[command](target);
 else if (steps[command] && target) await steps[command](paths(target));
 else
   throw new Error(
-    `Usage: pnpm content <${Object.keys(steps).join("|")}> JHN.1, or pnpm content book JHN [1-21]`,
+    `Usage: pnpm content <${Object.keys(steps).join("|")}> JHN.1, pnpm content pairs JHN.1 es.txt, or pnpm content book JHN [1-21]`,
   );
 await closeDb();

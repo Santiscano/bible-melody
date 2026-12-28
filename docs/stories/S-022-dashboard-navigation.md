@@ -2,13 +2,14 @@
 id: S-022
 title: "Dashboard layout with a sidebar"
 type: feature
-status: in-review
+status: done
 size: M
 epic: Reader
 depends_on: [S-005, S-009]
 adrs: [ADR-0008]
 needs: []
 created_at: 2026-12-17
+closed_at: 2026-12-28
 approval: "Requested by the owner on 2026-12-17: dashboard design with a left sidebar, a hamburger menu on phones, Bible with one entry per book, Songs with one entry per song"
 ---
 

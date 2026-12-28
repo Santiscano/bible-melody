@@ -2,13 +2,14 @@
 id: S-005
 title: "Reader: synchronized playback of John 1"
 type: feature
-status: in-review
+status: done
 size: M
 epic: Reader
 depends_on: [S-003, S-004]
 adrs: []
 needs: []
 created_at: 2026-12-17
+closed_at: 2026-12-28
 approval: "Gates 1 and 2 delegated by the owner on 2026-12-17 (build the first working version autonomously; no push)"
 ---
 

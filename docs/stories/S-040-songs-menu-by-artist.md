@@ -2,13 +2,14 @@
 id: S-040
 title: Songs sidebar menu grouped by artist
 type: feature
-status: in-review
+status: done
 size: S
 epic: Songs
 depends_on: [S-022, S-034]
 adrs: []
 needs: []
 created_at: 2026-12-19
+closed_at: 2026-12-28
 ---
 
 # S-040 — Songs sidebar menu grouped by artist

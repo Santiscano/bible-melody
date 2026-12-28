@@ -2,13 +2,14 @@
 id: S-008
 title: "Scheduler: FSRS and the 3-stage ladder"
 type: feature
-status: in-review
+status: done
 size: M
 epic: Learn
 depends_on: [S-001]
 adrs: [ADR-0007]
 needs: []
 created_at: 2026-12-17
+closed_at: 2026-12-28
 approval: "Gates 1 and 2 delegated by the owner on 2026-12-17 (build the first working version autonomously; no push)"
 ---
 

@@ -2,13 +2,14 @@
 id: S-032
 title: "Romans 7 to 16"
 type: feature
-status: in-review
+status: done
 size: M
 epic: Scale & polish
 depends_on: [S-027]
 adrs: [ADR-0003, ADR-0004, ADR-0005]
 needs: []
 created_at: 2026-12-19
+closed_at: 2026-12-28
 approval: "Requested by the owner on 2026-12-19: continue with Romans chapters 7 to 16, and find ways to spend fewer tokens on these repetitive tasks"
 ---
 

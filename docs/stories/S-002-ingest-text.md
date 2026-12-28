@@ -2,13 +2,14 @@
 id: S-002
 title: "Ingest John 1 text with provenance"
 type: feature
-status: in-review
+status: done
 size: S
 epic: Foundations
 depends_on: [S-001]
 adrs: [ADR-0003]
 needs: []
 created_at: 2026-12-17
+closed_at: 2026-12-28
 approval: "Gates 1 and 2 delegated by the owner on 2026-12-17 (build the first working version autonomously; no push)"
 ---
 

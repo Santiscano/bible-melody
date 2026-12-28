@@ -156,5 +156,6 @@
   { "en": "Julius", "es": ["Julio"] },
   { "en": "Crete", "es": ["Creta"] },
   { "en": "Malta", "es": ["Malta"] },
-  { "en": "Publius", "es": ["Publio"] }
+  { "en": "Publius", "es": ["Publio"] },
+  { "en": "Send word", "es": ["Avísenles"] }
 ]

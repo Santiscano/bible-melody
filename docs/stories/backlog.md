@@ -6,8 +6,8 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 ## Epic 0 — Foundations
 | ID | Title | Type | Status |
 |----|-------|------|--------|
-| S-000 | Spike: validate Bible version, audio source, timings and licenses | spike | in-review |
-| S-001 | Scaffold Next.js app + MongoDB Atlas connection + content scripts folder, local run, CI | chore | in-review |
+| S-000 | Spike: validate Bible version, audio source, timings and licenses | spike | done |
+| S-001 | Scaffold Next.js app + MongoDB Atlas connection + content scripts folder, local run, CI | chore | done |
 | S-002 | Ingest John 1 text (chosen version) with provenance | feature | done |
 | S-003 | Ingest John 1 audio location (ADR: provider URL vs object storage) + verse timings | feature | done |
 | S-004 | Spanish mirror translation of John 1 with phrase pairs | feature | done |
@@ -29,8 +29,8 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-021 | John 16 to 21: the Gospel complete | feature | done |
 | S-022 | Dashboard layout with a sidebar | feature | done |
 | S-023 | One command per book, with the Claude API translating | feature | done |
-| S-027 | Romans 1 to 6 (and a recognizer retry for impossible Whisper output) | feature | in-review |
-| S-033 | Seek bar for Bible chapters (jump anywhere, text stays in sync) | feature | in-review |
+| S-027 | Romans 1 to 6 (and a recognizer retry for impossible Whisper output) | feature | done |
+| S-033 | Seek bar for Bible chapters (jump anywhere, text stays in sync) | feature | done |
 | S-010 | Listening drill mode (auto-advance, no grading) | feature | in-review |
 
 ## Epic 3 — Songs
@@ -45,22 +45,23 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-037 | Remember the LRCLIB `Retry-After` wait across processes (CLI and dev server); required before public release or automated ingestion | chore | done |
 | S-038 | Songs: add a song from the browser (YouTube link + LRCLIB entry) and follow it through ingestion and translation to published; token never reaches the browser | feature | done |
 | S-039 | Songs translator: honest wait labels (503 reads `translatorUnavailable`) and log wording, S-035 follow-up | chore | in-review |
-| S-040 | Songs sidebar menu grouped by artist (artist -> songs submenu, normalized names, no API change) | feature | in-review |
+| S-040 | Songs sidebar menu grouped by artist (artist -> songs submenu, normalized names, no API change) | feature | done |
 
 ## Epic 4 — Scale & polish
 | ID | Title | Type | Status |
 |----|-------|------|--------|
-| S-024 | Chapter audio plays without local files (remote fallback to openbible, prepares deploy) | feature | in-review |
+| S-024 | Chapter audio plays without local files (remote fallback to openbible, prepares deploy) | feature | done |
 | S-014 | Pipeline: full Gospel of John + Psalms batch run with reports | feature | seed |
 | S-015 | Timing correction UI (nudge verse boundaries) | feature | in-review |
 | S-016 | Translation review/fix UI | feature | in-review |
 | S-017 | Progress dashboard (cards per stage, streak, minutes listened) | feature | in-review |
 | S-018 | Login and admin role: every page, route and action requires a session; only admins add songs (replaces ADR-0013 flag). Slice 1; registration of basic users, per-user decks and deploy/hosting ADR are later stories. Public access still needs S-024 licensing C4 (self-host the aligned mp3s or get OpenBible's OK) | feature | in-review |
-| S-026 | Acts 1 to 6 | feature | in-review |
-| S-028 | Acts 7 to 10 | feature | in-review |
-| S-030 | Acts 15 to 21 | feature | in-review |
-| S-031 | Acts 22 to 28 | feature | in-review |
-| S-032 | Romans 7 to 16 | feature | in-review |
+| S-026 | Acts 1 to 6 | feature | done |
+| S-028 | Acts 7 to 10 | feature | done |
+| S-029 | Acts 11 to 14 | feature | in-review |
+| S-030 | Acts 15 to 21 | feature | done |
+| S-031 | Acts 22 to 28 | feature | done |
+| S-032 | Romans 7 to 16 | feature | done |
 | S-025 | Review session audio: replace `preload="auto"` so each card does not pull a whole chapter mp3 from openbible.com (S-024 licensing C2) | chore | in-review |
 
 ## Done

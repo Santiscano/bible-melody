@@ -2,13 +2,14 @@
 id: S-000
 title: "Spike: validate Bible version, audio source, timings and licenses"
 type: spike
-status: in-review
+status: done
 size: M
 epic: Foundations
 depends_on: []
 adrs: [ADR-0003, ADR-0004, ADR-0005]
 needs: [licensing-guardian, learning-designer]
 created_at: 2026-12-16
+closed_at: 2026-12-28
 ---
 
 # S-000 — Spike: content sources

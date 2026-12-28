@@ -2,13 +2,14 @@
 id: S-023
 title: "One command per book, with the Claude API translating"
 type: feature
-status: in-review
+status: done
 size: M
 epic: Scale & polish
 depends_on: [S-021]
 adrs: [ADR-0003, ADR-0004, ADR-0005]
 needs: [ANTHROPIC_API_KEY]
 created_at: 2026-12-17
+closed_at: 2026-12-28
 approval: "Requested by the owner on 2026-12-17: scripts do the work, AI translates and reviews only what needs it"
 ---
 

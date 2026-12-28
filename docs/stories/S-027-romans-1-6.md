@@ -2,13 +2,14 @@
 id: S-027
 title: "Romans 1 to 6"
 type: feature
-status: in-review
+status: done
 size: M
 epic: Foundations
 depends_on: [S-023]
 adrs: [ADR-0003, ADR-0004, ADR-0005]
 needs: []
 created_at: 2026-12-17
+closed_at: 2026-12-28
 approval: "Requested by the owner on 2026-12-17: work on the first six chapters of Romans, on its own branch for the owner to merge"
 ---
 

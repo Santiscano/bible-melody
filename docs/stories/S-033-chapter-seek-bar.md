@@ -2,13 +2,14 @@
 id: S-033
 title: Seek bar for Bible chapters
 type: feature
-status: in-review
+status: done
 size: S
 epic: Learn (SRS)
 depends_on: [S-005]
 adrs: []
 needs: []
 created_at: 2026-12-19
+closed_at: 2026-12-28
 ---
 
 # S-033 — Seek bar for Bible chapters

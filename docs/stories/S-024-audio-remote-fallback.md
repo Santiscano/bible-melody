@@ -2,13 +2,14 @@
 id: S-024
 title: "Chapter audio plays without local files (remote fallback)"
 type: feature
-status: in-review
+status: done
 size: S
 epic: Scale & polish
 depends_on: [S-003, S-005]
 adrs: [ADR-0009]
 needs: [licensing-guardian]
 created_at: 2026-12-17
+closed_at: 2026-12-28
 ---
 
 # S-024 — Chapter audio plays without local files (remote fallback)

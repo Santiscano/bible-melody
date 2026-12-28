@@ -2,13 +2,14 @@
 id: S-019
 title: "John 2 to 6, and repeats that never touch the next verse"
 type: feature
-status: in-review
+status: done
 size: M
 epic: Foundations
 depends_on: [S-003, S-004, S-005]
 adrs: [ADR-0003, ADR-0005]
 needs: []
 created_at: 2026-12-17
+closed_at: 2026-12-28
 approval: "Requested by the owner on 2026-12-17: fix the repeat of one verse, then continue with the next five chapters of John"
 ---
 

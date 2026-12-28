@@ -2,13 +2,14 @@
 id: S-001
 title: "Scaffold the app, local database and test tooling"
 type: chore
-status: in-review
+status: done
 size: M
 epic: Foundations
 depends_on: [S-000]
 adrs: [ADR-0008]
 needs: []
 created_at: 2026-12-17
+closed_at: 2026-12-28
 approval: "Gates 1 and 2 delegated by the owner on 2026-12-17 (build the first working version autonomously; no push)"
 ---
 

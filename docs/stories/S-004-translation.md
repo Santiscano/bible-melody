@@ -2,13 +2,14 @@
 id: S-004
 title: "Spanish mirror translation of John 1"
 type: feature
-status: in-review
+status: done
 size: M
 epic: Foundations
 depends_on: [S-002]
 adrs: [ADR-0004]
 needs: []
 created_at: 2026-12-17
+closed_at: 2026-12-28
 approval: "Gates 1 and 2 delegated by the owner on 2026-12-17 (build the first working version autonomously; no push)"
 ---
 

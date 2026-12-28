@@ -41,6 +41,10 @@ describe("S-023 catalog", () => {
     expect(chapterSource("JHN.0")).toBeNull();
     expect(chapterSource("JHN")).toBeNull();
   });
+  it("S-041 AC3 names the audio of numbered books as the provider does", () => {
+    expect(chapterSource("1CO.1")?.audioFile).toBe("BSB_46_1Co_001_D.mp3");
+    expect(chapterSource("2CO.13")?.audioFile).toBe("BSB_47_2Co_013_D.mp3");
+  });
 });
 
 describe("S-023 translate", () => {

@@ -107,6 +107,39 @@ describe("S-022 sidebar", () => {
   });
 });
 
+describe("S-041 testaments in the menu", () => {
+  const both = groupByBook([
+    { versionId: "TEST", ref: "ROM.1", title: "Romanos 1" },
+    { versionId: "TEST", ref: "PSA.1", title: "Salmo 1", bookTitle: "Salmos" },
+    { versionId: "TEST", ref: "JHN.1", title: "Juan 1" },
+  ]);
+  const group = (name: string) => screen.queryByRole("button", { name });
+  it("AC1 lists the books under their testament, in the order of the Bible", async () => {
+    await show(SidebarNav, both);
+    const titles = (name: string) =>
+      within(document.getElementById(group(name)!.getAttribute("aria-controls")!)!)
+        .getAllByRole("link")
+        .map((a) => a.textContent);
+    expect(titles("Antiguo Testamento")).toEqual(["Salmos"]);
+    expect(titles("Nuevo Testamento")).toEqual(["Juan", "Romanos"]);
+  });
+  it("AC1 closes one testament without touching the other, and marks the place", async () => {
+    pathname = "/read/TEST/JHN.1";
+    await show(SidebarNav, both);
+    await userEvent.click(group("Nuevo Testamento")!);
+    expect(link("Juan")).toBeNull();
+    expect(link("Salmos")).toBeTruthy();
+    expect(group("Nuevo Testamento")!.getAttribute("aria-expanded")).toBe("false");
+    expect(group("Nuevo Testamento")!.getAttribute("aria-current")).toBe("true");
+    expect(group("Antiguo Testamento")!.hasAttribute("aria-current")).toBe(false);
+  });
+  it("AC1 does not show a testament without books", async () => {
+    await show(SidebarNav);
+    expect(group("Nuevo Testamento")).toBeTruthy();
+    expect(group("Antiguo Testamento")).toBeNull();
+  });
+});
+
 describe("S-022 AC3 phone menu", () => {
   const dialog = () => document.querySelector("dialog")!;
   const open = async () => {

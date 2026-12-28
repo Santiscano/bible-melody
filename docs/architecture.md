@@ -61,7 +61,7 @@ Own email + password login, no dependency. Collections: `users` (`email` unique 
 - Learning data stays on `OWNER_ID` (no per-user split in this story).
 
 ### UI (`src/app/`)
-- Layout — sidebar with reviews, Bible books and songs grouped by artist (collapsible artist entries, S-040); a menu button opens it under 1024 px.
+- Layout — sidebar with reviews, Bible books grouped by testament in the order of the Bible (S-041) and songs grouped by artist (S-040), both as collapsible groups; a menu button opens it under 1024 px.
 - `/` — pending reviews and books. `/bible/[version]/[book]` — chapters of a book.
 - `/read/[version]/[chapter]` — synchronized reader (Language Reactor-like).
 - `/songs/[id]` — YouTube embed (always visible, at least 200×200) + synced EN/ES lyric lines + lyric offset. Songs are listed in the sidebar and on `/`. YouTube refuses embeds on pages opened by IP address, so the app is opened as `localhost`.

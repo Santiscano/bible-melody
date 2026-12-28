@@ -39,11 +39,11 @@ export async function loginAction(
     );
     if (!outcome.ok) return outcome;
     const secure = requestHeaders.get("x-forwarded-proto") === "https";
-    (await cookies()).set(
-      SESSION_COOKIE,
-      outcome.token,
-      sessionCookieOptions(outcome.expiresAt, secure),
-    );
+    const jar = await cookies();
+    // Signing in again replaces the session of this browser: do not leave the old one valid.
+    const previous = jar.get(SESSION_COOKIE)?.value;
+    if (previous && TOKEN_SHAPE.test(previous)) await deleteSession(hashToken(previous));
+    jar.set(SESSION_COOKIE, outcome.token, sessionCookieOptions(outcome.expiresAt, secure));
     next = safeReturnPath(outcome.next);
   } catch (error) {
     console.error(`[auth] login failed: ${(error as Error)?.name ?? "Error"}`);

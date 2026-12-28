@@ -1,4 +1,5 @@
 import "server-only";
+import { isDeepStrictEqual } from "node:util";
 import { getDb } from "./client";
 import { cards, loginAttempts, reviewLogs, sessions, songs, users } from "./collections";
 
@@ -19,9 +20,15 @@ const USERS_VALIDATOR = {
 /** Creates `users` with its validator, or updates the validator of the existing collection. */
 async function ensureUsersValidator(): Promise<void> {
   const db = await getDb();
-  const exists = (await db.listCollections({ name: "users" }, { nameOnly: true }).toArray()).length;
-  if (exists) await db.command({ collMod: "users", validator: USERS_VALIDATOR });
-  else await db.createCollection("users", { validator: USERS_VALIDATOR });
+  const [existing] = await db.listCollections({ name: "users" }).toArray();
+  if (!existing) {
+    await db.createCollection("users", { validator: USERS_VALIDATOR });
+    return;
+  }
+  // collMod needs dbAdmin, which an Atlas "read and write" user lacks: only call it for a change.
+  const current = (existing as { options?: { validator?: unknown } }).options?.validator;
+  if (!isDeepStrictEqual(current, USERS_VALIDATOR))
+    await db.command({ collMod: "users", validator: USERS_VALIDATOR });
 }
 
 /** Indexes of ADR-0008. Creating an index that already exists does nothing. */

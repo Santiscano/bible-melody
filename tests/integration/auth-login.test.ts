@@ -74,6 +74,12 @@ describe("S-018 AC3 successful sign-in", () => {
     expect((await (await getDb()).collection("sessions").findOne({}))?.userId).toEqual(user._id);
     expect(jar.sets.map((c) => c.name)).toEqual([COOKIE_NAME]);
   });
+  it("AC3 signing in again from the same browser ends its previous session", async () => {
+    await admin();
+    await login("admin@example.test", PASSWORD);
+    await login("admin@example.test", PASSWORD);
+    expect(await count("sessions")).toBe(1);
+  });
   it("AC3 AC9 goes to the validated return path", async () => {
     await admin();
     expect((await login("admin@example.test", PASSWORD, "/songs/new")).redirectTo).toBe(
@@ -220,6 +226,67 @@ describe("S-018 AC11 login rate limiting", () => {
     for (let i = 0; i < 5; i++)
       expect((await fail()).result).toEqual({ ok: false, code: "invalidCredentials" });
     expect((await fail()).result).toEqual(limited);
+  });
+  it("AC11 parallel attempts cannot exceed the limit: at most 5 are verified, the rest are refused", async () => {
+    await seed();
+    const { verifyPassword } = await passwordModule();
+    const results = await Promise.all(Array.from({ length: 12 }, () => fail()));
+    expect(vi.mocked(verifyPassword)).toHaveBeenCalledTimes(5);
+    expect(
+      results.filter((r) => (r.result as { code: string }).code === "rateLimited"),
+    ).toHaveLength(7);
+    // a correct password right after the burst is still refused
+    expect((await login("admin@example.test", GOOD)).result).toEqual(limited);
+    expect(await count("sessions")).toBe(0);
+  });
+  it("AC11 a correct password inside a parallel burst cannot sign in after the 5th reserved attempt", async () => {
+    await seed();
+    // Hold the five wrong attempts inside the slow hash check: reserved, not yet answered.
+    const { verifyPassword } = await passwordModule();
+    let release = () => {};
+    const held = new Promise<boolean>((resolve) => (release = () => resolve(false)));
+    for (let i = 0; i < 5; i++) vi.mocked(verifyPassword).mockImplementationOnce(() => held);
+    const burst = Array.from({ length: 5 }, () => fail());
+    await vi.waitFor(() => expect(vi.mocked(verifyPassword)).toHaveBeenCalledTimes(5));
+    expect((await login("admin@example.test", GOOD)).result).toEqual(limited);
+    release();
+    await Promise.all(burst);
+    expect(await count("sessions")).toBe(0);
+  });
+  it("AC11 a refused attempt is not counted against the address", async () => {
+    await seed();
+    jar.headers = { "x-forwarded-for": "203.0.113.9" };
+    for (let i = 0; i < 5; i++) await fail();
+    for (let i = 0; i < 10; i++) await fail(); // refused by the email limit
+    const row = await (
+      await getDb()
+    )
+      .collection("login_attempts")
+      .findOne({ _id: `ip:${sha256("203.0.113.9")}` as never });
+    expect(row?.count).toBe(5);
+  });
+  it("AC11 an attempt refused by the address limit does not lock the email for other addresses", async () => {
+    await seed();
+    jar.headers = { "x-forwarded-for": "203.0.113.9" };
+    await (await getDb()).collection("login_attempts").insertOne({
+      _id: `ip:${sha256("203.0.113.9")}` as never,
+      count: 20,
+      resetAt: new Date(NOW.getTime() + 15 * MINUTE),
+    });
+    for (let i = 0; i < 6; i++) expect((await fail()).result).toEqual(limited);
+    jar.headers = { "x-forwarded-for": "198.51.100.7" };
+    expect((await login("admin@example.test", GOOD)).redirectTo).toBe("/");
+  });
+  it("AC11 a successful sign-in does not use up the attempts of the address", async () => {
+    await seed();
+    jar.headers = { "x-forwarded-for": "203.0.113.9" };
+    for (let i = 0; i < 3; i++) await login("admin@example.test", GOOD);
+    const row = await (
+      await getDb()
+    )
+      .collection("login_attempts")
+      .findOne({ _id: `ip:${sha256("203.0.113.9")}` as never });
+    expect(row?.count).toBe(0);
   });
   it("AC11 the limit survives a server restart (it is stored, not in memory)", async () => {
     await seed();

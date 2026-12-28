@@ -437,6 +437,14 @@ Checked and fine: scrypt N=2^17/r=8/p=1, 16-byte salt, 64-byte key, `timingSafeE
 
 Owner-pending (not a code defect): delete `SONGS_ADD_FROM_BROWSER=yes` from `.env.example` (T9) so the AC8 hygiene test goes green.
 
+### Review round 1 fixes (orchestrator, 2026-12-28)
+- 1 (major): fixed. `reserveAttempt` checks and counts in one atomic write before scrypt; a refused attempt is not counted; an attempt refused by the address limit gives the email attempt back; a success clears the email counter and gives its address attempt back. Tests: parallel burst, correct password while five attempts are in flight, address-only refusal.
+- 2, 3 (minor): deferred to the hosting story, as the review recommends (localhost only until then).
+- 4 (minor): fixed. `collMod` runs only when the stored validator differs.
+- 5 (nit): kept as is; decoding before checking is the conservative choice.
+- 6, 7, 8 (nits): fixed (old session of the browser deleted on sign-in; architecture paths; cancel cleanup and no `--password-stdin` on a terminal).
+- Still pending for the owner (T9): delete the `SONGS_ADD_FROM_BROWSER` line from `.env.example`; its hygiene test stays red until then.
+
 ## QA
 (qa-engineer, 2026-12-22, Node 24, memory DB only, nothing pointed at Atlas)
 

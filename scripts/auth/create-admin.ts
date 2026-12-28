@@ -23,6 +23,8 @@ function parseArgs(argv: string[]) {
 
 /** One line from a pipe: everything up to the first newline. */
 async function readLineFromStdin(): Promise<string> {
+  if (process.stdin.isTTY)
+    throw new CreateAdminInputError("--password-stdin needs a pipe: a terminal would show it.");
   let data = "";
   for await (const chunk of process.stdin) {
     data += chunk;
@@ -53,6 +55,9 @@ function promptHidden(label: string): Promise<string> {
         }
         if (char === "\u0003") {
           stdin.setRawMode(false);
+          stdin.pause();
+          stdin.off("data", onData);
+          stdout.write("\n");
           return reject(new CreateAdminInputError("Cancelled."));
         }
         if (char === "\u007f" || char === "\b") value = value.slice(0, -1);

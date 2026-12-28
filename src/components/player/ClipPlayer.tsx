@@ -18,8 +18,8 @@ type Props = {
   onProblem: (message: string) => void;
 };
 
-/** Frames (about 5 s) after which a seek that has not arrived is no longer waited for. */
-const SEEK_FRAMES = 300;
+/** A seek that has not arrived after this long is no longer waited for. */
+const SEEK_MS = 5000;
 
 /** Plays the clip of a card: its verse in the chapter recording, or its lines in the video. */
 export function ClipPlayer(props: Props) {
@@ -28,12 +28,12 @@ export function ClipPlayer(props: Props) {
   return video ? <VideoClip key={video.videoId} {...props} /> : <AudioClip {...props} />;
 }
 
-/** Calls `check` on every frame. timeupdate fires about 4 times per second: too late for a clip. */
-function useFrames(check: () => void) {
+/** Calls `check` on every frame, with the time of the frame. timeupdate fires about 4 times per second: too late for a clip. */
+function useFrames(check: (now: number) => void) {
   const onFrame = useEffectEvent(check);
   useEffect(() => {
-    let frame = requestAnimationFrame(function loop() {
-      onFrame();
+    let frame = requestAnimationFrame(function loop(now) {
+      onFrame(now);
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
@@ -107,8 +107,9 @@ function VideoClip({ ref, card, speed, onEnd, onPlaying, onStopped, onProblem }:
   const waiting = useRef(false);
   /** A clip is under way; the learner may also use YouTube's own controls outside of one. */
   const active = useRef(false);
-  /** Frames left to wait: YouTube may still answer the position from before the seek. */
-  const seeking = useRef(0);
+  /** A seek is under way: YouTube may still answer the position from before it. */
+  const seeking = useRef(false);
+  const seekingSince = useRef<number | null>(null);
   const { startMs, endMs, video } = card.snapshot;
   const videoId = video?.videoId;
   const offset = card.offsetMs ?? 0;
@@ -122,7 +123,8 @@ function VideoClip({ ref, card, speed, onEnd, onPlaying, onStopped, onProblem }:
     if (document.hidden) return stopped();
     if (!mostlyVisible(host.current)) host.current.scrollIntoView({ block: "nearest" });
     active.current = true;
-    seeking.current = SEEK_FRAMES;
+    seeking.current = true;
+    seekingSince.current = null;
     player.current?.setPlaybackRate?.(speed);
     player.current?.seekTo(Math.max(0, startMs - offset) / 1000, true);
     player.current?.playVideo();
@@ -161,11 +163,15 @@ function VideoClip({ ref, card, speed, onEnd, onPlaying, onStopped, onProblem }:
   };
   const ended = useEffectEvent(finish);
 
-  useFrames(() => {
+  useFrames((now) => {
     if (!active.current || !ready.current) return;
     const time = (player.current?.getCurrentTime() ?? 0) * 1000 + offset;
-    if (time >= startMs && time < endMs) seeking.current = 0;
-    if (seeking.current > 0) return void (seeking.current -= 1);
+    if (time >= startMs && time < endMs) seeking.current = false;
+    if (seeking.current) {
+      seekingSince.current ??= now;
+      if (now - seekingSince.current < SEEK_MS) return;
+      seeking.current = false;
+    }
     // Far past the end is the learner moving with YouTube's own controls.
     if (time >= endMs && time <= endMs + 2000) finish();
   });

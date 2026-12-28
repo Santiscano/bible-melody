@@ -87,3 +87,7 @@ At stage 3 a lyric video may show the words itself. YouTube does not allow cover
 - Fixed: the review session no longer starts a video before the first click (Y5'): if the first card is a lyric, the learner presses "Escuchar".
 - Open: the owner has not accepted ADR-0015 yet.
 - The fixes have tests seen failing first; they were not reviewed again.
+
+### Gentle AI native review (2026-12-28): approved
+Risk, resilience and reliability, over the fixes made after the first review (`5f8bb7a..f6bda14`). Nothing blocking. Fixed afterwards: a retry of a correction already stored was refused; the wait for a seek was counted in frames; a card added while others move no longer stops the rest; the recognizer fills every silent stretch, also before the first word. These last fixes were not reviewed.
+Left as they are: two sentences that swap places keep their old cards (ADR-0015); the test of a save during publishing does not force the order; `practice.spec.ts` needs the specs before it.

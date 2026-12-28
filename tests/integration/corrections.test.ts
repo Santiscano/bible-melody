@@ -119,9 +119,39 @@ describe("S-016 translation corrections", () => {
     expect(await saveVerseTranslation({ ...text, spanish: shown }, now)).toEqual(stale);
     expect((await findChapter(id))?.verses[0].textEs).toBe("La barca pequeña salió temprano.");
 
-    const { textEn, textEs } = song.lines[0];
-    const line = { id: song._id, key: "0", textEn, spanish: [textEs], shown: ["Otra cosa"] };
+    const { textEn } = song.lines[0];
+    const old = ["Otra cosa"];
+    const line = { id: song._id, key: "0", textEn, spanish: old, shown: old };
     expect(await saveLyricTranslation(line, now)).toEqual(stale);
+  });
+  it("sending the same change again works, and refreshes the cards", async () => {
+    await mineVerse({ chapterId: id, verseRef: first.ref }, now);
+    await saveVerseTranslation(text, now);
+    // The first answer was lost before the cards were refreshed.
+    await (
+      await getDb()
+    )
+      .collection("cards")
+      .updateOne({}, { $set: { "snapshot.textEs": "Viejo" } });
+    expect(await saveVerseTranslation(text, now)).toMatchObject({ ok: true });
+    expect((await card())?.snapshot.textEs).toBe("La barca pequeña salió temprano.");
+
+    const { startMs, endMs } = first;
+    const move = {
+      chapterId: id,
+      verseRef: first.ref,
+      startMs: startMs + 100,
+      endMs,
+      shown: { startMs, endMs },
+    };
+    expect(await saveVerseTiming(move)).toMatchObject({ ok: true });
+    expect(await saveVerseTiming(move)).toMatchObject({ ok: true });
+
+    const { textEn, textEs } = song.lines[0];
+    const spanish = ["Canta una canción serena esta noche"];
+    const line = { id: song._id, key: "0", textEn, spanish, shown: [textEs] };
+    expect(await saveLyricTranslation(line, now)).toMatchObject({ ok: true });
+    expect(await saveLyricTranslation(line, now)).toMatchObject({ ok: true });
   });
   it("AC5 a correction saved while the chapter is being published is kept", async () => {
     const saves = Array.from({ length: 4 }, () => publishChapter(version, chapter));

@@ -13,6 +13,7 @@ import { findChapter, replaceVerses } from "../repositories/chapters";
 import { findFullSong, replaceLines } from "../repositories/songs";
 
 /** False when the page showed other Spanish than the stored one. */
+/** Also asked of the requested Spanish: an answer lost on the way makes the page send it again. */
 const isCurrent = ({ phrasePairs }: Verse | LyricLine, shown: readonly string[]) =>
   phrasePairs.length === shown.length && phrasePairs.every((p, i) => p.es === shown[i]);
 const base = ({ textEn, textEs, phrasePairs, translation }: Verse | LyricLine) => ({
@@ -64,9 +65,9 @@ export async function saveVerseTiming(input: unknown): Promise<CorrectionResult>
     const index = chapter?.verses.findIndex((v) => v.ref === verseRef) ?? -1;
     if (!chapter || index < 0) return { ok: false, code: "verse_not_found" };
     const old = chapter.verses[index];
-    if (old.startMs !== shown.startMs || old.endMs !== shown.endMs)
-      return { ok: false, code: "stale" };
     const span = { startMs, endMs };
+    const isAt = (s: typeof span) => old.startMs === s.startMs && old.endMs === s.endMs;
+    if (!isAt(shown) && !isAt(span)) return { ok: false, code: "stale" };
     const verses = moveVerse(chapter.verses, index, span, chapter.audio.durationMs);
     if (!verses) return { ok: false, code: "bad_times" };
     if (await replaceVerses(chapter, verses)) return { ok: true, items: verses.map(verseItem) };
@@ -83,7 +84,7 @@ export async function saveVerseTranslation(input: unknown, now: Date): Promise<C
     const chapter = await findChapter(id);
     const verse = chapter?.verses.find((v) => v.ref === key);
     if (!chapter || verse?.textEn !== textEn) return { ok: false, code: "verse_not_found" };
-    if (!isCurrent(verse, shown)) return { ok: false, code: "stale" };
+    if (!isCurrent(verse, shown) && !isCurrent(verse, spanish)) return { ok: false, code: "stale" };
     const review = reviewTranslation(verse, spanish, glossary, now);
     if (!review.ok) return { ok: false, code: "broken_rules", problems: review.problems };
     const verses = chapter.verses.map((v) => (v === verse ? { ...v, ...review.value } : v));
@@ -102,7 +103,7 @@ export async function saveLyricTranslation(input: unknown, now: Date): Promise<C
     const song = await findFullSong(id);
     const line = song?.lines.find((l) => String(l.idx) === key);
     if (!song || line?.textEn !== textEn) return { ok: false, code: "line_not_found" };
-    if (!isCurrent(line, shown)) return { ok: false, code: "stale" };
+    if (!isCurrent(line, shown) && !isCurrent(line, spanish)) return { ok: false, code: "stale" };
     const review = reviewTranslation(line, spanish, glossary, now);
     if (!review.ok) return { ok: false, code: "broken_rules", problems: review.problems };
     const lines = song.lines.map((l) => (l.textEn === textEn ? { ...l, ...review.value } : l));

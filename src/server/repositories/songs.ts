@@ -96,10 +96,18 @@ async function refreshLyricCards(songId: string): Promise<void> {
         blocked.push(move);
         continue;
       }
-      await collection.updateOne(
-        { _id: move._id },
-        { $set: { sourceRef, snapshot: lyricSnapshot(song, move.unit) } },
-      );
+      try {
+        await collection.updateOne(
+          { _id: move._id },
+          { $set: { sourceRef, snapshot: lyricSnapshot(song, move.unit) } },
+        );
+      } catch (error) {
+        // That sentence was added to the deck a moment ago: its place is taken after all.
+        if ((error as { code?: number }).code !== 11000) throw error;
+        taken.add(sourceRef.verseRef);
+        blocked.push(move);
+        continue;
+      }
       taken.delete(from);
       taken.add(sourceRef.verseRef);
     }

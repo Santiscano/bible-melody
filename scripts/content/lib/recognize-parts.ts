@@ -58,7 +58,7 @@ async function recognizePart(
 
 const at = (ms: number) => Math.round((ms / 1000) * RATE);
 
-/** Hears again the first stretch where there is voice but no word was recognized. */
+/** Hears again every stretch where there is voice but no word was recognized. */
 async function fillGap(
   pcm: Float32Array,
   words: HeardWord[],
@@ -69,21 +69,23 @@ async function fillGap(
 ): Promise<HeardWord[]> {
   // Punctuation comes back alone and with wrong times: only real words count.
   const real = words.filter((w) => /[\p{L}\p{N}]/u.test(w.text));
-  for (let i = 0; i < real.length; i++) {
-    const start = at(real[i].startMs);
+  let filled = words;
+  // -1 is the stretch before the first word.
+  for (let i = -1; i < real.length; i++) {
+    const start = i < 0 ? from : at(real[i].startMs);
     const end = i + 1 < real.length ? at(real[i + 1].startMs) : to;
     if (end - start < at(GAP_MS)) continue;
     // The end of the last word is not reliable, but its pause comes soon after it starts.
-    const cut = quietest(pcm, start + at(300), start + at(2500));
+    const cut = i < 0 ? from : quietest(pcm, start + at(300), start + at(2500));
     if (voiceMs(pcm, cut, end) < SPEECH_MS) continue;
     const more = await recognizePart(pcm, cut, end, ask, tries - 1);
     const found = more.length >= 3 && fits(more, cut, end);
     console.warn(`Heard ${cut / RATE} s to ${end / RATE} s again: ${more.length} words`);
     if (!found) continue;
-    const next = words.indexOf(real[i]) + 1;
-    return [...words.slice(0, next), ...more, ...words.slice(next)];
+    const next = i < 0 ? 0 : filled.indexOf(real[i]) + 1;
+    filled = [...filled.slice(0, next), ...more, ...filled.slice(next)];
   }
-  return words;
+  return filled;
 }
 
 function voiceMs(pcm: Float32Array, from: number, to: number): number {

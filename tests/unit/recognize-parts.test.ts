@@ -30,6 +30,27 @@ describe("S-014 AC-2 recognizer hears again a stretch it left out", () => {
     expect(cut).toBeLessThan(2000);
     expect(cut + lengths[1] * 1000).toBeLessThanOrEqual(14_200);
   });
+  const said = (text: string, seconds: number) => ({
+    text,
+    timestamp: [seconds, seconds + 0.4] as [number, number],
+  });
+  const answers = (...list: ReturnType<typeof said>[][]): AskChunk => {
+    let n = 0;
+    return async () => list[n++] ?? [];
+  };
+  const triple = [said(" a", 0.2), said(" b", 0.8), said(" c", 1.4)];
+
+  it("fills speech left out before the first word", async () => {
+    const ask = answers([said(" late", 10.2), said(" end", 14.2)], triple);
+    const words = await recognizeParts(pcm, [[0, 16 * RATE]], ask);
+    expect(words.map((w) => w.text)).toEqual([" a", " b", " c", " late", " end"]);
+  });
+  it("fills two separate stretches of the same part", async () => {
+    const ask = answers([said(" x", 0.2), said(" y", 8.2)], triple, triple);
+    const words = await recognizeParts(pcm, [[0, 16 * RATE]], ask);
+    const texts = [" x", " a", " b", " c", " y", " a", " b", " c"];
+    expect(words.map((w) => w.text)).toEqual(texts);
+  });
   it("leaves a long silence alone", async () => {
     const quiet = pcm.map((x, i) => (i < 2 * RATE ? x : 0));
     let asked = 0;

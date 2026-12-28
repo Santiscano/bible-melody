@@ -96,6 +96,30 @@ export const GradeCardInput = z.object({
   elapsedMs: z.number().int().nonnegative().max(86_400_000),
 });
 
+/** Sound just played, in ms. The page sends about every half minute; a day is the most possible. */
+export const LogListeningInput = z.number().int().positive().max(86_400_000);
+
+/** `listening_days` (S-017): one document per user and day, `_id` = `<user>:<YYYY-MM-DD>`. */
+export const ListeningDay = z.object({
+  _id: z.string(),
+  userId: z.string(),
+  day: z.string(),
+  ms: z.number().int(),
+});
+export type ListeningDay = z.infer<typeof ListeningDay>;
+
+/** What the progress page receives. */
+export type ProgressView = {
+  /** Cards per stage; mastered ones are counted apart, not in stage 3. */
+  stages: Record<Stage, number>;
+  mastered: number;
+  cards: number;
+  streakDays: number;
+  minutesTotal: number;
+  /** The last 14 days, oldest first, today last. */
+  days: { day: string; minutes: number }[];
+};
+
 export type Stage = z.infer<typeof Stage>;
 export type Rating = z.infer<typeof Rating>;
 export type FsrsState = z.infer<typeof FsrsState>;

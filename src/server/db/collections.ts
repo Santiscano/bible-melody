@@ -2,7 +2,7 @@ import "server-only";
 import type { Chapter, Song, Version } from "@/schemas/content";
 import type { RateLimit, SongIngestion, TranslatorUsage } from "@/schemas/songs";
 import type { LoginAttemptDoc, SessionDoc, UserDoc } from "@/schemas/auth";
-import type { CardDoc, ReviewLogDoc } from "@/schemas/learning";
+import type { CardDoc, ListeningDay, ReviewLogDoc } from "@/schemas/learning";
 import { getDb } from "./client";
 
 export type AppConfigDoc = { _id: string; value: unknown };
@@ -22,3 +22,4 @@ export const users = async () => (await getDb()).collection<UserDoc>("users");
 export const sessions = async () => (await getDb()).collection<SessionDoc>("sessions");
 export const loginAttempts = async () =>
   (await getDb()).collection<LoginAttemptDoc>("login_attempts");
+export const listeningDays = async () => (await getDb()).collection<ListeningDay>("listening_days");

@@ -7,6 +7,7 @@ const paths = {
     "M7 7h9V4l5 4.5-5 4.5v-3H9v3H6V8a1 1 0 0 1 1-1zm10 10H8v3l-5-4.5L8 11v3h7v-3h3v5a1 1 0 0 1-1 1z",
   home: "M12 3.5 3 11h2.5v9H10v-6h4v6h4.5v-9H21z",
   review: "M4 7h12v13H4zM8 3h12v13h-2V5H8z",
+  progress: "M4 13h4v7H4zM10 4h4v16h-4zM16 9h4v11h-4z",
   bible: "M5 3h14v18H5zM11 6v3H8v2h3v7h2v-7h3V9h-3V6z",
   songs: "M9 5l11-2v12.5a3 3 0 1 1-2-2.8V7.4L11 8.7v8.8a3 3 0 1 1-2-2.8z",
   menu: "M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z",

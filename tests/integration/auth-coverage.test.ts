@@ -87,6 +87,10 @@ const MANIFEST: Record<string, Recipe> = {
         lineIdx: 0,
       }),
   },
+  "src/app/(app)/progress/actions.ts#logListeningAction": {
+    kind: "session-action",
+    call: async () => (await import("@/app/(app)/progress/actions")).logListeningAction(1000),
+  },
   "src/app/(app)/review/actions.ts#gradeCardAction": {
     kind: "session-action",
     call: async () =>

@@ -12,6 +12,7 @@ export const es = {
     home: "Inicio",
     review: "Repasar",
     listen: "Escuchar sin calificar",
+    progress: "Mi progreso",
     bible: "Biblia",
     noBooks: "Todavía no hay libros.",
     booksFailed: "No se pudieron cargar los libros. Recarga la página.",
@@ -106,6 +107,20 @@ export const es = {
     empty:
       "Abre un capítulo o una canción, escúchalo y agrega los versículos o líneas que quieras aprender.",
     goRead: "Ir a la Biblia",
+  },
+  progress: {
+    title: "Mi progreso",
+    streak: "Repasando seguido",
+    today: "Escuchado hoy",
+    total: "Escuchado en total",
+    cards: "Frases en tu mazo",
+    days: (n: number) => (n === 1 ? "1 día" : `${n} días`),
+    minutes: (n: number) => `${n} min`,
+    byStage: "Frases por etapa",
+    mastered: "Dominadas de oído",
+    perDay: "Minutos escuchados en los últimos 14 días",
+    todayLabel: "hoy",
+    note: "Los minutos cuentan el tiempo que el audio o el video está sonando.",
   },
   drill: {
     title: "Escuchar sin calificar",

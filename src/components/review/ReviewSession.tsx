@@ -5,6 +5,7 @@ import { DEFAULT_SPEED, SpeedPicker, type Speed } from "@/components/player/Spee
 import { es } from "@/i18n/es";
 import { ClipPlayer, type ClipHandle } from "@/components/player/ClipPlayer";
 import { controlOwnsKey } from "@/lib/media";
+import { type LogListening, useListeningTime } from "@/lib/use-listening-time";
 import { formatInterval } from "@/lib/sync";
 import type { GradeCardInput, GradeResult, Rating, ReviewCard } from "@/schemas/learning";
 
@@ -13,6 +14,7 @@ type Props = {
   hasCards: boolean;
   nextReviewMinutes: number | null;
   gradeCard: (input: GradeCardInput) => Promise<GradeResult>;
+  logListening?: LogListening;
 };
 type Support = "none" | "revealed" | "hint";
 
@@ -20,13 +22,21 @@ type Support = "none" | "revealed" | "hint";
 const SETTLE_MS = 400;
 const RATINGS: Rating[] = [1, 2, 3, 4];
 
-export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }: Props) {
+export function ReviewSession({
+  cards,
+  hasCards,
+  nextReviewMinutes,
+  gradeCard,
+  logListening,
+}: Props) {
   const [queue, setQueue] = useState(cards);
   const [support, setSupport] = useState<Support>("none");
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
   const [nextMinutes, setNextMinutes] = useState(nextReviewMinutes);
   const [message, setMessage] = useState("");
   const [problem, setProblem] = useState("");
+  const [playing, setPlaying] = useState(false);
+  useListeningTime(playing, logListening);
   const busy = useRef(false);
   const shownAt = useRef(0);
   const clip = useRef<ClipHandle>(null);
@@ -150,7 +160,13 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
           {problem}
         </p>
       )}
-      <ClipPlayer ref={clip} card={card} speed={speed} onProblem={setProblem} />
+      <ClipPlayer
+        ref={clip}
+        card={card}
+        speed={speed}
+        onProblem={setProblem}
+        onPlaying={setPlaying}
+      />
 
       <article
         ref={articleRef}

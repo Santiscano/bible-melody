@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/player/icons";
 import { es } from "@/i18n/es";
 import { controlOwnsKey } from "@/lib/media";
+import { type LogListening, useListeningTime } from "@/lib/use-listening-time";
 import { currentVerseIndex } from "@/lib/sync";
 import { embedProblem, loadYouTubeApi, type YouTubePlayer } from "@/lib/youtube";
 import type { SaveOffsetInput, SaveOffsetResult, SongView } from "@/schemas/content";
@@ -12,6 +13,7 @@ type Props = {
   song: SongView;
   saveOffset: (input: SaveOffsetInput) => Promise<SaveOffsetResult>;
   mineLyric: (input: MineLyricInput) => Promise<MineResult>;
+  logListening?: LogListening;
 };
 
 const STEP_MS = 250;
@@ -22,7 +24,7 @@ const MAX_OFFSET_MS = 10_000;
 const formatOffset = (ms: number) =>
   `${ms > 0 ? "+" : ms < 0 ? "−" : ""}${(Math.abs(ms) / 1000).toFixed(2).replace(".", ",")} s`;
 
-export function SongPlayer({ song, saveOffset, mineLyric }: Props) {
+export function SongPlayer({ song, saveOffset, mineLyric, logListening }: Props) {
   const { lines } = song;
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YouTubePlayer | null>(null);
@@ -33,6 +35,7 @@ export function SongPlayer({ song, saveOffset, mineLyric }: Props) {
 
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
+  useListeningTime(playing, logListening);
   const [index, setIndex] = useState(-1);
   const [offset, setOffset] = useState(song.offsetMs);
   const [showEn, setShowEn] = useState(true);

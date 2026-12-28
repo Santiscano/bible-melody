@@ -3,15 +3,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { es } from "@/i18n/es";
 import { controlOwnsKey, playAudio } from "@/lib/media";
 import { clipBounds, currentVerseIndex, formatClock } from "@/lib/sync";
+import { type LogListening, useListeningTime } from "@/lib/use-listening-time";
 import type { ChapterView } from "@/schemas/content";
 import type { MineResult, MineVerseInput } from "@/schemas/learning";
 import { Icon } from "./icons";
 import { DEFAULT_SPEED, SpeedPicker, type Speed } from "./SpeedPicker";
 import { VerseItem } from "./VerseItem";
 
-type Props = { chapter: ChapterView; mineVerse: (input: MineVerseInput) => Promise<MineResult> };
+type Props = {
+  chapter: ChapterView;
+  mineVerse: (input: MineVerseInput) => Promise<MineResult>;
+  logListening?: LogListening;
+};
 
-export function Reader({ chapter, mineVerse }: Props) {
+export function Reader({ chapter, mineVerse, logListening }: Props) {
   const { verses } = chapter;
   /** Numbers skipped by this version, such as John 5:4 in the BSB. */
   const omitted = verses.flatMap((v, i) => {
@@ -30,6 +35,7 @@ export function Reader({ chapter, mineVerse }: Props) {
 
   const [index, setIndex] = useState(-1);
   const [playing, setPlaying] = useState(false);
+  useListeningTime(playing, logListening);
   const [repeat, setRepeat] = useState(false);
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
   const [showEn, setShowEn] = useState(true);

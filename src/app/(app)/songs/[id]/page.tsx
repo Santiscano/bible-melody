@@ -1,3 +1,4 @@
+import { logListeningAction } from "@/app/(app)/progress/actions";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { SongPlayer } from "@/components/songs/SongPlayer";
@@ -17,6 +18,7 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
       song={song}
       saveOffset={saveSongOffsetAction}
       mineLyric={mineLyricAction}
+      logListening={logListeningAction}
     />
   );
 }

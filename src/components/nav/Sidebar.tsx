@@ -178,6 +178,12 @@ export function SidebarNav({ books, songs, viewer }: Props) {
             {es.nav.listen}
           </Link>
         </li>
+        <li>
+          <Link href="/progress" className={row} aria-current={currentPage(pathname, "/progress")}>
+            <Icon name="progress" />
+            {es.nav.progress}
+          </Link>
+        </li>
         <Section icon="bible" title={es.nav.bible} active={/^\/(bible|read)\//.test(pathname)}>
           <Suspense fallback={<p className={note}>{es.loading}</p>}>
             <BookList books={books} pathname={pathname} />

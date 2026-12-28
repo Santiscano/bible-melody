@@ -66,7 +66,7 @@ Own email + password login, no dependency. Collections: `users` (`email` unique 
 - `/read/[version]/[chapter]` — synchronized reader (Language Reactor-like).
 - `/songs/[id]` — YouTube embed (always visible, at least 200×200) + synced EN/ES lyric lines + lyric offset. Songs are listed in the sidebar and on `/`. YouTube refuses embeds on pages opened by IP address, so the app is opened as `localhost`.
 - `/review` — review session (stage-aware card UI).
-- `/stats` — progress.
+- `/listen` — listening drill without grading (S-010). `/progress` — cards per stage, streak and minutes listened (S-017).
 - Audio sync driven by `HTMLAudioElement.currentTime` (Bible) or `YT.Player.getCurrentTime()` (songs) sampled with `requestAnimationFrame`.
 
 ## Data model
@@ -88,6 +88,9 @@ never any Gemini text).
 `{ until }`; about 60 B per day, no TTL, no new index.
 
 `rate_limits` (S-037): one document `{ _id: "lrclib:notBefore", until }` (about 60 B, only the time, no lyrics), looked up by `_id`, no new index.
+
+`listening_days` (S-017): one document per user and day, `{ _id: "<user>:<YYYY-MM-DD>", userId, day, ms }` (about 80 B,
+under 30 KB per year), read by `_id` range, no new index. Pages send the time sound was playing about every half minute.
 
 ## Cross-cutting
 - **Provenance & attribution:** every content response includes the license's attribution text; the UI renders it.

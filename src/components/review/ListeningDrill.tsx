@@ -6,6 +6,7 @@ import { Icon } from "@/components/player/icons";
 import { DEFAULT_SPEED, SpeedPicker, type Speed } from "@/components/player/SpeedPicker";
 import { es } from "@/i18n/es";
 import { controlOwnsKey } from "@/lib/media";
+import { type LogListening, useListeningTime } from "@/lib/use-listening-time";
 import type { DrillCard } from "@/schemas/learning";
 
 /** Silence after each clip: time to repeat the sentence aloud (shadowing). */
@@ -15,12 +16,20 @@ const PAUSE_MS = 2000;
  * Listening without grading (S-010): one clip after another, each shown as its stage says. It
  * starts with a click, plays the list once and never writes to the deck.
  */
-export function ListeningDrill({ cards }: { cards: DrillCard[] }) {
+export function ListeningDrill({
+  cards,
+  logListening,
+}: {
+  cards: DrillCard[];
+  logListening?: LogListening;
+}) {
   const [index, setIndex] = useState(0);
   const [running, setRunning] = useState(false);
   const [finished, setFinished] = useState(false);
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
   const [problem, setProblem] = useState("");
+  const [playing, setPlaying] = useState(false);
+  useListeningTime(playing, logListening);
   const clip = useRef<ClipHandle>(null);
   const gap = useRef<ReturnType<typeof setTimeout>>(undefined);
   const card = cards[index] as DrillCard | undefined;
@@ -116,6 +125,7 @@ export function ListeningDrill({ cards }: { cards: DrillCard[] }) {
         ref={clip}
         card={card}
         speed={speed}
+        onPlaying={setPlaying}
         onProblem={(message) => {
           setProblem(message);
           setRunning(false);

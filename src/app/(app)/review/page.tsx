@@ -1,3 +1,4 @@
+import { logListeningAction } from "@/app/(app)/progress/actions";
 import { connection } from "next/server";
 import { ReviewSession } from "@/components/review/ReviewSession";
 import { requirePageUser } from "@/server/auth/session";
@@ -10,5 +11,12 @@ export default async function ReviewPage() {
   const now = new Date();
   const session = await getReviewSession(now);
   // A new key per request: Next.js keeps visited pages mounted and would show the old session.
-  return <ReviewSession key={now.getTime()} {...session} gradeCard={gradeCardAction} />;
+  return (
+    <ReviewSession
+      key={now.getTime()}
+      {...session}
+      gradeCard={gradeCardAction}
+      logListening={logListeningAction}
+    />
+  );
 }

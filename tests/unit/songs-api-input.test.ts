@@ -37,7 +37,8 @@ describe("S-034 AddSongInput", () => {
     expect(fieldsOf({ ...ok, lrclibId })).toEqual(["lrclibId"]);
   });
   it("AC5 names lrclibId when it is missing, and youtubeUrl when that is missing", () => {
-    expect(fieldsOf({ youtubeUrl: ok.youtubeUrl })).toEqual(["lrclibId"]);
+    // S-036 AC6: without an id, title and artist would do, so they are missing too.
+    expect(fieldsOf({ youtubeUrl: ok.youtubeUrl })).toEqual(["lrclibId", "title", "artist"]);
     expect(fieldsOf({ lrclibId: 1 })).toEqual(["youtubeUrl"]);
   });
   it("AC5 refuses fields it does not know (strict)", () => {

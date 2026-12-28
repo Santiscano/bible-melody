@@ -3,6 +3,7 @@ import { z } from "zod";
 import { parseYouTubeId } from "@/lib/youtube";
 import type { SongFailureReason, SongSource } from "@/schemas/songs";
 import { parseLrc } from "../../domain/lrc";
+import { chooseLyrics } from "../../domain/lyrics-match";
 import { raiseLrclibNotBefore, readLrclibNotBefore } from "../../repositories/rate-limits";
 
 /** LRCLIB asks clients to identify themselves. No personal details. */
@@ -12,7 +13,9 @@ type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 export type SongSourceResult =
   | { ok: true; source: SongSource }
   /** `retryAtMs` (epoch ms) is set only when a Retry-After deadline is the cause. */
-  | { ok: false; reason: SongFailureReason; retryAtMs?: number };
+  | { ok: false; reason: SongFailureReason; retryAtMs?: number; candidateIds?: number[] };
+/** An LRCLIB id, or what to search it by (S-036). */
+export type LyricsWanted = number | { title: string; artist: string };
 /** Where the LRCLIB deadline is shared between processes (S-037). Epoch ms in and out. */
 export type LrclibDeadlineStore = {
   read(): Promise<number | null>;
@@ -88,7 +91,7 @@ export function resetLrclibBackoffForTests(): void {
 /** The one place that reads YouTube's title and LRCLIB's lyrics, for the scripts and the API. */
 export async function fetchSongSource(
   linkOrId: string,
-  lrclibId: number,
+  wanted: LyricsWanted,
   {
     fetch: injected,
     timeoutMs,
@@ -113,43 +116,63 @@ export async function fetchSongSource(
     return { ok: false, reason: "videoUnavailable" };
   }
 
+  const entryUrl = (id: number) => `https://lrclib.net/api/get/${id}`;
   // Errors are mapped to reason codes and dropped: a parse error of the body would quote lyrics.
-  const url = `https://lrclib.net/api/get/${lrclibId}`;
-  const lyrics = await oneAtATime(async () => {
-    // Inside a Retry-After window nothing goes out: the song fails, the owner retries later (A2).
-    // The window is the later of this process's memory and the shared record (S-037).
-    let stored: number | null = null;
-    try {
-      stored = await deadlines.read();
-    } catch (error) {
-      console.warn(`[lrclib] deadline store unreadable: ${errorName(error)}`);
-    }
-    const notBefore = Math.max(queue.__lrclibNotBefore ?? 0, stored ?? 0);
-    if (Date.now() < notBefore) return { retryAtMs: notBefore };
-    try {
-      const res = await get(url, {
-        headers: { "User-Agent": LRCLIB_USER_AGENT },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (res.status === 429 || res.status === 503) {
-        const until = holdOff(res, random);
-        try {
-          await deadlines.raise(until);
-        } catch (error) {
-          console.warn(`[lrclib] deadline store write failed: ${errorName(error)}`);
-        }
-        return { retryAtMs: until };
+  const ask = <T>(url: string, schema: z.ZodType<T>) =>
+    oneAtATime(async () => {
+      // Inside a Retry-After window nothing goes out: the song fails, the owner retries later (A2).
+      // The window is the later of this process's memory and the shared record (S-037).
+      let stored: number | null = null;
+      try {
+        stored = await deadlines.read();
+      } catch (error) {
+        console.warn(`[lrclib] deadline store unreadable: ${errorName(error)}`);
       }
-      if (res.status === 404) return "lyricsNotFound" as const;
-      if (!res.ok) return "lyricsUnavailable" as const;
-      return Lrclib.parse(await res.json());
-    } catch {
-      return "lyricsUnavailable" as const;
-    }
-  });
-  if (typeof lyrics === "string") return { ok: false, reason: lyrics };
-  if ("retryAtMs" in lyrics) {
-    return { ok: false, reason: "lyricsUnavailable", retryAtMs: lyrics.retryAtMs };
+      const notBefore = Math.max(queue.__lrclibNotBefore ?? 0, stored ?? 0);
+      if (Date.now() < notBefore) return { retryAtMs: notBefore };
+      try {
+        const res = await get(url, {
+          headers: { "User-Agent": LRCLIB_USER_AGENT },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (res.status === 429 || res.status === 503) {
+          const until = holdOff(res, random);
+          try {
+            await deadlines.raise(until);
+          } catch (error) {
+            console.warn(`[lrclib] deadline store write failed: ${errorName(error)}`);
+          }
+          return { retryAtMs: until };
+        }
+        if (res.status === 404) return "lyricsNotFound" as const;
+        if (!res.ok) return "lyricsUnavailable" as const;
+        return { body: schema.parse(await res.json()) };
+      } catch {
+        return "lyricsUnavailable" as const;
+      }
+    });
+  const byId = typeof wanted === "number";
+  // A search answer already carries the lyrics: one call either way (licensing A4).
+  const answer = byId
+    ? await ask(
+        entryUrl(wanted),
+        Lrclib.transform((entry) => [entry]),
+      )
+    : await ask(
+        `https://lrclib.net/api/search?${new URLSearchParams({ track_name: wanted.title, artist_name: wanted.artist })}`,
+        z.array(Lrclib),
+      );
+  if (typeof answer === "string") return { ok: false, reason: answer };
+  if ("retryAtMs" in answer) {
+    return { ok: false, reason: "lyricsUnavailable", retryAtMs: answer.retryAtMs };
+  }
+  let lyrics = answer.body[0];
+  if (!byId) {
+    const choice = chooseLyrics(answer.body, wanted);
+    if (choice.kind === "none") return { ok: false, reason: "lyricsNotFound" };
+    if (choice.kind === "ambiguous")
+      return { ok: false, reason: "lyricsAmbiguous", candidateIds: choice.ids };
+    lyrics = choice.candidate;
   }
   if (!lyrics.syncedLyrics) return { ok: false, reason: "lyricsNotFound" };
   const lines = parseLrc(lyrics.syncedLyrics, Math.round(lyrics.duration * 1000));
@@ -165,10 +188,11 @@ export async function fetchSongSource(
       fetchedAt: new Date(),
       lrclib: {
         id: lyrics.id,
-        url,
+        url: entryUrl(byId ? wanted : lyrics.id),
         artistName: lyrics.artistName,
         trackName: lyrics.trackName,
         duration: lyrics.duration,
+        ...(!byId && { foundBy: "search" as const }),
       },
       lines,
     },

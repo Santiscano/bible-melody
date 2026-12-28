@@ -1,6 +1,6 @@
 import "server-only";
 import { parseYouTubeId } from "@/lib/youtube";
-import type { AddSongInput, SongIngestionStatus } from "@/schemas/songs";
+import type { AddSongInput, SongIngestion, SongIngestionStatus } from "@/schemas/songs";
 import {
   findIngestionStatus,
   findRunningRequest,
@@ -10,7 +10,7 @@ import {
 } from "../../repositories/song-ingestions";
 import { songExists } from "../../repositories/songs";
 import { runAutoTranslation } from "./auto-translation";
-import { fetchSongSource } from "./sources";
+import { fetchSongSource, type LyricsWanted } from "./sources";
 import { answerOf, getIngestionStatus, STALE_AFTER_MS } from "./status";
 
 /** Per outbound call in the API. The CLI keeps 30 s. */
@@ -47,6 +47,13 @@ export async function startIngestion(
   };
 }
 
+/** The id when the owner sent one (no search then); else the title and artist to search by. */
+function wantedLyrics({ lrclibId, title, artist }: SongIngestion["request"]): LyricsWanted {
+  if (lrclibId !== undefined) return lrclibId;
+  if (!title || !artist) throw new Error("A search needs a title and an artist");
+  return { title, artist };
+}
+
 /** The background work of one attempt. Writes only if it is still the current attempt. */
 export async function runIngestion(videoId: string, attempt: number): Promise<void> {
   // Everything is inside one try: whatever fails, only the error's name is logged. Its message
@@ -56,7 +63,7 @@ export async function runIngestion(videoId: string, attempt: number): Promise<vo
     if (!request) return;
     let result: Parameters<typeof finishAttempt>[2];
     try {
-      const fetched = await fetchSongSource(videoId, request.lrclibId, {
+      const fetched = await fetchSongSource(videoId, wantedLyrics(request), {
         timeoutMs: API_TIMEOUT_MS,
       });
       result = fetched.ok

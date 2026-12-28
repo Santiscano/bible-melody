@@ -12,6 +12,7 @@ import { songIngestions } from "../db/collections";
 const STATUS = {
   status: 1,
   reason: 1,
+  candidateIds: 1,
   attempt: 1,
   lineCount: 1,
   updatedAt: 1,
@@ -19,7 +20,14 @@ const STATUS = {
 } as const;
 export type IngestionStatusRow = Pick<
   SongIngestion,
-  "_id" | "status" | "reason" | "attempt" | "lineCount" | "updatedAt" | "translation"
+  | "_id"
+  | "status"
+  | "reason"
+  | "candidateIds"
+  | "attempt"
+  | "lineCount"
+  | "updatedAt"
+  | "translation"
 >;
 
 const requestOf = ({
@@ -28,7 +36,7 @@ const requestOf = ({
   artist,
   offsetMs,
 }: AddSongInput): SongIngestion["request"] => ({
-  lrclibId,
+  ...(lrclibId !== undefined && { lrclibId }),
   ...(title !== undefined && { title }),
   ...(artist !== undefined && { artist }),
   ...(offsetMs !== undefined && { offsetMs }),
@@ -87,7 +95,7 @@ export async function restartIngestion(
         startedAt: now,
         updatedAt: now,
       },
-      $unset: { reason: "", source: "", lineCount: "", title: "", artist: "" },
+      $unset: { reason: "", candidateIds: "", source: "", lineCount: "", title: "", artist: "" },
     },
     { returnDocument: "after", projection: { attempt: 1 } },
   );
@@ -114,7 +122,7 @@ export async function findRunningRequest(
 
 export type AttemptResult =
   | { ok: true; source: SongSource; title: string; artist: string }
-  | { ok: false; reason: SongFailureReason };
+  | { ok: false; reason: SongFailureReason; candidateIds?: number[] };
 
 /** Writes the result only if the record is still this attempt and still running. */
 export async function finishAttempt(
@@ -132,7 +140,12 @@ export async function finishAttempt(
         source: result.source,
         updatedAt: now,
       }
-    : { status: "failed" as const, reason: result.reason, updatedAt: now };
+    : {
+        status: "failed" as const,
+        reason: result.reason,
+        ...(result.candidateIds && { candidateIds: result.candidateIds }),
+        updatedAt: now,
+      };
   const { matchedCount } = await (
     await songIngestions()
   ).updateOne({ _id: videoId, attempt, status: "ingested" }, { $set: set });

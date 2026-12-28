@@ -134,6 +134,8 @@ export const es = {
     open: "Abrir canción",
     failures: {
       lyricsNotFound: "No encontramos la letra con ese ID de LRCLIB",
+      lyricsAmbiguous:
+        "Hay varias letras posibles para esta canción; elige una por su ID de LRCLIB",
       lyricsUnavailable: "LRCLIB está ocupado, intenta más tarde",
       videoUnavailable: "El video no está disponible",
       interrupted: "La búsqueda se interrumpió",
@@ -141,6 +143,7 @@ export const es = {
     },
     retry: "Intentar de nuevo",
     otherId: "Probar con otro ID",
+    candidates: (ids: number[]) => `IDs posibles: ${ids.join(", ")}`,
     waitingReasons: {
       translationInvalid: "La traducción no pasó la revisión; se puede intentar otra vez.",
       translatorQuotaExceeded: "El traductor llegó a su límite por ahora.",

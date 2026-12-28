@@ -43,6 +43,7 @@ export const WRONG_TOKEN = "wrong-token".padEnd(40, "y");
 
 // ---- fake fetch -----------------------------------------------------------------------------
 
+const LRCLIB_SEARCH = "https://lrclib.net/api/search?";
 type Handler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 export type FetchCall = { url: string; headers: Record<string, string> };
 
@@ -68,7 +69,7 @@ export function fakeFetch(
     calls.push({ url, headers: Object.fromEntries(new Headers(init?.headers).entries()) });
     if (url.startsWith("https://www.youtube.com/oembed"))
       return (over.oembed ?? (() => reply(oembedFixture)))(url, init);
-    if (url.startsWith("https://lrclib.net/api/get/")) {
+    if (url.startsWith("https://lrclib.net/api/get/") || url.startsWith(LRCLIB_SEARCH)) {
       state.inflight += 1;
       state.maxInflight = Math.max(state.maxInflight, state.inflight);
       try {

@@ -114,6 +114,9 @@ export function SongProgressView({
         />
         <div className="space-y-1">
           <p className="font-reading text-2xl font-semibold">{headline}</p>
+          {progress.step === "failed" && progress.candidateIds && (
+            <p className="text-olive">{es.songsAdd.candidates(progress.candidateIds)}</p>
+          )}
           {progress.step === "waiting" && (
             <>
               <p data-testid="waiting-reason" className="text-olive">
@@ -150,11 +153,12 @@ export function SongProgressView({
             {es.songsAdd.open}
           </Link>
         )}
-        {progress.step === "failed" && progress.reason === "lyricsNotFound" && (
-          <Link href={`/songs/new?v=${progress.songId}`} className={linkButton}>
-            {es.songsAdd.otherId}
-          </Link>
-        )}
+        {progress.step === "failed" &&
+          (progress.reason === "lyricsNotFound" || progress.reason === "lyricsAmbiguous") && (
+            <Link href={`/songs/new?v=${progress.songId}`} className={linkButton}>
+              {es.songsAdd.otherId}
+            </Link>
+          )}
         {progress.step === "failed" && progress.canRetry && (
           <button
             type="button"

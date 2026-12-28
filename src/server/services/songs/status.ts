@@ -45,6 +45,7 @@ export async function answerOf(row: IngestionStatusRow, now: Date): Promise<Song
       ? { lineCount: row.lineCount }
       : {}),
     ...(row.status === "failed" && row.reason ? { reason: row.reason } : {}),
+    ...(row.status === "failed" && row.candidateIds ? { candidateIds: row.candidateIds } : {}),
     ...(row.status === "pendingTranslation" ? await translationPart(row, now) : {}),
   };
 }

@@ -108,6 +108,7 @@ export const Song = z.object({
     url: z.url(),
     fetchedAt: z.date(),
     license: z.string(),
+    foundBy: z.literal("search").optional(),
   }),
   /** Title as YouTube shows it: used in the attribution under the player. */
   video: z.object({ url: z.url(), title: z.string().min(1), fetchedAt: z.date() }),

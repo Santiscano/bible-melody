@@ -238,7 +238,6 @@ describe("S-034 AC5 invalid input", () => {
     ["a playlist", { youtubeUrl: url("playlist?list=PLabcDEF12_-xyz") }, "youtubeUrl"],
     ["text", { youtubeUrl: "my favorite song" }, "youtubeUrl"],
     ["a non-numeric LRCLIB id", { lrclibId: "abc" }, "lrclibId"],
-    ["a missing LRCLIB id", { lrclibId: undefined }, "lrclibId"],
     ["a missing link", { youtubeUrl: undefined }, "youtubeUrl"],
   ])(
     "AC5 %s is 422 naming the field, nothing stored, no outbound request",

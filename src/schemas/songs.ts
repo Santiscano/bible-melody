@@ -29,6 +29,8 @@ export const SongSource = z.object({
     artistName: z.string(),
     trackName: z.string(),
     duration: z.number(),
+    /** Set when the entry was chosen by title and artist (S-036). Absent = asked for by id. */
+    foundBy: z.literal("search").optional(),
   }),
   lines: z.array(
     z.object({ idx: z.number(), startMs: z.number(), endMs: z.number(), textEn: z.string() }),
@@ -42,6 +44,7 @@ export type SongSource = z.infer<typeof SongSource>;
 
 export const SongFailureReason = z.enum([
   "lyricsNotFound",
+  "lyricsAmbiguous",
   "lyricsUnavailable",
   "videoUnavailable",
   "interrupted",
@@ -82,17 +85,29 @@ export const VideoId = z.string().regex(/^[\w-]{11}$/);
 /** Same bounds as `SaveOffsetInput`: 10 s either way. */
 const OffsetMs = z.number().int().min(-10_000).max(10_000);
 
-/** `POST /api/songs`. Field names in errors are the only thing the API answers back about it. */
-export const AddSongInput = z.strictObject({
-  youtubeUrl: z.string().refine((link) => parseYouTubeId(link) !== null),
-  lrclibId: z.union([
-    z.number().int().positive(),
-    z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().positive()),
-  ]),
-  title: z.string().trim().min(1).max(200).optional(),
-  artist: z.string().trim().min(1).max(200).optional(),
-  offsetMs: OffsetMs.optional(),
-});
+/**
+ * `POST /api/songs`. Field names in errors are the only thing the API answers back about it.
+ * Without `lrclibId` the lyrics are searched, which needs both `title` and `artist` (S-036).
+ */
+export const AddSongInput = z
+  .strictObject({
+    youtubeUrl: z.string().refine((link) => parseYouTubeId(link) !== null),
+    lrclibId: z
+      .union([
+        z.number().int().positive(),
+        z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().positive()),
+      ])
+      .optional(),
+    title: z.string().trim().min(1).max(200).optional(),
+    artist: z.string().trim().min(1).max(200).optional(),
+    offsetMs: OffsetMs.optional(),
+  })
+  .superRefine((input, ctx) => {
+    if (input.lrclibId !== undefined || (input.title && input.artist)) return;
+    for (const field of ["lrclibId", "title", "artist"] as const)
+      if (input[field] === undefined)
+        ctx.addIssue({ code: "custom", path: [field], message: "required" });
+  });
 export type AddSongInput = z.infer<typeof AddSongInput>;
 
 /** A song that is not published yet (or failed). Published songs live in `songs`. */
@@ -100,9 +115,11 @@ export const SongIngestion = z.object({
   _id: VideoId,
   status: SongIngestionStatus,
   reason: SongFailureReason.optional(),
+  /** Only with `lyricsAmbiguous`: the LRCLIB ids to choose from. Never any text. */
+  candidateIds: z.array(z.number().int()).optional(),
   attempt: z.number().int().positive(),
   request: z.object({
-    lrclibId: z.number().int().positive(),
+    lrclibId: z.number().int().positive().optional(),
     title: z.string().optional(),
     artist: z.string().optional(),
     offsetMs: OffsetMs.optional(),
@@ -126,6 +143,8 @@ export const SongStatusAnswer = z.object({
   status: SongIngestionStatus,
   lineCount: z.number().int().optional(),
   reason: z.union([SongFailureReason, SongTranslationReason]).optional(),
+  /** Only with `lyricsAmbiguous`: send the request again with one of these as `lrclibId`. */
+  candidateIds: z.array(z.number().int()).optional(),
   /** An automatic translation is running for this song. */
   translating: z.literal(true).optional(),
   /** ISO instant; only with `translatorQuotaExceeded` / `translatorDailyCapReached`. */
@@ -141,6 +160,8 @@ export const TranslatorUsage = z.object({
   _id: z.string(),
   calls: z.number().int().optional(),
   until: z.date().optional(),
+  /** Why nothing may leave before `until` (S-039). Absent = the quota, as before. */
+  reason: z.enum(["translatorQuotaExceeded", "translatorUnavailable"]).optional(),
 });
 export type TranslatorUsage = z.infer<typeof TranslatorUsage>;
 
@@ -199,8 +220,10 @@ export function toAddSongInput(raw: Record<string, unknown>): ToAddSongInput {
   }
 
   const candidate: Record<string, unknown> = { youtubeUrl: text.youtubeUrl };
+  // The form always asks for the id; only the API searches by title and artist (S-036).
   const lrclibId = parseLrclibId(text.lrclib);
-  if (lrclibId !== null) candidate.lrclibId = lrclibId;
+  if (lrclibId === null) bad.add("lrclibId");
+  candidate.lrclibId = lrclibId ?? 1;
   if (text.title) candidate.title = text.title;
   if (text.artist) candidate.artist = text.artist;
   if (text.offsetMs) {
@@ -231,7 +254,13 @@ export type SongProgress =
       translatorConfigured: boolean;
       retryAfter?: string;
     }
-  | { step: "failed"; songId: string; reason: SongFailureReason; canRetry: boolean }
+  | {
+      step: "failed";
+      songId: string;
+      reason: SongFailureReason;
+      canRetry: boolean;
+      candidateIds?: number[];
+    }
   | { step: "published"; songId: string; href: `/songs/${string}` };
 
 /** The state an add-song Server Action hands back to the form (failures only; success redirects). */

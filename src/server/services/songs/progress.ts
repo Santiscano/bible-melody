@@ -18,7 +18,13 @@ export function progressOf(answer: SongStatusAnswer, translatorConfigured: boole
       const reason = retryableReason(answer.reason);
       return reason === null
         ? { step: "failed", songId, reason: "internalError", canRetry: true }
-        : { step: "failed", songId, reason: reason.reason, canRetry: reason.canRetry };
+        : {
+            step: "failed",
+            songId,
+            reason: reason.reason,
+            canRetry: reason.canRetry,
+            ...(answer.candidateIds && { candidateIds: answer.candidateIds }),
+          };
     }
     case "pendingTranslation": {
       if (answer.translating) return { step: "translating", songId };
@@ -36,6 +42,7 @@ export function progressOf(answer: SongStatusAnswer, translatorConfigured: boole
 
 const FAILURE_REASONS = [
   "lyricsNotFound",
+  "lyricsAmbiguous",
   "lyricsUnavailable",
   "videoUnavailable",
   "interrupted",
@@ -43,12 +50,14 @@ const FAILURE_REASONS = [
 ] as const;
 
 /**
- * The one rule for a failed song: an unknown reason shows as `internalError`; only a missing LRCLIB
- * entry cannot be retried as is (another LRCLIB id is needed). `retrySong` uses it too.
+ * The one rule for a failed song: an unknown reason shows as `internalError`; a missing or
+ * ambiguous LRCLIB entry cannot be retried as is (an LRCLIB id is needed). `retrySong` uses it too.
  */
 export function retryableReason(reason: SongStatusAnswer["reason"]) {
   const known = FAILURE_REASONS.find((r) => r === reason);
-  return known ? { reason: known, canRetry: known !== "lyricsNotFound" } : null;
+  return known
+    ? { reason: known, canRetry: known !== "lyricsNotFound" && known !== "lyricsAmbiguous" }
+    : null;
 }
 
 const TRANSLATION_REASONS = [

@@ -74,6 +74,7 @@ export async function buildSong(videoId: string, options: { dir?: string } = {})
 const WHY = {
   videoUnavailable: "YouTube did not answer for this video (private, removed or not found)",
   lyricsNotFound: "LRCLIB has no synced lyrics for this id",
+  lyricsAmbiguous: "LRCLIB has several entries for this song",
   lyricsUnavailable: "LRCLIB did not answer, try again later",
   interrupted: "interrupted",
   internalError: "internal error",

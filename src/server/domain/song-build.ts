@@ -73,6 +73,7 @@ export function assembleSong(
       url: source.lrclib.url,
       fetchedAt: source.fetchedAt,
       license: "Copyrighted by its authors and publishers. Personal study use only.",
+      ...(source.lrclib.foundBy && { foundBy: source.lrclib.foundBy }),
     },
     video: { url: source.videoUrl, title: source.videoTitle, fetchedAt: source.fetchedAt },
   });

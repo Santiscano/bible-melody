@@ -83,7 +83,7 @@ export async function retrySong(
     if (!request) return { ok: false, code: "notAllowed" };
     const input: AddSongInput = {
       youtubeUrl: `https://www.youtube.com/watch?v=${songId}`,
-      lrclibId: request.lrclibId,
+      ...(request.lrclibId !== undefined && { lrclibId: request.lrclibId }),
       ...(request.title !== undefined && { title: request.title }),
       ...(request.artist !== undefined && { artist: request.artist }),
       ...(request.offsetMs !== undefined && { offsetMs: request.offsetMs }),

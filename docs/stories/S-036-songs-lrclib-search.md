@@ -2,7 +2,7 @@
 id: S-036
 title: "Songs API: find the LRCLIB entry by title and artist"
 type: feature
-status: approved
+status: in-review
 size: M
 epic: Songs
 depends_on: [S-034]
@@ -93,19 +93,34 @@ Then there is still one song for that video and the existing id and status are a
 <!-- Sections below are appended by agents during the workflow -->
 
 ## Plan
-(architect)
+- `chooseLyrics` (`src/server/domain/lyrics-match.ts`, pure): synced only; exact normalized title and artist first when any candidate has them; identical lyrics count once; one left is chosen, else ambiguous with ids.
+- `fetchSongSource(link, wanted)`: `wanted` is an id or `{ title, artist }`. One LRCLIB call either way (a search answer carries the lyrics), through the S-034 queue and the S-037 deadline.
+- Schemas: `lrclibId` optional with a refinement; reason `lyricsAmbiguous`; `candidateIds` on the record and the status answer; `foundBy: "search"` in the provenance. The browser form still requires the id (out of scope); its progress page shows the new reason.
+- AC2 without duration: licensing condition 5 forbids reading the video length, so it reduces to "synced first, else ambiguous".
+- No new collection, index or dependency.
 
 ## Licensing
-(licensing-guardian)
+(licensing-guardian, 2026-12-28; terms: https://lrclib.net/docs.md) **OK-personal-only**; public release BLOCKED without a licensed lyrics provider or publisher permission.
+1. **A4' (replaces S-034 A4).** One LRCLIB call per accepted request: `GET /api/get/{id}` with an id, otherwise one `GET /api/search`. No second call, paging, prefetch or automatic retry.
+2. The search shares A1's queue, A2's deadline and A3's User-Agent.
+3. Unchosen candidates stay in memory and are discarded; only the chosen entry is stored, with `lrclibId`, `fetchedAt` and "found by search".
+4. Ambiguous: ids only; no candidate text in responses, logs or errors; fixtures use invented lyrics.
+5. Do not read the YouTube duration.
 
 ## Test map
 | AC | Test | Status |
 |----|------|--------|
+| AC1, AC3-AC9 | `tests/integration/songs-search.test.ts` | pass |
+| AC1-AC4 | `tests/unit/lyrics-match.test.ts` | pass |
+| AC6 | `tests/unit/songs-api-input.test.ts` (S-034 AC5 row changed: without an id, title and artist are named too) | pass |
 
 ## Owner decisions (Gate 1, 2026-12-19)
 - Approved. `title` and `artist` are both required when no `lrclibId` is sent; never derived from the YouTube title.
 - An ambiguous match answers with the candidate LRCLIB ids only (no lyrics).
 - Ships after S-037.
+
+## Owner decisions (2026-12-28)
+- The owner asked for every pending story to be finished in one run. Gate 1 and Gate 2 are recorded under that blanket approval; no individual review of this story or plan took place. Gate 3 (merge) stays with the owner.
 
 ## Handoffs
 ### product-owner — 2026-12-19

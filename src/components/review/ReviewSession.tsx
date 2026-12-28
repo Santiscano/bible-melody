@@ -166,7 +166,7 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
       <audio
         ref={audioRef}
         src={snapshot.audioUrl}
-        preload="auto"
+        preload="metadata"
         onTimeUpdate={stopAtEnd}
         onError={() => setAudioFailed(true)}
       />

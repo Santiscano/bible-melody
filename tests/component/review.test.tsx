@@ -60,6 +60,16 @@ describe("S-009 review session", () => {
     expect(sees(1)).toEqual({ en: true, es: true });
     expect(button(/Bien/)).toBeTruthy();
   });
+  it("S-025 AC1 AC2 does not preload the chapter, and cards of one chapter share the element", async () => {
+    start([card(1, 1), card(2, 1)]);
+    const audio = media.audio();
+    expect(audio.preload).toBe("metadata");
+    settle();
+    await userEvent.click(button(/Bien/));
+    await waitFor(() => expect(sees(2).en).toBe(true));
+    expect(media.audio()).toBe(audio);
+    expect(media.nowMs()).toBe(3500);
+  });
   it("stops the clip at its end", () => {
     start([card(1, 1)]);
     media.at(3001);

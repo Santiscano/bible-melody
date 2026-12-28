@@ -35,6 +35,15 @@ export async function findDueCards(userId: string, now: Date): Promise<StoredCar
     .toArray();
 }
 
+/** Up to `limit` active cards, the most due first. */
+export async function findActiveCards(userId: string, limit: number): Promise<StoredCard[]> {
+  return (await cards())
+    .find({ userId, suspended: false })
+    .sort({ "srs.dueAt": 1 })
+    .limit(limit)
+    .toArray();
+}
+
 export async function findNextDueAt(userId: string): Promise<Date | null> {
   const next = await (
     await cards()

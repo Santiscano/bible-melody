@@ -3,6 +3,7 @@ import {
   GradeCardInput,
   MineLyricInput,
   MineVerseInput,
+  type DrillCard,
   type GradeResult,
   type LearningConfig,
   type MineResult,
@@ -14,6 +15,7 @@ import { lyricUnits, unitOfLine } from "@/lib/lyric-units";
 import { lyricSnapshot, lyricSourceRef, verseSnapshot } from "../domain/snapshot";
 import {
   countReviewsSince,
+  findActiveCards,
   findCard,
   findDueCards,
   findNextDueAt,
@@ -90,6 +92,19 @@ export async function getReviewSession(now: Date): Promise<{
   };
 }
 
+const DRILL_SIZE = 50;
+
+/** Cards for listening without grading, the most due first. Reads only: no schedule changes. */
+export async function getDrillCards(): Promise<DrillCard[]> {
+  const found = await findActiveCards(OWNER_ID, DRILL_SIZE);
+  const offsets = await offsetsOf(found);
+  return found.map((card) => ({
+    id: card._id.toHexString(),
+    stage: card.srs.stage,
+    ...playable(card, offsets),
+  }));
+}
+
 export async function gradeCard(input: unknown, now: Date): Promise<GradeResult> {
   const parsed = GradeCardInput.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_input" };
@@ -117,20 +132,23 @@ function minutesUntil(date: Date | null, now: Date): number | null {
 const offsetsOf = (cards: StoredCard[]) =>
   findSongOffsets([...new Set(cards.flatMap((c) => c.snapshot.video?.videoId ?? []))]);
 
+const playable = ({ snapshot }: StoredCard, offsets: Map<string, number>) => ({
+  snapshot,
+  ...(snapshot.video && { offsetMs: offsets.get(snapshot.video.videoId) ?? 0 }),
+});
+
 function toReviewCard(
   card: StoredCard,
   now: Date,
   cfg: LearningConfig,
   offsets: Map<string, number>,
 ): ReviewCard {
-  const { video } = card.snapshot;
   return {
     id: card._id.toHexString(),
     verseRef: card.sourceRef.verseRef,
     reps: card.srs.fsrs.reps,
     stage: card.srs.stage,
-    snapshot: card.snapshot,
-    ...(video && { offsetMs: offsets.get(video.videoId) ?? 0 }),
+    ...playable(card, offsets),
     preview: previewMinutes(card.srs, now, cfg),
   };
 }

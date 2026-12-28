@@ -4,7 +4,13 @@ import { getDb } from "@/server/db/client";
 import { ensureIndexes } from "@/server/db/indexes";
 import { publishChapter } from "@/server/repositories/chapters";
 import { publishSong } from "@/server/repositories/songs";
-import { getReviewSession, gradeCard, mineLyric, mineVerse } from "@/server/services/learning";
+import {
+  getDrillCards,
+  getReviewSession,
+  gradeCard,
+  mineLyric,
+  mineVerse,
+} from "@/server/services/learning";
 import { getSongView, saveSongOffset } from "@/server/services/songs";
 import type { Song } from "@/schemas/content";
 import { chapter, song as base, version } from "../helpers/fixtures";
@@ -85,6 +91,24 @@ describe("S-013 lyric cards", () => {
       now,
     );
     expect(result).toMatchObject({ ok: true, repeat: { offsetMs: 500, reps: 1 } });
+  });
+  it("S-010 AC1 AC3 the drill lists every active card, due first, and writes nothing", async () => {
+    await mine(0);
+    await mine(1);
+    const [first] = (await getReviewSession(now)).cards;
+    await gradeCard(
+      { cardId: first.id, expectedReps: 0, rating: 4, hintUsed: false, elapsedMs: 10 },
+      now,
+    );
+    const before = await (await cards()).find().toArray();
+    const drill = await getDrillCards();
+    expect(drill.map((c) => c.snapshot.textEn)).toEqual([
+      "Oh my\nriver home",
+      "Light is on the hill",
+    ]);
+    expect(drill[0]).toMatchObject({ stage: 1, offsetMs: 0 });
+    expect(await (await cards()).find().toArray()).toEqual(before);
+    expect(await (await getDb()).collection("review_logs").countDocuments()).toBe(1);
   });
   it("AC5 publishing a correction updates the card and keeps its schedule", async () => {
     await mine(0);

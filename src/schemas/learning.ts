@@ -120,6 +120,9 @@ export type ReviewCard = {
   preview: Record<Rating, number>;
 };
 
+/** A card in the listening drill: nothing to grade (S-010). */
+export type DrillCard = Omit<ReviewCard, "preview" | "reps" | "verseRef">;
+
 export type MineResult =
   | { ok: true; created: boolean }
   | {

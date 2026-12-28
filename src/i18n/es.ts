@@ -11,6 +11,7 @@ export const es = {
     close: "Cerrar menú",
     home: "Inicio",
     review: "Repasar",
+    listen: "Escuchar sin calificar",
     bible: "Biblia",
     noBooks: "Todavía no hay libros.",
     booksFailed: "No se pudieron cargar los libros. Recarga la página.",
@@ -105,6 +106,19 @@ export const es = {
     empty:
       "Abre un capítulo o una canción, escúchalo y agrega los versículos o líneas que quieras aprender.",
     goRead: "Ir a la Biblia",
+  },
+  drill: {
+    title: "Escuchar sin calificar",
+    intro: "Tus frases suenan una tras otra. Repítelas en voz alta en cada pausa.",
+    position: (n: number, total: number) => `${n} de ${total}`,
+    earOnly: "Escucha la frase.",
+    start: "Empezar",
+    stop: "Detener",
+    again: "Escuchar otra vez",
+    previous: "Frase anterior",
+    next: "Frase siguiente",
+    done: "Escuchaste todas las frases.",
+    shortcuts: "Teclado: espacio empieza o detiene, flechas cambian de frase.",
   },
   songsAdd: {
     title: "Agregar canción",

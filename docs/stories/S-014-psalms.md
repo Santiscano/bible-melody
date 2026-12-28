@@ -57,7 +57,7 @@ Conditions: keep the attributions and do not name a narrator; store provenance; 
 
 **Words heard differently (325 entries).** Read in full: compound words heard as two (choirmaster, firstborn), British spelling, names, and words that sound alike (sun/son). No sign of another version of the text.
 
-**Cuts without a pause (44).** The narrator goes from one verse to the next without stopping. At about 14 the sound is low at the cut or within 300 ms of it (-46 dB or less). In the others a clip may keep a bit of the word next to it. They were measured, not listened to:
+**Cuts without a pause (44).** The narrator goes from one verse to the next without stopping. At 15 the sound is low at the cut or within 300 ms of it (-46 dB or less). In the others a clip may keep a bit of the word next to it. They were measured, not listened to:
 3:3, 3:5, 4:3, 7:6, 21:3, 32:6, 32:8, 39:12, 46:8, 49:16, 50:14, 52:4, 54:4, 55:3, 60:5, 62:5, 62:9, 66:5, 66:8, 67:2, 68:8, 68:33, 73:17, 75:4, 76:4, 80:2, 82:3, 83:9, 84:5, 84:9, 85:3, 87:7, 96:13, 98:9, 102:10, 114:6, 124:2-5, 140:4, 140:6, 140:9, 143:7.
 
 ## Test map

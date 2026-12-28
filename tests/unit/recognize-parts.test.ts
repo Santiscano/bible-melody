@@ -7,6 +7,57 @@ const pcm = Float32Array.from({ length: 16 * RATE }, (_, i) =>
   Math.floor(i / RATE) % 2 === 0 ? Math.sin(i) * 0.5 : 0,
 );
 
+describe("S-014 AC-2 recognizer hears again a stretch it left out", () => {
+  const title = { text: " Title.", timestamp: [0.2, 0.8] as [number, number] };
+  const three = [2.2, 2.5, 2.8].map((s, i) => ({
+    text: ` w${i}`,
+    timestamp: [s, s + 0.2] as [number, number],
+  }));
+
+  it("fills the speech after the title, cutting in the pause after it", async () => {
+    const lengths: number[] = [];
+    const ask: AskChunk = async (chunk) => {
+      lengths.push(chunk.length / RATE);
+      return lengths.length === 1
+        ? [title, { text: " End", timestamp: [14.2, 14.8] }]
+        : [...three, { text: " mid", timestamp: [8.2, 8.6] }];
+    };
+    const words = await recognizeParts(pcm, [[0, 16 * RATE]], ask);
+    expect(words.map((w) => w.text)).toEqual([" Title.", " w0", " w1", " w2", " mid", " End"]);
+    // Cut in the first silence (1 to 2 s), up to the next word heard.
+    const cut = words[1].startMs - 2200;
+    expect(cut).toBeGreaterThanOrEqual(1000);
+    expect(cut).toBeLessThan(2000);
+    expect(cut + lengths[1] * 1000).toBeLessThanOrEqual(14_200);
+  });
+  it("leaves a long silence alone", async () => {
+    const quiet = pcm.map((x, i) => (i < 2 * RATE ? x : 0));
+    let asked = 0;
+    const ask: AskChunk = async () => {
+      asked += 1;
+      return [title];
+    };
+    await recognizeParts(quiet, [[0, 16 * RATE]], ask);
+    expect(asked).toBe(1);
+  });
+  it("ignores a closing quote with a wrong time", async () => {
+    let asked = 0;
+    const ask: AskChunk = async () => {
+      asked += 1;
+      return [
+        ...[0, 4, 8, 12].map((s) => ({ text: " w", timestamp: [s, s + 1] as [number, number] })),
+        { text: '."', timestamp: [15.9, 15.9] },
+      ];
+    };
+    expect(await recognizeParts(pcm, [[0, 16 * RATE]], ask)).toHaveLength(5);
+    expect(asked).toBe(1);
+  });
+  it("keeps the first answer when the second one brings almost nothing", async () => {
+    const ask: AskChunk = async () => [title];
+    expect(await recognizeParts(pcm, [[0, 16 * RATE]], ask)).toHaveLength(1);
+  });
+});
+
 describe("S-027 recognizer retries impossible output", () => {
   it("AC3 keeps a part whose word times fit inside it", async () => {
     const ask: AskChunk = async () => [{ text: " Hi", timestamp: [1, 1.4] }];

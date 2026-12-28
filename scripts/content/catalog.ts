@@ -107,7 +107,8 @@ export function chapterSource(ref: string): ChapterSource | null {
   const [bookCode, bookName, bookTitleEs] = BOOKS[index];
   const chapter = Number(match[2]);
   const number = String(index + 1).padStart(2, "0");
-  const short = bookCode[0] + bookCode.slice(1).toLowerCase();
+  // "Rom", and "1Co" for the books with a number.
+  const short = bookCode.toLowerCase().replace(/[a-z]/, (letter) => letter.toUpperCase());
   return {
     bookName,
     bookCode,

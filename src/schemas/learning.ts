@@ -27,7 +27,11 @@ export const Srs = z.object({
 
 export const CardDoc = z.object({
   userId: z.string(),
-  kind: z.literal("verse"),
+  kind: z.enum(["verse", "lyric"]),
+  /**
+   * Where the card comes from; unique per user. A lyric card uses `YT:<video id>` and
+   * `<video id>.<first line idx>`, so one unique index covers both kinds (ADR-0015).
+   */
   sourceRef: z.object({ chapterId: z.string(), verseRef: z.string() }),
   snapshot: z.object({
     title: z.string(),
@@ -36,7 +40,15 @@ export const CardDoc = z.object({
     phrasePairs: z.array(PhrasePair),
     startMs: z.number().int(),
     endMs: z.number().int(),
-    audioUrl: z.string(),
+    /** Verse cards. */
+    audioUrl: z.string().optional(),
+    /** Lyric cards: the video to play and what its attribution needs. Times are lyric times. */
+    video: z
+      .object({ videoId: z.string(), title: z.string(), channelTitle: z.string() })
+      .optional(),
+    lyrics: z
+      .object({ source: z.literal("lrclib"), lrclibId: z.number().int(), fetchedAt: z.date() })
+      .optional(),
   }),
   srs: Srs,
   createdAt: z.date(),
@@ -70,6 +82,11 @@ export const MineVerseInput = z.object({
   verseRef: z.string().regex(/^[A-Z0-9]{3}\.\d+\.\d+$/),
 });
 
+export const MineLyricInput = z.object({
+  songId: z.string().regex(/^[\w-]{11}$/),
+  lineIdx: z.number().int().nonnegative(),
+});
+
 export const GradeCardInput = z.object({
   cardId: z.string().regex(/^[a-f0-9]{24}$/),
   /** Reviews the client had seen. Rejects a second grade sent from a stale screen. */
@@ -87,6 +104,7 @@ export type CardDoc = z.infer<typeof CardDoc>;
 export type ReviewLogDoc = z.infer<typeof ReviewLogDoc>;
 export type LearningConfig = z.infer<typeof LearningConfig>;
 export type MineVerseInput = z.infer<typeof MineVerseInput>;
+export type MineLyricInput = z.infer<typeof MineLyricInput>;
 export type GradeCardInput = z.infer<typeof GradeCardInput>;
 
 /** What the review screen receives. Plain data, safe to pass to the client. */
@@ -96,13 +114,19 @@ export type ReviewCard = {
   reps: number;
   stage: Stage;
   snapshot: CardDoc["snapshot"];
+  /** Lyric cards: the song's current offset, added to the video time (it can change after mining). */
+  offsetMs?: number;
   /** Next interval in minutes for each rating, shown on the grade buttons. */
   preview: Record<Rating, number>;
 };
 
 export type MineResult =
   | { ok: true; created: boolean }
-  | { ok: false; code: "invalid_input" | "verse_not_found" | "unauthenticated" | "server_error" };
+  | {
+      ok: false;
+      code:
+        "invalid_input" | "verse_not_found" | "line_not_found" | "unauthenticated" | "server_error";
+    };
 
 export type GradeResult =
   /** `repeat` is set when the card is due again within the same session. */

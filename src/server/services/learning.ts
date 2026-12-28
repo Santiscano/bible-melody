@@ -1,6 +1,7 @@
 import "server-only";
 import {
   GradeCardInput,
+  MineLyricInput,
   MineVerseInput,
   type GradeResult,
   type LearningConfig,
@@ -9,7 +10,8 @@ import {
 } from "@/schemas/learning";
 import { buildQueue, startOfDay } from "../domain/queue";
 import { newSrs, previewMinutes, reviewCard } from "../domain/scheduler";
-import { verseSnapshot } from "../domain/snapshot";
+import { lyricUnits, unitOfLine } from "@/lib/lyric-units";
+import { lyricSnapshot, lyricSourceRef, verseSnapshot } from "../domain/snapshot";
 import {
   countReviewsSince,
   findCard,
@@ -22,6 +24,7 @@ import {
 } from "../repositories/cards";
 import { findChapter } from "../repositories/chapters";
 import { getLearningConfig } from "../repositories/config";
+import { findFullSong, findSongOffsets } from "../repositories/songs";
 import { OWNER_ID } from "./user";
 
 /** A card due again within this time comes back in the same session. */
@@ -47,6 +50,26 @@ export async function mineVerse(input: unknown, now: Date): Promise<MineResult> 
   return { ok: true, created };
 }
 
+/** Adds the line to the deck, joined and deduplicated as `lyricUnits` says (S-013). */
+export async function mineLyric(input: unknown, now: Date): Promise<MineResult> {
+  const parsed = MineLyricInput.safeParse(input);
+  if (!parsed.success) return { ok: false, code: "invalid_input" };
+  const song = await findFullSong(parsed.data.songId);
+  const unit = song && unitOfLine(lyricUnits(song.lines), parsed.data.lineIdx);
+  if (!song || !unit) return { ok: false, code: "line_not_found" };
+
+  const created = await insertCardOnce({
+    userId: OWNER_ID,
+    kind: "lyric",
+    sourceRef: lyricSourceRef(song._id, unit.key),
+    snapshot: lyricSnapshot(song, unit),
+    srs: newSrs(now),
+    createdAt: now,
+    suspended: false,
+  });
+  return { ok: true, created };
+}
+
 export async function getReviewSession(now: Date): Promise<{
   cards: ReviewCard[];
   hasCards: boolean;
@@ -58,8 +81,10 @@ export async function getReviewSession(now: Date): Promise<{
     countReviewsSince(OWNER_ID, startOfDay(now)),
     findNextDueAt(OWNER_ID),
   ]);
+  const queue = buildQueue(due, cfg, today);
+  const offsets = await offsetsOf(queue);
   return {
-    cards: buildQueue(due, cfg, today).map((c) => toReviewCard(c, now, cfg)),
+    cards: queue.map((c) => toReviewCard(c, now, cfg, offsets)),
     hasCards: nextDueAt !== null,
     nextReviewMinutes: minutesUntil(nextDueAt, now),
   };
@@ -80,7 +105,7 @@ export async function gradeCard(input: unknown, now: Date): Promise<GradeResult>
   const soon = srs.dueAt.getTime() - now.getTime() <= SAME_SESSION_MS;
   return {
     ok: true,
-    repeat: soon ? toReviewCard({ ...card, srs }, srs.dueAt, cfg) : null,
+    repeat: soon ? toReviewCard({ ...card, srs }, srs.dueAt, cfg, await offsetsOf([card])) : null,
     nextReviewMinutes: minutesUntil(await findNextDueAt(OWNER_ID), now),
   };
 }
@@ -89,13 +114,23 @@ function minutesUntil(date: Date | null, now: Date): number | null {
   return date && date > now ? Math.ceil((date.getTime() - now.getTime()) / 60_000) : null;
 }
 
-function toReviewCard(card: StoredCard, now: Date, cfg: LearningConfig): ReviewCard {
+const offsetsOf = (cards: StoredCard[]) =>
+  findSongOffsets([...new Set(cards.flatMap((c) => c.snapshot.video?.videoId ?? []))]);
+
+function toReviewCard(
+  card: StoredCard,
+  now: Date,
+  cfg: LearningConfig,
+  offsets: Map<string, number>,
+): ReviewCard {
+  const { video } = card.snapshot;
   return {
     id: card._id.toHexString(),
     verseRef: card.sourceRef.verseRef,
     reps: card.srs.fsrs.reps,
     stage: card.srs.stage,
     snapshot: card.snapshot,
+    ...(video && { offsetMs: offsets.get(video.videoId) ?? 0 }),
     preview: previewMinutes(card.srs, now, cfg),
   };
 }

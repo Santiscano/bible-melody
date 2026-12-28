@@ -19,7 +19,9 @@ const view: SongView = {
     endMs,
     textEn,
     textEs,
+    unit: idx === 2 ? 0 : idx, // line 3 repeats line 1
   })),
+  minedUnits: [1],
 };
 
 type Options = {
@@ -40,6 +42,7 @@ const player = {
   destroy: vi.fn(),
 };
 const saveOffset = vi.fn(async () => ({ ok: true as const }));
+const mineLyric = vi.fn(async () => ({ ok: true as const, created: true }));
 
 let autoReady = true;
 beforeEach(() => {
@@ -59,7 +62,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const open = async (offsetMs = 0) => {
-  render(<SongPlayer song={{ ...view, offsetMs }} saveOffset={saveOffset} />);
+  render(<SongPlayer song={{ ...view, offsetMs }} saveOffset={saveOffset} mineLyric={mineLyric} />);
   await act(() => new Promise((r) => setTimeout(r, 0)));
 };
 
@@ -81,6 +84,17 @@ describe("S-011 song page", () => {
     expect(
       screen.getByText("Traducción de estudio generada automáticamente (no oficial)."),
     ).toBeTruthy();
+  });
+
+  it("S-013 AC1 AC3 adds a line once and marks every repeat; mined lines start as added", async () => {
+    await open();
+    expect(screen.getByRole("button", { name: "La línea 2 está en tu mazo" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Agregar al mazo la línea 1" }));
+    expect(mineLyric).toHaveBeenCalledWith({ songId: view.id, lineIdx: 0 });
+    expect(screen.getByRole("button", { name: "La línea 3 está en tu mazo" })).toBeTruthy();
+    expect(screen.getByText("Línea 1 agregada a tu mazo.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "La línea 3 está en tu mazo" }));
+    expect(mineLyric).toHaveBeenCalledTimes(1);
   });
 
   it("AC2 loads the video without autoplay and with the page origin", async () => {

@@ -79,6 +79,14 @@ const MANIFEST: Record<string, Recipe> = {
         params({ id: VIDEO }),
       ),
   },
+  "src/app/(app)/songs/[id]/actions.ts#mineLyricAction": {
+    kind: "session-action",
+    call: async () =>
+      (await import("@/app/(app)/songs/[id]/actions")).mineLyricAction({
+        songId: VIDEO,
+        lineIdx: 0,
+      }),
+  },
   "src/app/(app)/review/actions.ts#gradeCardAction": {
     kind: "session-action",
     call: async () =>

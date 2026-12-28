@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DEFAULT_SPEED, SpeedPicker, type Speed } from "@/components/player/SpeedPicker";
 import { es } from "@/i18n/es";
-import { controlOwnsKey, playAudio } from "@/lib/media";
+import { ClipPlayer, type ClipHandle } from "@/components/player/ClipPlayer";
+import { controlOwnsKey } from "@/lib/media";
 import { formatInterval } from "@/lib/sync";
 import type { GradeCardInput, GradeResult, Rating, ReviewCard } from "@/schemas/learning";
 
@@ -25,49 +26,22 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
   const [nextMinutes, setNextMinutes] = useState(nextReviewMinutes);
   const [message, setMessage] = useState("");
-  const [audioFailed, setAudioFailed] = useState(false);
+  const [problem, setProblem] = useState("");
   const busy = useRef(false);
   const shownAt = useRef(0);
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const clip = useRef<ClipHandle>(null);
   const articleRef = useRef<HTMLElement>(null);
   const closingRef = useRef<HTMLHeadingElement>(null);
   const changedAt = useRef(0);
   const card = queue[0] as ReviewCard | undefined;
 
-  const listen = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio || !card) return;
-    audio.currentTime = card.snapshot.startMs / 1000;
-    playAudio(audio, () => setAudioFailed(true)); // if autoplay is blocked, "Escuchar" remains
-  }, [card]);
-
-  const stopAtEnd = useCallback(() => {
-    const audio = audioRef.current;
-    if (audio && card && !audio.paused && audio.currentTime * 1000 >= card.snapshot.endMs)
-      audio.pause();
-  }, [card]);
+  // If autoplay is blocked, "Escuchar" remains.
+  const listen = useCallback(() => clip.current?.listen(), []);
 
   useEffect(() => {
     shownAt.current = Date.now();
-    listen();
-    const audio = audioRef.current;
-    // timeupdate fires about 4 times per second; frames stop the clip before the next verse.
-    let frame = requestAnimationFrame(function loop() {
-      stopAtEnd();
-      frame = requestAnimationFrame(loop);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      audio?.pause();
-    };
-  }, [listen, stopAtEnd]);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.defaultPlaybackRate = speed;
-    audio.playbackRate = speed;
-  }, [speed]);
+    if (card) listen();
+  }, [card, listen]);
 
   // Keeps keyboard and screen reader users on the card when it changes or is revealed.
   useLayoutEffect(() => {
@@ -99,6 +73,7 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
       const repeat = result.ok ? result.repeat : null;
       if (result.ok) setNextMinutes(result.nextReviewMinutes);
       setSupport("none");
+      setProblem("");
       setQueue((cards) => {
         const rest = cards.filter((c) => c.id !== card.id);
         return repeat ? [...rest, repeat] : rest;
@@ -163,13 +138,6 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-8 sm:px-6">
-      <audio
-        ref={audioRef}
-        src={snapshot.audioUrl}
-        preload="metadata"
-        onTimeUpdate={stopAtEnd}
-        onError={() => setAudioFailed(true)}
-      />
       <header className="flex items-baseline justify-between gap-4">
         <h1 className="text-lg font-semibold">{es.review.title}</h1>
         <p className="tabular-nums text-olive">{es.review.remaining(queue.length)}</p>
@@ -177,11 +145,12 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
       <p role="status" className="mt-2 font-semibold empty:hidden">
         {message}
       </p>
-      {audioFailed && (
+      {problem && (
         <p role="alert" className="mt-2 font-semibold">
-          {es.player.audioError}
+          {problem}
         </p>
       )}
+      <ClipPlayer ref={clip} card={card} speed={speed} onProblem={setProblem} />
 
       <article
         ref={articleRef}
@@ -192,7 +161,7 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
         {showEn ? (
           <p
             lang="en"
-            className="mt-3 font-reading text-[1.625rem] leading-[1.5] sm:text-3xl sm:leading-[1.45]"
+            className="mt-3 whitespace-pre-line font-reading text-[1.625rem] leading-[1.5] sm:text-3xl sm:leading-[1.45]"
           >
             {snapshot.textEn}
           </p>
@@ -200,9 +169,12 @@ export function ReviewSession({ cards, hasCards, nextReviewMinutes, gradeCard }:
           <p className="mt-3 text-xl">{es.review.listenOnly}</p>
         )}
         {showEs && (
-          <p lang="es" className="mt-5 text-lg leading-relaxed text-olive">
+          <p lang="es" className="mt-5 whitespace-pre-line text-lg leading-relaxed text-olive">
             {snapshot.textEs}
           </p>
+        )}
+        {showEs && snapshot.video && (
+          <p className="mt-3 text-sm text-olive">{es.songs.translationNote}</p>
         )}
         <p className="mt-8 text-sm text-olive">{es.review.stage[stage]}</p>
       </article>

@@ -64,6 +64,9 @@ export const es = {
     previous: "Línea anterior",
     next: "Línea siguiente",
     listenTo: (n: number) => `Escuchar línea ${n}`,
+    addLine: (n: number) => `Agregar al mazo la línea ${n}`,
+    addedLine: (n: number) => `La línea ${n} está en tu mazo`,
+    nowAdded: (n: number) => `Línea ${n} agregada a tu mazo.`,
     offset: "Ajustar letra",
     earlier: "Adelantar la letra",
     later: "Retrasar la letra",
@@ -99,7 +102,8 @@ export const es = {
     done: "¡Terminaste por hoy!",
     nextReview: (when: string) => `Próximo repaso: en ${when}.`,
     emptyTitle: "Tu mazo está vacío",
-    empty: "Abre un capítulo, escúchalo y agrega los versículos que quieras aprender.",
+    empty:
+      "Abre un capítulo o una canción, escúchalo y agrega los versículos o líneas que quieras aprender.",
     goRead: "Ir a la Biblia",
   },
   songsAdd: {
@@ -165,6 +169,7 @@ export const es = {
     body: "Revisa que la base de datos esté encendida (pnpm db:local) y vuelve a intentarlo.",
     retry: "Reintentar",
     notFound: "Esa página no existe o todavía no está publicada.",
+    line_not_found: "Esa línea ya no existe. Recarga la página.",
     verse_not_found: "Ese versículo ya no existe. Recarga la página.",
     invalid_input: "No se pudo guardar. Recarga la página e inténtalo de nuevo.",
     stale_card: "Esa tarjeta ya estaba calificada en otra ventana. Seguimos con la siguiente.",

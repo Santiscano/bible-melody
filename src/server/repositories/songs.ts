@@ -1,6 +1,8 @@
 import "server-only";
 import { Song, type LyricLine } from "@/schemas/content";
-import { songs } from "../db/collections";
+import { lyricUnits } from "@/lib/lyric-units";
+import { cards, songs } from "../db/collections";
+import { lyricSnapshot, lyricSourceRef } from "../domain/snapshot";
 
 export async function listSongs(): Promise<Pick<Song, "_id" | "title" | "artist">[]> {
   return (await songs())
@@ -40,6 +42,40 @@ export async function findSong(id: string): Promise<SongPage | null> {
   );
 }
 
+/** The whole song, phrase pairs and provenance included. */
+export async function findFullSong(id: string): Promise<Song | null> {
+  return (await songs()).findOne({ _id: id });
+}
+
+/** Current offset of each song that exists. */
+export async function findSongOffsets(ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const found = await (
+    await songs()
+  )
+    .find({ _id: { $in: ids } }, { projection: { offsetMs: 1 } })
+    .toArray();
+  return new Map(found.map((s) => [s._id, s.offsetMs]));
+}
+
+/** Brings corrected text and times of a song to the cards mined from it. */
+export async function refreshLyricCards(song: Song): Promise<void> {
+  const units = lyricUnits(song.lines).filter((u) => u.key === u.lines[0]);
+  await (
+    await cards()
+  ).bulkWrite(
+    units.map((unit) => {
+      const ref = lyricSourceRef(song._id, unit.key);
+      return {
+        updateMany: {
+          filter: { "sourceRef.chapterId": ref.chapterId, "sourceRef.verseRef": ref.verseRef },
+          update: { $set: { snapshot: lyricSnapshot(song, unit) } },
+        },
+      };
+    }),
+  );
+}
+
 /**
  * Used by the content scripts and the automatic translation. Keeps the learner's offset when the
  * song is published again. With `insertOnly` an existing song is never touched (nothing is
@@ -57,6 +93,7 @@ export async function publishSong(
       { $set: fields, $setOnInsert: { offsetMs } },
       { upsert: true },
     );
+    await refreshLyricCards({ _id, offsetMs, ...fields });
     return { written: true };
   }
   try {

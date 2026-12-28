@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { SongPlayer } from "@/components/songs/SongPlayer";
 import { requirePageUser } from "@/server/auth/session";
 import { getSongView } from "@/server/services/songs";
-import { saveSongOffsetAction } from "./actions";
+import { mineLyricAction, saveSongOffsetAction } from "./actions";
 
 export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
   await connection();
@@ -11,5 +11,12 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
   const { id } = await params;
   const song = await getSongView(id);
   if (!song) notFound();
-  return <SongPlayer key={song.id} song={song} saveOffset={saveSongOffsetAction} />;
+  return (
+    <SongPlayer
+      key={song.id}
+      song={song}
+      saveOffset={saveSongOffsetAction}
+      mineLyric={mineLyricAction}
+    />
+  );
 }

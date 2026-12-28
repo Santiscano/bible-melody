@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { lyricUnits, unitOfLine } from "@/lib/lyric-units";
 import { groupSongsByArtist } from "@/lib/song-menu";
 import {
   type ArtistSongs,
@@ -8,7 +9,10 @@ import {
   type SongLink,
   type SongView,
 } from "@/schemas/content";
+import { lyricSourceRef } from "../../domain/snapshot";
+import { findMinedRefs } from "../../repositories/cards";
 import { findSong, listSongs, setSongOffset } from "../../repositories/songs";
+import { OWNER_ID } from "../user";
 
 /** Cached per request: the menu and the home page both need it. */
 export const listSongLinks = cache(async (): Promise<SongLink[]> =>
@@ -23,6 +27,8 @@ export const listSongMenu = cache(async (): Promise<ArtistSongs[]> =>
 export async function getSongView(id: string): Promise<SongView | null> {
   const song = await findSong(id);
   if (!song) return null;
+  const units = lyricUnits(song.lines);
+  const mined = new Set(await findMinedRefs(OWNER_ID, lyricSourceRef(id, 0).chapterId));
   return {
     id: song._id,
     videoId: song.youtubeVideoId,
@@ -37,7 +43,11 @@ export async function getSongView(id: string): Promise<SongView | null> {
       endMs,
       textEn,
       textEs,
+      unit: unitOfLine(units, idx)?.key ?? idx,
     })),
+    minedUnits: [...new Set(units.map((u) => u.key))].filter((key) =>
+      mined.has(lyricSourceRef(id, key).verseRef),
+    ),
   };
 }
 

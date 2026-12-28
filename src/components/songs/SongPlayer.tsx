@@ -6,10 +6,12 @@ import { controlOwnsKey } from "@/lib/media";
 import { currentVerseIndex } from "@/lib/sync";
 import { embedProblem, loadYouTubeApi, type YouTubePlayer } from "@/lib/youtube";
 import type { SaveOffsetInput, SaveOffsetResult, SongView } from "@/schemas/content";
+import type { MineLyricInput, MineResult } from "@/schemas/learning";
 
 type Props = {
   song: SongView;
   saveOffset: (input: SaveOffsetInput) => Promise<SaveOffsetResult>;
+  mineLyric: (input: MineLyricInput) => Promise<MineResult>;
 };
 
 const STEP_MS = 250;
@@ -20,7 +22,7 @@ const MAX_OFFSET_MS = 10_000;
 const formatOffset = (ms: number) =>
   `${ms > 0 ? "+" : ms < 0 ? "−" : ""}${(Math.abs(ms) / 1000).toFixed(2).replace(".", ",")} s`;
 
-export function SongPlayer({ song, saveOffset }: Props) {
+export function SongPlayer({ song, saveOffset, mineLyric }: Props) {
   const { lines } = song;
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YouTubePlayer | null>(null);
@@ -37,6 +39,9 @@ export function SongPlayer({ song, saveOffset }: Props) {
   const [showEs, setShowEs] = useState(true);
   const [problem, setProblem] = useState("");
   const [message, setMessage] = useState("");
+  /** Units in the deck: a chorus line shows as added everywhere it repeats. */
+  const [mined, setMined] = useState<ReadonlySet<number>>(() => new Set(song.minedUnits));
+  const [saving, setSaving] = useState<number | null>(null);
   /** The player answers only after onReady, and never once YouTube reports a problem. */
   const usable = ready && !problem;
 
@@ -121,6 +126,19 @@ export function SongPlayer({ song, saveOffset }: Props) {
     if (playing) player.current?.pauseVideo();
     else player.current?.playVideo();
   }, [playing]);
+
+  const mine = async (target: number) => {
+    const line = lines[target];
+    if (!line || saving !== null || mined.has(line.unit)) return;
+    setSaving(line.unit);
+    setMessage("");
+    const result = await mineLyric({ songId: song.id, lineIdx: line.idx }).catch(
+      (): MineResult => ({ ok: false, code: "server_error" }),
+    );
+    setSaving(null);
+    if (result.ok) setMined((keys) => new Set(keys).add(line.unit));
+    setMessage(result.ok ? es.songs.nowAdded(target + 1) : es.errors[result.code]);
+  };
 
   const shift = async (delta: number) => {
     const next = Math.min(MAX_OFFSET_MS, Math.max(-MAX_OFFSET_MS, offsetRef.current + delta));
@@ -299,6 +317,18 @@ export function SongPlayer({ song, saveOffset }: Props) {
                 )}
                 {showEs && <p className="mt-1 leading-snug text-olive">{line.textEs}</p>}
                 {!showEn && !showEs && <p className="text-olive">{es.player.hiddenText}</p>}
+                {/* The same button in both states, so keyboard focus is not lost after adding. */}
+                <button
+                  type="button"
+                  aria-label={
+                    mined.has(line.unit) ? es.songs.addedLine(i + 1) : es.songs.addLine(i + 1)
+                  }
+                  aria-disabled={mined.has(line.unit) || saving === line.unit}
+                  onClick={() => void mine(i)}
+                  className="min-h-11 text-sm underline decoration-ink/30 underline-offset-4 hover:decoration-ink aria-disabled:cursor-default aria-disabled:font-semibold aria-disabled:text-olive aria-disabled:no-underline"
+                >
+                  {mined.has(line.unit) ? es.player.added : es.player.add}
+                </button>
               </div>
             </li>
           ))}

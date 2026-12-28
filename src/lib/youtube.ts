@@ -29,6 +29,7 @@ export type YouTubePlayer = {
   pauseVideo(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
+  setPlaybackRate?(rate: number): void;
   destroy(): void;
 };
 type PlayerOptions = {

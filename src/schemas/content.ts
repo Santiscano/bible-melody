@@ -134,7 +134,12 @@ export type SongView = {
   channelTitle: string;
   videoTitle: string;
   offsetMs: number;
-  lines: Pick<LyricLine, "idx" | "startMs" | "endMs" | "textEn" | "textEs">[];
+  lines: (Pick<LyricLine, "idx" | "startMs" | "endMs" | "textEn" | "textEs"> & {
+    /** Key of the card this line belongs to (S-013). */
+    unit: number;
+  })[];
+  /** Keys of the units already in the deck. */
+  minedUnits: number[];
 };
 export type SongLink = { title: string; artist: string; href: string };
 /** One sidebar entry. `name` null = the fallback group ("Otros artistas"), always last. */

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { es } from "@/i18n/es";
+import { groupByTestament } from "@/lib/library";
 import { requirePageUser } from "@/server/auth/session";
 import { listBooks } from "@/server/services/content";
 import { getReviewSession } from "@/server/services/learning";
@@ -33,19 +34,24 @@ export default async function HomePage() {
       <section className="mt-10">
         <h2 className="text-lg font-semibold">{es.nav.bible}</h2>
         {books.length === 0 && <p className="mt-3 text-olive">{es.home.noChapters}</p>}
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {books.map((book) => (
-            <li key={book.href}>
-              <Link
-                href={book.href}
-                className="flex min-h-24 flex-col justify-center rounded-2xl bg-mist px-6 hover:bg-lamp hover:text-night"
-              >
-                <span className="font-reading text-2xl">{book.title}</span>
-                <span>{es.book.chapters(book.chapters.length)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {groupByTestament(books).map((group) => (
+          <section key={group.testament} className="mt-5">
+            <h3 className="text-olive">{es.nav.testament[group.testament]}</h3>
+            <ul className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {group.books.map((book) => (
+                <li key={book.href}>
+                  <Link
+                    href={book.href}
+                    className="flex min-h-24 flex-col justify-center rounded-2xl bg-mist px-6 hover:bg-lamp hover:text-night"
+                  >
+                    <span className="font-reading text-2xl">{book.title}</span>
+                    <span>{es.book.chapters(book.chapters.length)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </section>
       <section className="mt-10">
         <h2 className="text-lg font-semibold">{es.nav.songs}</h2>

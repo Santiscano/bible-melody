@@ -5,7 +5,7 @@ import { Suspense, use, useEffect, useId, useRef, useState, type ReactNode } fro
 import { logoutAction } from "@/app/login/actions";
 import { Icon } from "@/components/player/icons";
 import { es } from "@/i18n/es";
-import type { Book } from "@/lib/library";
+import { groupByTestament, type Book } from "@/lib/library";
 import type { SessionUser } from "@/schemas/auth";
 import type { ArtistSongs } from "@/schemas/content";
 
@@ -65,46 +65,77 @@ function BookList({ books: loading, pathname }: { books: Props["books"]; pathnam
   if (!books?.length) return <p className={note}>{books ? es.nav.noBooks : es.nav.booksFailed}</p>;
   return (
     <ul>
-      {books.map((book) => {
-        const reading = book.chapters.some(({ href }) => href === pathname);
-        return (
-          <li key={book.href}>
-            <Link
-              href={book.href}
-              className={row}
-              aria-current={reading ? "true" : currentPage(pathname, book.href)}
-            >
-              {book.title}
-            </Link>
-            {reading && (
-              <ul className="grid grid-cols-4 gap-1 py-1">
-                {book.chapters.map(({ n, title, href }) => (
-                  <li key={href}>
-                    <Link
-                      href={href}
-                      aria-label={title}
-                      aria-current={currentPage(pathname, href)}
-                      className="flex min-h-11 items-center justify-center rounded-lg text-sm tabular-nums hover:bg-mist aria-[current=page]:bg-lamp aria-[current=page]:font-semibold aria-[current=page]:text-night"
-                    >
-                      {n}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        );
-      })}
+      {groupByTestament(books).map((group) => (
+        <Group
+          key={group.testament}
+          title={es.nav.testament[group.testament]}
+          pathname={pathname}
+          holdsCurrent={group.books.some(
+            (book) => isReading(book, pathname) || book.href === pathname,
+          )}
+          startsOpen
+        >
+          {group.books.map((book) => (
+            <BookItem key={book.href} book={book} pathname={pathname} />
+          ))}
+        </Group>
+      ))}
     </ul>
   );
 }
 
-function ArtistGroup({ group, pathname }: { group: ArtistSongs; pathname: string }) {
-  const holdsCurrent = group.songs.some(({ href }) => href === pathname);
-  const [open, setOpen] = useState(holdsCurrent);
+const isReading = (book: Book, pathname: string) =>
+  book.chapters.some(({ href }) => href === pathname);
+
+function BookItem({ book, pathname }: { book: Book; pathname: string }) {
+  const reading = isReading(book, pathname);
+  return (
+    <li>
+      <Link
+        href={book.href}
+        className={row}
+        aria-current={reading ? "true" : currentPage(pathname, book.href)}
+      >
+        {book.title}
+      </Link>
+      {reading && (
+        <ul className="grid grid-cols-4 gap-1 py-1">
+          {book.chapters.map(({ n, title, href }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-label={title}
+                aria-current={currentPage(pathname, href)}
+                className="flex min-h-11 items-center justify-center rounded-lg text-sm tabular-nums hover:bg-mist aria-[current=page]:bg-lamp aria-[current=page]:font-semibold aria-[current=page]:text-night"
+              >
+                {n}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+/** A group inside a submenu: a testament or an artist. */
+function Group({
+  title,
+  pathname,
+  holdsCurrent,
+  startsOpen = holdsCurrent,
+  children,
+}: {
+  title: string;
+  pathname: string;
+  holdsCurrent: boolean;
+  startsOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(startsOpen);
   const [seenPath, setSeenPath] = useState(pathname);
   const id = useId();
-  // Navigating (also without a reload) to a song of this artist opens it; closing stays the learner's choice.
+  // Navigating (also without a reload) to a page of this group opens it; closing stays the learner's choice.
   if (seenPath !== pathname) {
     setSeenPath(pathname);
     if (holdsCurrent && !open) setOpen(true);
@@ -119,24 +150,13 @@ function ArtistGroup({ group, pathname }: { group: ArtistSongs; pathname: string
         aria-current={holdsCurrent ? "true" : undefined}
         onClick={() => setOpen(!open)}
       >
-        <span className="flex-1">{group.name ?? es.nav.otherArtists}</span>
+        <span className="flex-1">{title}</span>
         <span className={open ? "rotate-180" : ""}>
           <Icon name="chevron" />
         </span>
       </button>
       <ul id={id} hidden={!open} className="ml-3 border-l border-ink/15 pl-2">
-        {open &&
-          group.songs.map((song) => (
-            <li key={song.href}>
-              <Link
-                href={song.href}
-                className={row}
-                aria-current={currentPage(pathname, song.href)}
-              >
-                {song.title}
-              </Link>
-            </li>
-          ))}
+        {open && children}
       </ul>
     </li>
   );
@@ -149,7 +169,24 @@ function SongList({ songs: loading, pathname }: { songs: Props["songs"]; pathnam
   return (
     <ul>
       {groups.map((group) => (
-        <ArtistGroup key={group.key} group={group} pathname={pathname} />
+        <Group
+          key={group.key}
+          title={group.name ?? es.nav.otherArtists}
+          pathname={pathname}
+          holdsCurrent={group.songs.some(({ href }) => href === pathname)}
+        >
+          {group.songs.map((song) => (
+            <li key={song.href}>
+              <Link
+                href={song.href}
+                className={row}
+                aria-current={currentPage(pathname, song.href)}
+              >
+                {song.title}
+              </Link>
+            </li>
+          ))}
+        </Group>
       ))}
     </ul>
   );

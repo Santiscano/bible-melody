@@ -62,6 +62,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-030 | Acts 15 to 21 | feature | done |
 | S-031 | Acts 22 to 28 | feature | done |
 | S-032 | Romans 7 to 16 | feature | done |
+| S-041 | Bible by testament in the menu and home page; 1 Corinthians to Colossians | feature | in-review |
 | S-025 | Review session audio: replace `preload="auto"` so each card does not pull a whole chapter mp3 from openbible.com (S-024 licensing C2) | chore | in-review |
 
 ## Done

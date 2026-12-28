@@ -14,6 +14,7 @@ export const es = {
     listen: "Escuchar sin calificar",
     progress: "Mi progreso",
     bible: "Biblia",
+    testament: { old: "Antiguo Testamento", new: "Nuevo Testamento" },
     noBooks: "Todavía no hay libros.",
     booksFailed: "No se pudieron cargar los libros. Recarga la página.",
     songs: "Canciones",

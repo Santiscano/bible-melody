@@ -133,6 +133,32 @@ describe("S-027 recognizer retries impossible output", () => {
     expect(words).toEqual([{ text: " Audio", startMs: 28200, endMs: 28200 }]);
   });
 
+  it("S-014 AC2 splits again only the half that is still impossible", async () => {
+    const lengths: number[] = [];
+    const ask: AskChunk = async (chunk) => {
+      const seconds = chunk.length / RATE;
+      lengths.push(seconds);
+      // As in PSA.113: the start only makes sense in short pieces.
+      return seconds > 4 && lengths.length < 3
+        ? [{ text: " Audio", timestamp: [28.2, 28.2] }]
+        : [{ text: " Word", timestamp: [0.2, 0.6] }];
+    };
+    const words = await recognizeParts(pcm, [[0, 16 * RATE]], ask);
+    expect(words.map((w) => w.text)).toEqual([" Word", " Word", " Word"]);
+    expect(lengths).toHaveLength(5);
+  });
+  it("S-014 AC2 keeps what the good half heard when the other never makes sense", async () => {
+    const good = [0.2, 0.8, 1.4].map((s) => ({
+      text: " Word",
+      timestamp: [s, s + 0.4] as [number, number],
+    }));
+    const isStart = (chunk: Float32Array) => chunk[1] === pcm[1] && chunk[2] === pcm[2];
+    const ask: AskChunk = async (chunk) =>
+      isStart(chunk) ? [{ text: " Audio", timestamp: [28.2, 28.2] }] : good;
+    const words = await recognizeParts(pcm, [[0, 16 * RATE]], ask);
+    expect(words.length).toBeGreaterThanOrEqual(3);
+    expect(words.every((w) => w.text === " Word")).toBe(true);
+  });
   it("AC3 keeps the first answer if the halves are impossible too", async () => {
     const ask: AskChunk = async () => [{ text: " Audio", timestamp: [99, 99] }];
     const words = await recognizeParts(pcm, [[0, 16 * RATE]], ask);

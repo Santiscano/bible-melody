@@ -37,8 +37,9 @@ async function recognizePart(
   to: number,
   ask: AskChunk,
   tries = TRIES,
+  heard?: HeardWord[],
 ): Promise<HeardWord[]> {
-  const first = toWords(await ask(pcm.slice(from, to)), from);
+  const first = heard ?? toWords(await ask(pcm.slice(from, to)), from);
   // A part of a few frames is too short to cut in two.
   if (to - from < 4 * FRAME) return first;
   if (fits(first, from, to)) return tries > 1 ? fillGap(pcm, first, from, to, ask, tries) : first;
@@ -47,13 +48,27 @@ async function recognizePart(
     from + Math.floor((to - from) * 0.3),
     from + Math.floor((to - from) * 0.7),
   );
-  const a = toWords(await ask(pcm.slice(from, cut)), from);
-  const b = toWords(await ask(pcm.slice(cut, to)), cut);
+  const half = async (start: number, end: number) => {
+    const heard = toWords(await ask(pcm.slice(start, end)), start);
+    // Only the half that is still wrong is split again.
+    return fits(heard, start, end) || tries <= 1
+      ? heard
+      : recognizePart(pcm, start, end, ask, tries - 1, heard);
+  };
+  const a = await half(from, cut);
+  const b = await half(cut, to);
   const fixed = fits(a, from, cut) && fits(b, cut, to);
   console.warn(
     `Heard the part at ${from / RATE} s again in two halves: ${fixed ? "fixed" : "still impossible"}`,
   );
-  return fixed ? [...a, ...b] : first;
+  if (fixed) return [...a, ...b];
+  // PSA.113: its first seconds never make sense, but the rest of the part does.
+  const possible = [
+    ...a.filter((w) => fits([w], from, cut)),
+    ...b.filter((w) => fits([w], cut, to)),
+  ];
+  const before = first.filter((w) => fits([w], from, to)).length;
+  return possible.length >= before + 3 ? possible : first;
 }
 
 const at = (ms: number) => Math.round((ms / 1000) * RATE);

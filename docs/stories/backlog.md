@@ -51,7 +51,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | ID | Title | Type | Status |
 |----|-------|------|--------|
 | S-024 | Chapter audio plays without local files (remote fallback to openbible, prepares deploy) | feature | done |
-| S-014 | Pipeline: full Gospel of John + Psalms batch run with reports | feature | seed |
+| S-014 | Pipeline: full Gospel of John + Psalms batch run with reports | feature | in-review |
 | S-015 | Timing correction UI (nudge verse boundaries) | feature | in-review |
 | S-016 | Translation review/fix UI | feature | in-review |
 | S-017 | Progress dashboard (cards per stage, streak, minutes listened) | feature | in-review |

@@ -6,8 +6,8 @@ export const Role = z.enum(["admin", "user"]);
 export type Role = z.infer<typeof Role>;
 
 export const Email = z.string().trim().toLowerCase().email().max(254);
-/** Ops command rule (Gate 2): 15 to 128 characters, no composition rules. */
-export const Password = z.string().min(15).max(128);
+/** Ops command rule (owner, 2026-12-28): 8 to 128 characters, no composition rules. */
+export const Password = z.string().min(8).max(128);
 
 export const UserDoc = z.object({
   _id: z.instanceof(ObjectId),

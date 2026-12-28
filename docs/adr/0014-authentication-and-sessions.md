@@ -88,7 +88,8 @@ surface, a secret and foreign collection shapes for features this app does not u
 with a TTL index, a `proxy.ts` optimistic redirect and one authoritative server-side helper used by
 every page, route handler and Server Action give the required behavior with no new dependency.
 Sessions last **30 days, absolute (not sliding)**; login failures are limited in MongoDB per email
-(5 per 15 minutes) and per client address (20 per 15 minutes); passwords need **15 to 128 characters**.
+(5 per 15 minutes) and per client address (20 per 15 minutes); passwords need **8 to 128 characters**
+(15 until 2026-12-28, when the owner lowered it for private use; review it before a public release).
 The `SONGS_API_TOKEN` bearer path (ADR-0010) stays as the only credential of the three songs route
 handlers; sessions are not accepted there. ADR-0013's env flag is removed: the `admin` role decides.
 

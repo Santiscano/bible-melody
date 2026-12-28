@@ -5,7 +5,7 @@ import { join } from "node:path";
 // ---- S-018: seeded users (see server.ts) and the Playwright sign-in states (see auth.setup.ts) ----
 export const ADMIN_EMAIL = "admin@e2e.test";
 export const USER_EMAIL = "user@e2e.test";
-/** Fixed 20-character test password of both seeded users (the minimum is 15). INVENTED, test only. */
+/** Fixed 20-character test password of both seeded users (the minimum is 8). INVENTED, test only. */
 export const E2E_PASSWORD = "e2e-password-0123456";
 /** Saved by `auth.setup.ts` through the real login UI; the default project uses the admin one. */
 export const AUTH_DIR = join("tests", "e2e", ".auth");

@@ -171,7 +171,7 @@ describe("S-018 AC2 the create-admin ops command", () => {
 
 describe("S-018 AC12 the command never shows the password and enforces the length", () => {
   it.each([
-    ["14 characters", "x".repeat(14)],
+    ["7 characters", "x".repeat(7)],
     ["129 characters", "y".repeat(129)],
     ["empty", ""],
   ])(
@@ -188,9 +188,9 @@ describe("S-018 AC12 the command never shows the password and enforces the lengt
     T,
   );
   it(
-    "AC12 accepts exactly 15 and exactly 128 characters",
+    "AC12 accepts exactly 8 and exactly 128 characters",
     async () => {
-      expect((await create("a@example.test", "p".repeat(15))).code).toBe(0);
+      expect((await create("a@example.test", "p".repeat(8))).code).toBe(0);
       expect((await create("b@example.test", "q".repeat(128))).code).toBe(0);
       expect(await (await users()).countDocuments()).toBe(2);
     },

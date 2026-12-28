@@ -109,10 +109,10 @@ describe("S-018 AC1 the Zod schemas of the auth documents", () => {
     for (const bad of ["", "ana", "ana@", "@x.test", `${"a".repeat(250)}@x.test`])
       expect(Email.safeParse(bad).success).toBe(false);
   });
-  it("AC12 Password is 15 to 128 characters (the ops-command rule)", async () => {
+  it("AC12 Password is 8 to 128 characters (the ops-command rule)", async () => {
     const { Password } = await load();
-    expect(Password.safeParse("a".repeat(14)).success).toBe(false);
-    expect(Password.safeParse("a".repeat(15)).success).toBe(true);
+    expect(Password.safeParse("a".repeat(7)).success).toBe(false);
+    expect(Password.safeParse("a".repeat(8)).success).toBe(true);
     expect(Password.safeParse("a".repeat(128)).success).toBe(true);
     expect(Password.safeParse("a".repeat(129)).success).toBe(false);
   });

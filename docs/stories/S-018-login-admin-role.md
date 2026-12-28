@@ -331,7 +331,7 @@ No new dependency (ADR-0014 uses `node:crypto`). S-024 C4 and the S-035 Gemini a
 1. Accept ADR-0014 (own implementation, no dependency) and mark ADR-0013 `Superseded by ADR-0014`.
 2. Session lifetime 30 days absolute (alternative: 7 days, or sliding).
 3. Rate limit 5 per email / 20 per address per 15 minutes, stored in MongoDB.
-4. Minimum password 15 characters.
+4. Minimum password 15 characters. **Changed by the owner on 2026-12-28: 8 characters**, enough while the app is private. Where this file says 15, read 8. Review it before a public release.
 5. Songs API stays bearer-only (sessions not accepted on those three handlers).
 
 ## Licensing

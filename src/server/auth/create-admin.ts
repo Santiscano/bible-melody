@@ -20,7 +20,7 @@ export async function createAdmin(input: {
   const email = Email.safeParse(input.email);
   if (!email.success) throw new CreateAdminInputError("The email is not valid.");
   if (!Password.safeParse(input.password).success)
-    throw new CreateAdminInputError("The password must have 15 to 128 characters.");
+    throw new CreateAdminInputError("The password must have 8 to 128 characters.");
 
   const existing = await findUserByEmail(email.data);
   if (existing && !input.update) return { status: "unchanged", email: email.data };

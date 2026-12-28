@@ -67,8 +67,8 @@ Same source, recording and conditions as S-014. No new source.
 
 ### orchestrator — 2026-12-28
 
-- Published to Atlas: every book but Jude, 77 chapters and 1,516 verses, compared with the local files without differences.
-- Jude is ready but not published: golden rule 6 asks for the same text in audio and page. To publish it: `pnpm content book JUD`.
+- Published to Atlas: the 15 books, 78 chapters and 1,541 verses, compared with the local files without differences.
+- Jude was held first because of 1:11 (golden rule 6). The owner approved publishing it with that difference on 2026-12-28.
 
 ## Review
 
@@ -77,4 +77,4 @@ Same source, recording and conditions as S-014. No new source.
 ## Owner decisions (2026-12-28)
 
 - The owner asked directly for these books, and to publish them if the tests passed and everything was right. Gates 1 and 2 are recorded under that request; the story and plan were not reviewed separately. Gate 3 (merge) stays with the owner.
-- Pending: whether to publish Jude with the difference in 1:11.
+- Pending: listen to JUD 1:11 and confirm what the recording says.

@@ -33,6 +33,8 @@ import { formatDump, parseSpanish } from "./lib/pairs";
 import { validateTranslation } from "./lib/translation";
 
 const RAW = "scripts/content/data/raw/bsb.txt";
+/** The model that writes the Spanish in the session (`pairs`). The API translator has its own. */
+const SESSION_MODEL = "claude-opus-5-6";
 
 function paths(chapterRef: string) {
   const source = chapterSource(chapterRef);
@@ -135,7 +137,7 @@ async function pairs(files: Files, spanishFile: string) {
   const translations = parseSpanish(await readFile(spanishFile, "utf8"), verses);
   await saveJson(files.translation, {
     method: "llm",
-    model: TRANSLATOR,
+    model: SESSION_MODEL,
     promptVersion: PROMPT_VERSION,
     verses: translations,
   });

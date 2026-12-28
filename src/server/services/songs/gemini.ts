@@ -49,11 +49,14 @@ export type TranslatorGate = {
     | { ok: true }
     | {
         ok: false;
-        reason: "translatorQuotaExceeded" | "translatorDailyCapReached";
+        reason: "translatorQuotaExceeded" | "translatorUnavailable" | "translatorDailyCapReached";
         retryAfter: Date;
       }
   >;
-  setNotBefore(until: Date): Promise<void>;
+  setNotBefore(
+    until: Date,
+    reason: "translatorQuotaExceeded" | "translatorUnavailable",
+  ): Promise<void>;
 };
 
 export type GeminiOptions = {
@@ -151,7 +154,10 @@ export function geminiTranslator(options: GeminiOptions): GeminiAsk {
   const fail = async (reason: TranslatorReason, notBefore?: Date, wait = false): Promise<never> => {
     if (notBefore && wait) {
       try {
-        await gate.setNotBefore(notBefore);
+        await gate.setNotBefore(
+          notBefore,
+          reason === "translatorUnavailable" ? reason : "translatorQuotaExceeded",
+        );
       } catch {
         /* the reason code still reaches the caller */
       }

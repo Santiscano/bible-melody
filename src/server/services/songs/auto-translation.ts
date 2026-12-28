@@ -54,7 +54,11 @@ async function translateClaimed(videoId: string, attempt: number, config: Gemini
   } catch (error) {
     console.error(`[songs-translate] ${videoId} attempt ${attempt}: ${(error as Error).name}`);
   }
-  log(videoId, attempt, reason === SOURCE_GONE ? "nothing published, source gone" : reason);
+  log(
+    videoId,
+    attempt,
+    reason === SOURCE_GONE ? "stopped, the song was published or removed meanwhile" : reason,
+  );
 }
 
 /** The attempt ended without a song and without a failure to report: the source was gone. */
@@ -99,9 +103,9 @@ async function translateAndPublish(
     return "translationInvalid"; // the shared checks refused it: the session procedure takes over
   }
   // Insert-only: a song published in a session meanwhile is never overwritten.
-  await publishSong(song, { insertOnly: true });
+  const { written } = await publishSong(song, { insertOnly: true });
   await markIngestionPublished(videoId);
-  return null;
+  return written ? null : SOURCE_GONE;
 }
 
 /**

@@ -322,6 +322,17 @@ describe("S-035 AC4 quota or rate limit keeps the song waiting", () => {
       expect(fake.geminiCalls).toHaveLength(1);
     },
   );
+  it("S-039 AC1 after a 503 a second song and an early retry read translatorUnavailable, not a quota", async () => {
+    install(() => unavailable503());
+    await add();
+    await add({ lrclibId: LORD_LRCLIB_ID }, SECOND_URL); // inside the 60 s wait
+    expect(fake.geminiCalls).toHaveLength(1);
+    expect(await status(VIDEO_2)).toMatchObject({ reason: "translatorUnavailable" });
+    expect(await (await postTranslation(VIDEO)).json()).toMatchObject({
+      reason: "translatorUnavailable",
+      retryAfter: iso(60_000),
+    });
+  });
   it("AC4 a second song inside the window makes zero calls; after the window an owner-triggered attempt publishes", async () => {
     install((c) => (c.n === 1 ? retryInfo429(37) : geminiValid(c.units)));
     await add();
@@ -708,7 +719,7 @@ describe("S-035 an attempt whose pending source disappeared", () => {
       state: "failed",
       reason: "translationInterrupted",
     });
-    expect(logs).toContain("nothing published");
+    expect(logs).toContain("stopped, the song was published or removed meanwhile"); // S-039 AC3
     expect(logs).not.toMatch(/attempt \d+: published/);
   });
 });

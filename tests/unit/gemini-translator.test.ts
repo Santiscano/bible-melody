@@ -272,7 +272,7 @@ describe("S-035 AC4 quota, limits and silence keep the song waiting", () => {
       expect(fetch).toHaveBeenCalledTimes(1); // no retry inside the adapter
       if (until) {
         expect(error.notBefore).toEqual(until);
-        expect(gate.setNotBefore).toHaveBeenCalledWith(until);
+        expect(gate.setNotBefore).toHaveBeenCalledWith(until, reason); // S-039: with its cause
       }
     },
   );

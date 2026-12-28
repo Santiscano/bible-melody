@@ -1,9 +1,10 @@
 import "server-only";
 import {
-  getNotBefore,
+  getWait,
   pushNotBefore,
   reserveDailyCall,
   getDailyCalls,
+  type WaitReason,
 } from "../../repositories/translator-usage";
 import { geminiConfig, nextPacificMidnight, pacificDay } from "./gemini-config";
 
@@ -18,7 +19,7 @@ export type ReserveResult =
   | { ok: true }
   | {
       ok: false;
-      reason: "translatorQuotaExceeded" | "translatorDailyCapReached";
+      reason: WaitReason | "translatorDailyCapReached";
       retryAfter: Date;
     };
 
@@ -37,9 +38,8 @@ export function resetTranslatorGateForTests(options: { gapMs?: number } = {}) {
 
 /** Why a call may not leave right now, without spending anything. */
 async function blocked(now: Date): Promise<Exclude<ReserveResult, { ok: true }> | null> {
-  const notBefore = await getNotBefore();
-  if (notBefore && notBefore > now)
-    return { ok: false, reason: "translatorQuotaExceeded", retryAfter: notBefore };
+  const wait = await getWait();
+  if (wait && wait.until > now) return { ok: false, reason: wait.reason, retryAfter: wait.until };
   return null;
 }
 
@@ -91,7 +91,7 @@ export const translatorGate = {
   },
 
   /** Never moves the global not-before earlier. */
-  setNotBefore(until: Date): Promise<void> {
-    return pushNotBefore(until);
+  setNotBefore(until: Date, reason?: WaitReason): Promise<void> {
+    return pushNotBefore(until, reason);
   },
 };

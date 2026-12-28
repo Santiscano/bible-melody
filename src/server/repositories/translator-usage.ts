@@ -1,4 +1,5 @@
 import "server-only";
+import type { TranslatorUsage } from "@/schemas/songs";
 import { translatorUsage } from "../db/collections";
 
 const NOT_BEFORE = "gemini:notBefore";
@@ -38,18 +39,46 @@ export async function getDailyCalls(day: string): Promise<number> {
   return found?.calls ?? 0;
 }
 
+/** Why no call may leave for now: Google's quota, or Google not answering (503). */
+export type WaitReason = NonNullable<TranslatorUsage["reason"]>;
+
 export async function getNotBefore(): Promise<Date | null> {
-  const found = await (
-    await translatorUsage()
-  ).findOne({ _id: NOT_BEFORE }, { projection: { until: 1 } });
-  return found?.until ?? null;
+  return (await getWait())?.until ?? null;
 }
 
-/** Never moves the instant earlier: the quota is per Google project, not per song. */
-export async function pushNotBefore(until: Date): Promise<void> {
+/** The not-before with its cause (S-039). A record without a cause is a quota wait. */
+export async function getWait(): Promise<{ until: Date; reason: WaitReason } | null> {
+  const found = await (
+    await translatorUsage()
+  ).findOne({ _id: NOT_BEFORE }, { projection: { until: 1, reason: 1 } });
+  return found?.until
+    ? { until: found.until, reason: found.reason ?? "translatorQuotaExceeded" }
+    : null;
+}
+
+/**
+ * Never moves the instant earlier: the quota is per Google project, not per song. The cause stored
+ * is the one of the instant that won.
+ */
+export async function pushNotBefore(
+  until: Date,
+  reason: WaitReason = "translatorQuotaExceeded",
+): Promise<void> {
   const collection = await translatorUsage();
   const push = () =>
-    collection.updateOne({ _id: NOT_BEFORE }, { $max: { until } }, { upsert: true });
+    collection.updateOne(
+      { _id: NOT_BEFORE },
+      [
+        {
+          // A missing `until` sorts below every date.
+          $set: {
+            reason: { $cond: [{ $gt: [until, "$until"] }, reason, "$reason"] },
+            until: { $max: ["$until", until] },
+          },
+        },
+      ],
+      { upsert: true },
+    );
   try {
     await push();
   } catch (error) {

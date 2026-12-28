@@ -1,6 +1,7 @@
 // S-035 T1 (AC4, AC8): the daily cap and the global not-before live in MongoDB, so a restart or a
 // second process cannot spend more of the free tier than the owner allowed.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getDb } from "@/server/db/client";
 import { setupTestDb } from "../helpers/db";
 import { NEXT_PACIFIC_MIDNIGHT, NOW, loadGate, loadUsage } from "../helpers/gemini-fake";
 
@@ -57,6 +58,29 @@ describe("S-035 AC4 global not-before", () => {
     const latest = new Date(NOW.getTime() + 600_000);
     await pushNotBefore(latest);
     expect(await getNotBefore()).toEqual(latest);
+  });
+});
+
+describe("S-039 the wait keeps its cause", () => {
+  it("AC1 AC2 the cause stored is the one of the latest instant; without one it is the quota", async () => {
+    const { getWait, pushNotBefore } = await import("@/server/repositories/translator-usage");
+    const at = (s: number) => new Date(NOW.getTime() + s * 1000);
+    await pushNotBefore(at(60), "translatorUnavailable");
+    expect(await getWait()).toEqual({ until: at(60), reason: "translatorUnavailable" });
+    await pushNotBefore(at(30), "translatorQuotaExceeded"); // earlier: changes nothing
+    expect(await getWait()).toEqual({ until: at(60), reason: "translatorUnavailable" });
+    await pushNotBefore(at(90), "translatorQuotaExceeded");
+    expect(await getWait()).toEqual({ until: at(90), reason: "translatorQuotaExceeded" });
+  });
+  it("AC2 a wait stored before S-039 (no cause) reads as the quota", async () => {
+    const { getWait } = await import("@/server/repositories/translator-usage");
+    const until = new Date(NOW.getTime() + 5000);
+    await (
+      await getDb()
+    )
+      .collection("translator_usage")
+      .insertOne({ _id: "gemini:notBefore" as never, until });
+    expect(await getWait()).toEqual({ until, reason: "translatorQuotaExceeded" });
   });
 });
 

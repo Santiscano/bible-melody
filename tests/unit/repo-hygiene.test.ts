@@ -126,9 +126,13 @@ describe("S-018 AC4 AC5 structure that keeps the app locked", () => {
       [
         "",
         "bible/[version]/[book]",
+        "listen",
+        "progress",
         "read/[version]/[chapter]",
+        "read/[version]/[chapter]/edit",
         "review",
         "songs/[id]",
+        "songs/[id]/edit",
         "songs/new",
         "songs/new/[id]",
       ].sort(),

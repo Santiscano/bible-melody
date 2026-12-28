@@ -54,3 +54,12 @@ Lyric line times: a song has one offset for the whole video.
 
 ## Owner decisions (2026-12-28)
 - The owner asked for every pending story to be finished in one run. Gate 1 and Gate 2 are recorded under that blanket approval; no individual review of this story or plan took place. Gate 3 (merge) stays with the owner.
+
+## Review
+### code-reviewer, 2026-12-28
+Verdict: APPROVE with minors. Fixed the same day:
+- Publishing now writes only over the verses it read, and merges again otherwise, so a correction saved meanwhile is kept.
+- Cards are refreshed from the chapter as stored at that moment, not from the copy of an older save.
+- The page sends the times it showed; an older page gets "stale" instead of undoing the other edge.
+
+Added e2e (`practice.spec.ts`): an admin corrects a verse, a basic user gets no link and the "not found" page. The fixes were not reviewed again.

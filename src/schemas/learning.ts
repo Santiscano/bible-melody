@@ -97,7 +97,8 @@ export const GradeCardInput = z.object({
 });
 
 /** Sound just played, in ms. The page sends about every half minute; a day is the most possible. */
-export const LogListeningInput = z.number().int().positive().max(86_400_000);
+/** The client sends every half minute; more than this is not one stretch of listening. */
+export const LogListeningInput = z.number().int().positive().max(300_000);
 
 /** `listening_days` (S-017): one document per user and day, `_id` = `<user>:<YYYY-MM-DD>`. */
 export const ListeningDay = z.object({

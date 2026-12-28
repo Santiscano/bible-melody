@@ -62,6 +62,14 @@ describe("S-017 AC3 useListeningTime", () => {
     wait(65_000);
     expect(log.mock.calls).toEqual([[30_000], [30_000]]);
   });
+  it("does not count the hours a computer slept while the sound was on", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+    start(true);
+    clock.mockReturnValue(8 * 60 * 60 * 1000);
+    act(() => vi.advanceTimersToNextTimer());
+    expect(log.mock.calls).toEqual([[120_000]]);
+    clock.mockRestore();
+  });
   it("a failed send breaks nothing", async () => {
     log.mockRejectedValueOnce(new Error("offline"));
     start(true);

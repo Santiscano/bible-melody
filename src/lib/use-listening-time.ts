@@ -5,6 +5,8 @@ export type LogListening = (ms: number) => Promise<unknown>;
 
 /** Short clips add up here before they are sent: one write per half minute of sound at most. */
 const SEND_MS = 30_000;
+/** A longer gap between two ticks means the computer slept: it was not listening. */
+const MAX_GAP_MS = 120_000;
 
 /**
  * Adds up the time sound is playing (S-017). Sends it every half minute, when the tab is hidden and
@@ -17,7 +19,7 @@ export function useListeningTime(playing: boolean, log: LogListening | undefined
   const collect = useCallback(() => {
     if (since.current === null) return;
     const now = performance.now();
-    pending.current += now - since.current;
+    pending.current += Math.min(now - since.current, MAX_GAP_MS);
     since.current = now;
   }, []);
   const send = useCallback(() => {

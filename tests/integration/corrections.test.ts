@@ -22,11 +22,16 @@ const song = {
   lines: [...base.lines, { ...base.lines[0], idx: 3, startMs: 7000, endMs: 9000 }],
 };
 const card = async () => (await getDb()).collection("cards").findOne({});
+const timesOf = (ref: string) => {
+  const { startMs, endMs } = chapter.verses.find((v) => v.ref === ref) ?? chapter.verses[0];
+  return { startMs, endMs };
+};
 const timing = (startMs: number, endMs: number, verseRef = "JHN.1.2") =>
-  saveVerseTiming({ chapterId: id, verseRef, startMs, endMs });
+  saveVerseTiming({ chapterId: id, verseRef, startMs, endMs, shown: timesOf(verseRef) });
 const [first] = chapter.verses;
 const spanish = ["La barca pequeña", "salió temprano."];
-const text = { id, key: first.ref, textEn: first.textEn, spanish };
+const shown = first.phrasePairs.map((p) => p.es);
+const text = { id, key: first.ref, textEn: first.textEn, spanish, shown };
 
 beforeEach(async () => {
   await publishChapter(version, chapter);
@@ -54,6 +59,11 @@ describe("S-015 timing corrections", () => {
     const saved = (await findChapter(id))!.verses.map((v) => v.startMs);
     expect(saved).toEqual([1000, 3300, 6100]);
   });
+  it("an older page cannot undo the other edge", async () => {
+    await timing(3500, 5700);
+    expect(await timing(3300, 5500)).toEqual({ ok: false, code: "stale" });
+    expect((await findChapter(id))?.verses[1]).toMatchObject({ startMs: 3500, endMs: 5700 });
+  });
   it("AC4 refuses bad input and stores nothing", async () => {
     expect(await timing(3500, 3600)).toEqual({ ok: false, code: "bad_times" });
     expect(await timing(5000, 4000)).toEqual({ ok: false, code: "invalid_input" });
@@ -77,7 +87,8 @@ describe("S-016 translation corrections", () => {
   it("AC3 AC5 a song: every repeat of the line changes, its card too, and it is kept", async () => {
     await mineLyric({ songId: song._id, lineIdx: 3 }, now);
     const es = "Canta una canción serena esta noche";
-    const input = { id: song._id, key: "3", textEn: song.lines[0].textEn, spanish: [es] };
+    const { textEn, textEs } = song.lines[0];
+    const input = { id: song._id, key: "3", textEn, spanish: [es], shown: [textEs] };
     expect(await saveLyricTranslation(input, now)).toMatchObject({ ok: true });
     await publishSong(song);
     expect((await findFullSong(song._id))?.lines.map((l) => l.textEs === es)).toEqual([
@@ -93,6 +104,31 @@ describe("S-016 translation corrections", () => {
       false,
       true,
     ]);
+  });
+  it("AC2 approving only marks the verse as reviewed", async () => {
+    expect(await saveVerseTranslation({ ...text, spanish: shown }, now)).toMatchObject({
+      ok: true,
+    });
+    const [saved, ...rest] = (await findChapter(id))!.verses;
+    expect(saved).toEqual({ ...first, translation: { ...first.translation, reviewed: true } });
+    expect(rest).toEqual(chapter.verses.slice(1));
+  });
+  it("AC2 approving on an older page does not bring the old Spanish back", async () => {
+    await saveVerseTranslation(text, now);
+    const stale = { ok: false, code: "stale" };
+    expect(await saveVerseTranslation({ ...text, spanish: shown }, now)).toEqual(stale);
+    expect((await findChapter(id))?.verses[0].textEs).toBe("La barca pequeña salió temprano.");
+
+    const { textEn, textEs } = song.lines[0];
+    const line = { id: song._id, key: "0", textEn, spanish: [textEs], shown: ["Otra cosa"] };
+    expect(await saveLyricTranslation(line, now)).toEqual(stale);
+  });
+  it("AC5 a correction saved while the chapter is being published is kept", async () => {
+    const saves = Array.from({ length: 4 }, () => publishChapter(version, chapter));
+    const saved = await saveVerseTranslation(text, now);
+    await Promise.all(saves);
+    expect(saved.ok).toBe(true);
+    expect((await findChapter(id))?.verses[0].textEs).toBe("La barca pequeña salió temprano.");
   });
   it("AC4 refuses broken rules, other English and unknown ids, and stores nothing", async () => {
     expect(await saveVerseTranslation({ ...text, spanish: ["[x]", "y"] }, now)).toMatchObject({

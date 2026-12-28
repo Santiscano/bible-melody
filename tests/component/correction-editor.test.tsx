@@ -63,6 +63,7 @@ describe("S-015 times", () => {
       verseRef: "JHN.1.2",
       startMs: 3300,
       endMs: 5500,
+      shown: { startMs: 3500, endMs: 5500 },
     });
     expect(await row(2).findByText("Guardado.")).toBeTruthy();
     expect(row(2).getByText("Inicio: 3,3 s")).toBeTruthy();
@@ -95,7 +96,23 @@ describe("S-016 Spanish", () => {
       key: "JHN.1.2",
       textEn: items[1].textEn,
       spanish: items[1].phrasePairs.map((p) => p.es),
+      shown: items[1].phrasePairs.map((p) => p.es),
     });
+  });
+  it("AC3 sends the Spanish that was on the page, and says when it was out of date", async () => {
+    save.mockResolvedValue({ ok: false, code: "stale" });
+    open();
+    const field = row(1).getByLabelText("The small boat");
+    await userEvent.clear(field);
+    await userEvent.type(field, "La barca pequeña");
+    await press(1, "Guardar traducción");
+    expect(await row(1).findByText(/ya cambió en otra ventana/)).toBeTruthy();
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        spanish: ["La barca pequeña", "salió temprano."],
+        shown: ["El barco pequeño", "salió temprano."],
+      }),
+    );
   });
   it("AC4 explains a broken rule and keeps what was typed", async () => {
     save.mockResolvedValue({ ok: false, code: "broken_rules", problems: ["glossary"] });

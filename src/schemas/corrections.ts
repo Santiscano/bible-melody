@@ -9,6 +9,8 @@ export const SaveTimingInput = z
     verseRef: z.string().min(1).max(20),
     startMs: Ms,
     endMs: Ms,
+    /** The times on the page: an older page must not undo a newer correction. */
+    shown: z.object({ startMs: Ms, endMs: Ms }),
   })
   .refine((t) => t.endMs > t.startMs);
 
@@ -18,6 +20,8 @@ export const SaveTranslationInput = z.object({
   key: z.string().min(1).max(20),
   textEn: z.string().min(1).max(2000),
   spanish: z.array(z.string().trim().min(1).max(1000)).min(1).max(100),
+  /** The Spanish on the page before the change: an older page must not undo a newer correction. */
+  shown: z.array(z.string().max(1000)).min(1).max(100),
 });
 
 export type SaveTimingInput = z.infer<typeof SaveTimingInput>;
@@ -45,6 +49,7 @@ export type CorrectionError =
   | "verse_not_found"
   | "line_not_found"
   | "bad_times"
+  | "stale"
   | "unauthenticated"
   | "forbidden"
   | "server_error";

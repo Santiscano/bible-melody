@@ -64,12 +64,14 @@ export function reviewTranslation(
     glossary,
   );
   if (problems.length > 0) return { ok: false, problems };
+  // A person wrote this text: it is no longer the work of the automatic producer.
+  const { producer: _producer, ...origin } = translation;
   return {
     ok: true,
     value: {
       textEs: text,
       phrasePairs: pairs,
-      translation: { ...translation, method: "manual", reviewed: true, translatedAt: now },
+      translation: { ...origin, method: "manual", reviewed: true, translatedAt: now },
     },
   };
 }

@@ -31,7 +31,8 @@ export type SessionDoc = z.infer<typeof SessionDoc>;
 /** `_id` is `email:<sha256 hex>` or `ip:<sha256 hex>`: no email or address is stored in the clear. */
 export const LoginAttemptDoc = z.object({
   _id: z.string().regex(/^(email|ip):[0-9a-f]{64}$/),
-  count: z.number().int().min(1),
+  /** 0 after an attempt is given back. */
+  count: z.number().int().nonnegative(),
   resetAt: z.date(),
 });
 export type LoginAttemptDoc = z.infer<typeof LoginAttemptDoc>;

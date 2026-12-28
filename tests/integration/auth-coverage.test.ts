@@ -95,6 +95,7 @@ const MANIFEST: Record<string, Recipe> = {
         verseRef: "JHN.1.1",
         startMs: 1100,
         endMs: 3000,
+        shown: { startMs: 1000, endMs: 3000 },
       }),
   },
   "src/app/(app)/read/[version]/[chapter]/edit/actions.ts#saveVerseTranslationAction": {
@@ -107,6 +108,7 @@ const MANIFEST: Record<string, Recipe> = {
         key: "JHN.1.1",
         textEn: chapter.verses[0].textEn,
         spanish: chapter.verses[0].phrasePairs.map((p) => p.es),
+        shown: chapter.verses[0].phrasePairs.map((p) => p.es),
       }),
   },
   "src/app/(app)/songs/[id]/edit/actions.ts#saveLyricTranslationAction": {
@@ -117,6 +119,7 @@ const MANIFEST: Record<string, Recipe> = {
         key: "0",
         textEn: "Invented",
         spanish: ["Inventado"],
+        shown: ["Inventado"],
       }),
   },
   "src/app/(app)/progress/actions.ts#logListeningAction": {

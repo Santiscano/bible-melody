@@ -53,3 +53,11 @@ Collection `listening_days` (one document per day, `$inc`). `useListeningTime` m
 
 ## Owner decisions (2026-12-28)
 - The owner asked for every pending story to be finished in one run. Gate 1 and Gate 2 are recorded under that blanket approval; no individual review of this story or plan took place. Gate 3 (merge) stays with the owner.
+
+## Review
+### code-reviewer, 2026-12-28
+Verdict: APPROVE with minors.
+- Fixed: one measurement is capped at two minutes and one call at five, so a computer that slept adds no hours.
+- Accepted: buffering at the start of a clip counts as listening (seconds at most).
+- Left for the hosting ADR: days follow the clock of the server. On a UTC host an evening review in the Americas counts for the next day.
+- Added e2e for the page (`practice.spec.ts`).

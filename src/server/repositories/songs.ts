@@ -60,7 +60,10 @@ export async function findSongOffsets(ids: string[]): Promise<Map<string, number
 }
 
 /** Brings corrected text and times of a song to the cards mined from it. */
-export async function refreshLyricCards(song: Song): Promise<void> {
+async function refreshLyricCards(songId: string): Promise<void> {
+  // Read again: another save may have finished since this one.
+  const song = await findFullSong(songId);
+  if (!song) return;
   const units = lyricUnits(song.lines).filter((u) => u.key === u.lines[0]);
   await (
     await cards()
@@ -83,7 +86,7 @@ export async function replaceLines(read: Song, lines: LyricLine[]): Promise<bool
   const { matchedCount } = await (
     await songs()
   ).updateOne({ _id: read._id, lines: read.lines }, { $set: { lines: next.lines } });
-  if (matchedCount === 1) await refreshLyricCards(next);
+  if (matchedCount === 1) await refreshLyricCards(read._id);
   return matchedCount === 1;
 }
 
@@ -99,14 +102,20 @@ export async function publishSong(
   const { _id, offsetMs, ...fields } = Song.parse(song);
   const collection = await songs();
   if (!options.insertOnly) {
-    const merged = keepSongCorrections(await findFullSong(_id), { _id, offsetMs, ...fields });
-    await collection.updateOne(
-      { _id },
-      { $set: { ...fields, lines: merged.lines }, $setOnInsert: { offsetMs } },
-      { upsert: true },
-    );
-    await refreshLyricCards(merged);
-    return { written: true };
+    // A correction saved between the read and the write makes it read and merge again.
+    for (let i = 0; i < 3; i++) {
+      const stored = await findFullSong(_id);
+      const { lines } = keepSongCorrections(stored, { _id, offsetMs, ...fields });
+      const { matchedCount, upsertedCount } = await collection.updateOne(
+        stored ? { _id, lines: stored.lines } : { _id },
+        { $set: { ...fields, lines }, $setOnInsert: { offsetMs } },
+        { upsert: !stored },
+      );
+      if (matchedCount + upsertedCount === 0) continue;
+      await refreshLyricCards(_id);
+      return { written: true };
+    }
+    throw new Error(`${_id} kept changing while it was published. Try again.`);
   }
   try {
     const { upsertedCount } = await collection.updateOne(

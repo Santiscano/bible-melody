@@ -23,7 +23,10 @@ export async function listChapters(): Promise<
 }
 
 /** Brings corrected text and timings of a chapter to the cards mined from it. */
-async function refreshVerseCards(chapter: Chapter): Promise<void> {
+async function refreshVerseCards(chapterId: string): Promise<void> {
+  // Read again: another save may have finished since this one.
+  const chapter = await findChapter(chapterId);
+  if (!chapter) return;
   await (
     await cards()
   ).bulkWrite(
@@ -42,8 +45,24 @@ export async function replaceVerses(read: Chapter, verses: Verse[]): Promise<boo
   const { matchedCount } = await (
     await chapters()
   ).updateOne({ _id: read._id, verses: read.verses }, { $set: { verses: next.verses } });
-  if (matchedCount === 1) await refreshVerseCards(next);
+  if (matchedCount === 1) await refreshVerseCards(read._id);
   return matchedCount === 1;
+}
+
+/** A correction saved between the read and the write makes it read and merge again. */
+async function writeKeepingCorrections(incoming: Chapter): Promise<boolean> {
+  const collection = await chapters();
+  for (let i = 0; i < 3; i++) {
+    const stored = await findChapter(incoming._id);
+    const { _id, ...fields } = keepChapterCorrections(stored, incoming);
+    if (!stored) {
+      await collection.replaceOne({ _id }, fields, { upsert: true });
+      return true;
+    }
+    const { matchedCount } = await collection.replaceOne({ _id, verses: stored.verses }, fields);
+    if (matchedCount === 1) return true;
+  }
+  return false;
 }
 
 /**
@@ -53,9 +72,8 @@ export async function replaceVerses(read: Chapter, verses: Verse[]): Promise<boo
 export async function publishChapter(version: Version, chapter: Chapter): Promise<void> {
   const { _id: versionId, ...versionFields } = Version.parse(version);
   const parsed = Chapter.parse(chapter);
-  const merged = keepChapterCorrections(await findChapter(parsed._id), parsed);
-  const { _id: chapterId, ...chapterFields } = merged;
   await (await versions()).replaceOne({ _id: versionId }, versionFields, { upsert: true });
-  await (await chapters()).replaceOne({ _id: chapterId }, chapterFields, { upsert: true });
-  await refreshVerseCards(merged);
+  if (!(await writeKeepingCorrections(parsed)))
+    throw new Error(`${parsed._id} kept changing while it was published. Try again.`);
+  await refreshVerseCards(parsed._id);
 }

@@ -97,7 +97,13 @@ export function CorrectionEditor({ view, backHref, saveTranslation, saveTiming }
               key={item.textEs}
               item={item}
               save={(spanish) =>
-                saveTranslation({ id: view.id, key: item.key, textEn: item.textEn, spanish })
+                saveTranslation({
+                  id: view.id,
+                  key: item.key,
+                  textEn: item.textEn,
+                  spanish,
+                  shown: item.phrasePairs.map((p) => p.es),
+                })
               }
               onSaved={(all) => {
                 setItems(all);
@@ -118,7 +124,13 @@ export function CorrectionEditor({ view, backHref, saveTranslation, saveTiming }
                   setTimeout(() => player.current?.listen());
                 }}
                 save={(startMs, endMs) =>
-                  saveTiming({ chapterId: view.id, verseRef: item.key, startMs, endMs })
+                  saveTiming({
+                    chapterId: view.id,
+                    verseRef: item.key,
+                    startMs,
+                    endMs,
+                    shown: { startMs: item.startMs!, endMs: item.endMs! },
+                  })
                 }
                 onSaved={(all) => {
                   setItems(all);

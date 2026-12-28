@@ -12,6 +12,9 @@ import { loadGlossary } from "../domain/glossary";
 import { findChapter, replaceVerses } from "../repositories/chapters";
 import { findFullSong, replaceLines } from "../repositories/songs";
 
+/** False when the page showed other Spanish than the stored one. */
+const isCurrent = ({ phrasePairs }: Verse | LyricLine, shown: readonly string[]) =>
+  phrasePairs.length === shown.length && phrasePairs.every((p, i) => p.es === shown[i]);
 const base = ({ textEn, textEs, phrasePairs, translation }: Verse | LyricLine) => ({
   textEn,
   textEs,
@@ -55,11 +58,14 @@ const TRIES = 3;
 export async function saveVerseTiming(input: unknown): Promise<CorrectionResult> {
   const parsed = SaveTimingInput.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_input" };
-  const { chapterId, verseRef, startMs, endMs } = parsed.data;
+  const { chapterId, verseRef, startMs, endMs, shown } = parsed.data;
   for (let i = 0; i < TRIES; i++) {
     const chapter = await findChapter(chapterId);
     const index = chapter?.verses.findIndex((v) => v.ref === verseRef) ?? -1;
     if (!chapter || index < 0) return { ok: false, code: "verse_not_found" };
+    const old = chapter.verses[index];
+    if (old.startMs !== shown.startMs || old.endMs !== shown.endMs)
+      return { ok: false, code: "stale" };
     const span = { startMs, endMs };
     const verses = moveVerse(chapter.verses, index, span, chapter.audio.durationMs);
     if (!verses) return { ok: false, code: "bad_times" };
@@ -71,12 +77,13 @@ export async function saveVerseTiming(input: unknown): Promise<CorrectionResult>
 export async function saveVerseTranslation(input: unknown, now: Date): Promise<CorrectionResult> {
   const parsed = SaveTranslationInput.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_input" };
-  const { id, key, textEn, spanish } = parsed.data;
+  const { id, key, textEn, spanish, shown } = parsed.data;
   const glossary = await loadGlossary();
   for (let i = 0; i < TRIES; i++) {
     const chapter = await findChapter(id);
     const verse = chapter?.verses.find((v) => v.ref === key);
     if (!chapter || verse?.textEn !== textEn) return { ok: false, code: "verse_not_found" };
+    if (!isCurrent(verse, shown)) return { ok: false, code: "stale" };
     const review = reviewTranslation(verse, spanish, glossary, now);
     if (!review.ok) return { ok: false, code: "broken_rules", problems: review.problems };
     const verses = chapter.verses.map((v) => (v === verse ? { ...v, ...review.value } : v));
@@ -89,12 +96,13 @@ export async function saveVerseTranslation(input: unknown, now: Date): Promise<C
 export async function saveLyricTranslation(input: unknown, now: Date): Promise<CorrectionResult> {
   const parsed = SaveTranslationInput.safeParse(input);
   if (!parsed.success) return { ok: false, code: "invalid_input" };
-  const { id, key, textEn, spanish } = parsed.data;
+  const { id, key, textEn, spanish, shown } = parsed.data;
   const glossary = await loadGlossary();
   for (let i = 0; i < TRIES; i++) {
     const song = await findFullSong(id);
     const line = song?.lines.find((l) => String(l.idx) === key);
     if (!song || line?.textEn !== textEn) return { ok: false, code: "line_not_found" };
+    if (!isCurrent(line, shown)) return { ok: false, code: "stale" };
     const review = reviewTranslation(line, spanish, glossary, now);
     if (!review.ok) return { ok: false, code: "broken_rules", problems: review.problems };
     const lines = song.lines.map((l) => (l.textEn === textEn ? { ...l, ...review.value } : l));

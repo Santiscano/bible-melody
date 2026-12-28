@@ -235,6 +235,7 @@ export const es = {
     forbidden: "Solo el administrador puede hacer correcciones.",
     bad_times:
       "Esos tiempos no sirven: un versículo quedaría demasiado corto o fuera de la grabación.",
+    stale: "Esto ya cambió en otra ventana. Recarga la página para ver la versión actual.",
     server_error: "No se pudo guardar. Revisa la conexión e inténtalo de nuevo.",
     unauthenticated: "Tu sesión terminó. Vuelve a iniciar sesión.",
   },

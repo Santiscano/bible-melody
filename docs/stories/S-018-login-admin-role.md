@@ -448,6 +448,9 @@ Owner-pending (not a code defect): delete `SONGS_ADD_FROM_BROWSER=yes` from `.en
 ### Review round 2 (code-reviewer, 2026-12-28, commit 5dc4c42)
 **Verdict: APPROVE.** Two minors and three nits, handled after it: a database error before the password verdict gives the attempts back; the address is reserved before the email; a failed delete of the old session no longer fails a correct login. The Plan text on "check, verify, increment" is superseded by round 1. Not done: a test proving `collMod` is skipped. Must be closed before any public deploy: round-1 findings 2 and 3.
 
+### code-reviewer on dd68bb4, 2026-12-28
+APPROVE, no way found to bypass the rate limit. Nit fixed: the schema of a login attempt allows a count of 0.
+
 ## QA
 (qa-engineer, 2026-12-22, Node 24, memory DB only, nothing pointed at Atlas)
 

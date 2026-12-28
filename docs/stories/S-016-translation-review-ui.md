@@ -51,3 +51,12 @@ Same page component as S-015, plus `/songs/[id]/edit`. The English is never edit
 
 ## Owner decisions (2026-12-28)
 - The owner asked for every pending story to be finished in one run. Gate 1 and Gate 2 are recorded under that blanket approval; no individual review of this story or plan took place. Gate 3 (merge) stays with the owner.
+
+## Review
+### code-reviewer, 2026-12-28
+Verdict: CHANGES REQUESTED, one major, fixed the same day:
+- Major: approving on an out-of-date page brought old Spanish back as a manual correction. The page now sends the Spanish it showed, and the server answers "stale" when it is no longer the stored one.
+- Nit: a manual correction no longer keeps `producer`, so it is not credited to Gemini.
+- Tests added: approving through the service, the two-window case, publishing while saving.
+
+The fixes were not reviewed again.

@@ -87,6 +87,38 @@ const MANIFEST: Record<string, Recipe> = {
         lineIdx: 0,
       }),
   },
+  "src/app/(app)/read/[version]/[chapter]/edit/actions.ts#saveVerseTimingAction": {
+    kind: "session-action",
+    call: async () =>
+      (await import("@/app/(app)/read/[version]/[chapter]/edit/actions")).saveVerseTimingAction({
+        chapterId: chapter._id,
+        verseRef: "JHN.1.1",
+        startMs: 1100,
+        endMs: 3000,
+      }),
+  },
+  "src/app/(app)/read/[version]/[chapter]/edit/actions.ts#saveVerseTranslationAction": {
+    kind: "session-action",
+    call: async () =>
+      (
+        await import("@/app/(app)/read/[version]/[chapter]/edit/actions")
+      ).saveVerseTranslationAction({
+        id: chapter._id,
+        key: "JHN.1.1",
+        textEn: chapter.verses[0].textEn,
+        spanish: chapter.verses[0].phrasePairs.map((p) => p.es),
+      }),
+  },
+  "src/app/(app)/songs/[id]/edit/actions.ts#saveLyricTranslationAction": {
+    kind: "session-action",
+    call: async () =>
+      (await import("@/app/(app)/songs/[id]/edit/actions")).saveLyricTranslationAction({
+        id: "AAAAAAAAAAA",
+        key: "0",
+        textEn: "Invented",
+        spanish: ["Inventado"],
+      }),
+  },
   "src/app/(app)/progress/actions.ts#logListeningAction": {
     kind: "session-action",
     call: async () => (await import("@/app/(app)/progress/actions")).logListeningAction(1000),
@@ -312,6 +344,16 @@ describe("S-018 AC5 a valid session passes the session-checked handlers and acti
     expect(mined).toMatchObject({ ok: true });
     const graded = await MANIFEST["src/app/(app)/review/actions.ts#gradeCardAction"].call();
     expect((graded as { code?: string }).code).not.toBe("unauthenticated");
+  });
+  it.each([
+    "src/app/(app)/read/[version]/[chapter]/edit/actions.ts#saveVerseTimingAction",
+    "src/app/(app)/read/[version]/[chapter]/edit/actions.ts#saveVerseTranslationAction",
+    "src/app/(app)/songs/[id]/edit/actions.ts#saveLyricTranslationAction",
+  ])("S-015 S-016 %s needs the admin role", async (key) => {
+    await signInAs("user");
+    const before = await learnerDataSnapshot();
+    expect(await MANIFEST[key].call()).toEqual({ ok: false, code: "forbidden" });
+    expect(await learnerDataSnapshot()).toEqual(before);
   });
   it("AC5 addSongAction needs the admin role: `user` is `forbidden` before anything is read", async () => {
     await signInAs("user");

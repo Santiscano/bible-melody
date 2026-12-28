@@ -8,7 +8,7 @@ import { mineVerseAction } from "./actions";
 
 export default async function ReadPage({ params }: PageProps<"/read/[version]/[chapter]">) {
   await connection();
-  await requirePageUser();
+  const user = await requirePageUser();
   const { version, chapter } = await params;
   const view = await getChapterView(`${version}:${chapter}`);
   if (!view) notFound();
@@ -18,6 +18,7 @@ export default async function ReadPage({ params }: PageProps<"/read/[version]/[c
       chapter={view}
       mineVerse={mineVerseAction}
       logListening={logListeningAction}
+      editHref={user.role === "admin" ? `/read/${version}/${chapter}/edit` : undefined}
     />
   );
 }

@@ -65,6 +65,7 @@ Own email + password login, no dependency. Collections: `users` (`email` unique 
 - `/` — pending reviews and books. `/bible/[version]/[book]` — chapters of a book.
 - `/read/[version]/[chapter]` — synchronized reader (Language Reactor-like).
 - `/songs/[id]` — YouTube embed (always visible, at least 200×200) + synced EN/ES lyric lines + lyric offset. Songs are listed in the sidebar and on `/`. YouTube refuses embeds on pages opened by IP address, so the app is opened as `localhost`.
+- `/read/[version]/[chapter]/edit`, `/songs/[id]/edit` — corrections, admin only (S-015, S-016). They survive a new publication (ADR-0016).
 - `/review` — review session (stage-aware card UI).
 - `/listen` — listening drill without grading (S-010). `/progress` — cards per stage, streak and minutes listened (S-017).
 - Audio sync driven by `HTMLAudioElement.currentTime` (Bible) or `YT.Player.getCurrentTime()` (songs) sampled with `requestAnimationFrame`.

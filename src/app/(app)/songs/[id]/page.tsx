@@ -8,7 +8,7 @@ import { mineLyricAction, saveSongOffsetAction } from "./actions";
 
 export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
   await connection();
-  await requirePageUser();
+  const user = await requirePageUser();
   const { id } = await params;
   const song = await getSongView(id);
   if (!song) notFound();
@@ -19,6 +19,7 @@ export default async function SongPage({ params }: PageProps<"/songs/[id]">) {
       saveOffset={saveSongOffsetAction}
       mineLyric={mineLyricAction}
       logListening={logListeningAction}
+      editHref={user.role === "admin" ? `/songs/${id}/edit` : undefined}
     />
   );
 }

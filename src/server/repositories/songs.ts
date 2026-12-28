@@ -2,6 +2,7 @@ import "server-only";
 import { Song, type LyricLine } from "@/schemas/content";
 import { lyricUnits } from "@/lib/lyric-units";
 import { cards, songs } from "../db/collections";
+import { keepSongCorrections } from "../domain/corrections";
 import { lyricSnapshot, lyricSourceRef } from "../domain/snapshot";
 
 export async function listSongs(): Promise<Pick<Song, "_id" | "title" | "artist">[]> {
@@ -76,9 +77,19 @@ export async function refreshLyricCards(song: Song): Promise<void> {
   );
 }
 
+/** Saves reviewed lines only if nobody changed the song since it was read. */
+export async function replaceLines(read: Song, lines: LyricLine[]): Promise<boolean> {
+  const next = Song.parse({ ...read, lines });
+  const { matchedCount } = await (
+    await songs()
+  ).updateOne({ _id: read._id, lines: read.lines }, { $set: { lines: next.lines } });
+  if (matchedCount === 1) await refreshLyricCards(next);
+  return matchedCount === 1;
+}
+
 /**
  * Used by the content scripts and the automatic translation. Keeps the learner's offset when the
- * song is published again. With `insertOnly` an existing song is never touched (nothing is
+ * song is published again, and the translations reviewed in the app (ADR-0016). With `insertOnly` an existing song is never touched (nothing is
  * overwritten); `written` says whether this call created it.
  */
 export async function publishSong(
@@ -88,12 +99,13 @@ export async function publishSong(
   const { _id, offsetMs, ...fields } = Song.parse(song);
   const collection = await songs();
   if (!options.insertOnly) {
+    const merged = keepSongCorrections(await findFullSong(_id), { _id, offsetMs, ...fields });
     await collection.updateOne(
       { _id },
-      { $set: fields, $setOnInsert: { offsetMs } },
+      { $set: { ...fields, lines: merged.lines }, $setOnInsert: { offsetMs } },
       { upsert: true },
     );
-    await refreshLyricCards({ _id, offsetMs, ...fields });
+    await refreshLyricCards(merged);
     return { written: true };
   }
   try {

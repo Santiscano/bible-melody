@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { es } from "@/i18n/es";
 import { controlOwnsKey, playAudio } from "@/lib/media";
@@ -14,9 +15,11 @@ type Props = {
   chapter: ChapterView;
   mineVerse: (input: MineVerseInput) => Promise<MineResult>;
   logListening?: LogListening;
+  /** Admins only (S-015, S-016). */
+  editHref?: string;
 };
 
-export function Reader({ chapter, mineVerse, logListening }: Props) {
+export function Reader({ chapter, mineVerse, logListening, editHref }: Props) {
   const { verses } = chapter;
   /** Numbers skipped by this version, such as John 5:4 in the BSB. */
   const omitted = verses.flatMap((v, i) => {
@@ -239,6 +242,11 @@ export function Reader({ chapter, mineVerse, logListening }: Props) {
         <p className="mt-2 text-olive" lang="en">
           {chapter.versionName}
         </p>
+        {editHref && (
+          <Link href={editHref} className="mt-2 inline-block underline underline-offset-4">
+            {es.edit.open}
+          </Link>
+        )}
         {audioFailed && (
           <p role="alert" className="mt-4 font-semibold">
             {es.player.audioError}

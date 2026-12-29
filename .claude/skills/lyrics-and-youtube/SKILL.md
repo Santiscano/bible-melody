@@ -5,14 +5,14 @@ description: Rules for adding songs by YouTube URL, embedding with the YouTube I
 
 # Songs: YouTube + synced lyrics
 
-Source of truth: ADR-0006.
+Source of truth: ADR-0006, ADR-0018 (pasted lyrics).
 
 ## Adding a song
 1. Validate URL: hosts `youtube.com`, `www.youtube.com`, `m.youtube.com`, `youtu.be` only; extract the 11-char video ID; reject anything else (no SSRF).
 2. Metadata: title/artist from the owner's input or oEmbed (`https://www.youtube.com/oembed?url=...&format=json`); duration from the player at first load if not known.
 3. Lyrics: LRCLIB `GET https://lrclib.net/api/get?artist_name=&track_name=&duration=` (fallback `/api/search`). Prefer `syncedLyrics` (LRC). Store raw response + provenance. Set a descriptive User-Agent.
 4. Parse LRC `[mm:ss.xx] text` → `lyric_line(idx, start_ms, end_ms=next.start_ms, text_en)`; drop empty lines; last line end = start + 4 s or duration.
-5. No synced lyrics → owner pastes plain lyrics; lines created without timings; tap-to-sync UI sets times later.
+5. No synced lyrics → an admin pastes them at `/songs/new/paste` and taps when each line starts (S-046, ADR-0018). Origins: official site whose terms allow copying, booklet, or typed by ear. Never lyrics sites that forbid copying, nor YouTube text (description, comments, captions). Nothing is stored until every line has a time.
 6. Translate lines (faithful-translation skill, with song context).
 
 ## Playback (web)

@@ -21,6 +21,12 @@ vi.mock("next/navigation", async (original) => ({
   redirect: (await import("../helpers/auth")).redirectMock,
 }));
 
+const request = vi.hoisted(() => ({ io: async (): Promise<void> => {} }));
+vi.mock("next/cache", async (original) => ({
+  ...(await original<typeof import("next/cache")>()),
+  io: () => request.io(),
+}));
+
 setupTestDb();
 
 const NOW = new Date("2026-12-22T12:00:00Z");
@@ -34,7 +40,20 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   resetJar();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  request.io = async () => {};
+});
+
+describe("getCurrentUser while Next prerenders", () => {
+  it("reads the clock only after io(), so a prerendered time never decides about a session", async () => {
+    await signInAs("admin");
+    const { getCurrentUser } = await session();
+    expect(await getCurrentUser()).not.toBeNull();
+    request.io = async () => void vi.setSystemTime(new Date(NOW.getTime() + 365 * DAY));
+    expect(await getCurrentUser()).toBeNull(); // expired at the time of the real request
+  });
+});
 
 describe("S-018 session helper: resolveSession", () => {
   it("AC15 returns the stored user (id, email, role) for a live session", async () => {

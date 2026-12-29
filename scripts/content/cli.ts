@@ -16,6 +16,7 @@ import { BSB, chapterSource, type ChapterSource } from "./catalog";
 import { alignVerses, checkTimings, snapToSilence, tokens } from "./lib/align";
 import { parseBsbChapter } from "./lib/bsb";
 import { claudeTranslator, MODEL as TRANSLATOR, PROMPT_VERSION } from "./lib/claude";
+import { asRecorded, RecordedText } from "./lib/recorded";
 import { MODEL, recognize } from "./lib/recognize";
 import { parseLrc, repeatsOnce } from "./lib/lrc";
 import {
@@ -96,7 +97,11 @@ async function bsbText(): Promise<string> {
 
 async function ingestText(files: Files) {
   const { bookName, bookCode, chapter } = files.source;
-  const verses = parseBsbChapter(await bsbText(), bookName, bookCode, chapter);
+  const published = parseBsbChapter(await bsbText(), bookName, bookCode, chapter);
+  const verses = asRecorded(
+    published,
+    await load(RecordedText, "scripts/content/recorded-text.json"),
+  );
   await saveJson(files.text, { fetchedAt: new Date(), verses });
 }
 
@@ -109,7 +114,10 @@ async function ingestAudio(files: Files) {
 async function align(files: Files) {
   const { verses } = await load(TextFile, files.text);
   console.log("Recognizing speech locally. This takes a few minutes…");
-  const { words, durationMs, levels } = await recognize(files.audio);
+  const { words, durationMs, levels } = await recognize(
+    files.audio,
+    `Audio Bible ${files.source.bookName} chapter ${files.source.chapter}. ${verses.map((v) => v.textEn).join(" ")}`,
+  );
   const { timings: rough, differences } = alignVerses(verses, words, durationMs);
   const timings = snapToSilence(rough, levels);
   await saveJson(files.align, { model: MODEL, durationMs, timings, differences, words });

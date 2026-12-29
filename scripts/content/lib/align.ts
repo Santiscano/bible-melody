@@ -10,6 +10,8 @@ export function tokens(text: string): string[] {
     .filter(Boolean);
 }
 
+const MISPLACED_MS = 1000;
+
 /** Matches recognized words to the known verse text (word-level Levenshtein). */
 export function alignVerses(
   verses: readonly { ref: string; textEn: string }[],
@@ -17,7 +19,10 @@ export function alignVerses(
   durationMs: number,
 ): { timings: Timing[]; differences: Difference[] } {
   const ref = verses.flatMap((v, verse) => tokens(v.textEn).map((word) => ({ word, verse })));
-  const spoken = heardWords.filter((h) => tokens(h.text).length > 0); // not stray punctuation
+  const spoken = heardWords
+    .filter((h) => tokens(h.text).length > 0) // not stray punctuation
+    // Nor a word marked long after the next one: the recognizer added it at the end of a part.
+    .filter((h, k, all) => !(all[k + 1]?.startMs < h.startMs - MISPLACED_MS));
   const heard = spoken.flatMap((h, k) => {
     // The recognizer sometimes ends a word seconds late, over the following ones.
     const next = spoken.slice(k + 1).find((w) => w.startMs > h.startMs)?.startMs ?? Infinity;
@@ -40,7 +45,7 @@ export function alignVerses(
     }
   }
 
-  const times: ({ startMs: number; endMs: number } | null)[] = ref.map(() => null);
+  const times: ((typeof heard)[number] | null)[] = ref.map(() => null);
   const matched = ref.map(() => false);
   const exact = verses.map(() => 0);
   const differences: Difference[] = [];
@@ -71,6 +76,10 @@ export function alignVerses(
       j--;
     }
   }
+
+  // Two words heard as one ("some time", "sometime") start together.
+  for (let k = ref.length - 1; k > 0; k--)
+    if (!times[k - 1] && times[k]?.word === ref[k - 1].word + ref[k].word) times[k - 1] = times[k];
 
   // The word before a missed opening word is the spoken heading: never take the start from it.
   const opening = ref.findIndex((r, k) => r.verse === 0 && matched[k]);

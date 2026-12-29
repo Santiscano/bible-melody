@@ -29,7 +29,7 @@ Key ideas:
 
 ### Content scripts (`scripts/content/`)
 Idempotent commands keyed by chapter or song (`pnpm content <cmd>`):
-- `ingest-text JHN.1` → verses with provenance (raw payload cached on disk).
+- `ingest-text JHN.1` → verses with provenance (raw payload cached on disk). Verses the narrator reads with other words come from `recorded-text.json` (ADR-0017).
 - `ingest-audio JHN.1` → recording saved in `.data/audio/` (ADR-0009).
 - `align JHN.1` → verse timings (provider timings if available, else forced alignment).
 - `translation.json` → mirror translations + phrase pairs, `reviewed=false`; written by `translate` (Claude API, structured output, one retry for verses that break a rule), checked by `check`.

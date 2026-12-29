@@ -22,7 +22,7 @@
   { "en": "Lamb of God", "es": ["Cordero de Dios"] },
   { "en": "grace", "es": ["gracia"] },
   { "en": "Word", "es": ["Palabra"] },
-  { "en": "sent word", "es": ["enviaron un mensaje"] },
+  { "en": "sent word", "es": ["enviaron un mensaje", "envió un mensaje"] },
   { "en": "Nicodemus", "es": ["Nicodemo"] },
   { "en": "Pharisees", "es": ["fariseos"] },
   { "en": "Jews", "es": ["judíos"] },
@@ -38,6 +38,7 @@
   { "en": "disciples", "es": ["discípulos"] },
   { "en": "Father", "es": ["Padre"] },
   { "en": "father-in-law", "es": ["suegro"] },
+  { "en": "son-in-law", "es": ["yerno"] },
   { "en": "Son", "es": ["Hijo"] },
   { "en": "Spirit", "es": ["Espíritu"] },
   { "en": "Scriptures", "es": ["Escrituras"] },
@@ -160,5 +161,5 @@
   { "en": "Crete", "es": ["Creta"] },
   { "en": "Malta", "es": ["Malta"] },
   { "en": "Publius", "es": ["Publio"] },
-  { "en": "Send word", "es": ["Avísenles"] }
+  { "en": "Send word", "es": ["Avísenles", "enviemos un mensaje"] }
 ]

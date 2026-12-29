@@ -77,4 +77,4 @@ Same source, recording and conditions as S-014. No new source.
 ## Owner decisions (2026-12-28)
 
 - The owner asked directly for these books, and to publish them if the tests passed and everything was right. Gates 1 and 2 are recorded under that request; the story and plan were not reviewed separately. Gate 3 (merge) stays with the owner.
-- Pending: listen to JUD 1:11 and confirm what the recording says.
+- JUD 1:11: solved in S-044. An earlier edition of the BSB has the words of the recording, and the text now follows it (ADR-0017).

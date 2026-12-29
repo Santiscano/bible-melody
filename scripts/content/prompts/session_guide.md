@@ -1,0 +1,32 @@
+# Spanish written in the session
+
+Used by every agent of S-044, so that books written at the same time read as one. The rules of
+`translate_v1.md` and `validateTranslation` still decide.
+
+Goal: a faithful Spanish MIRROR of the exact English shown, for a beginner learner of English. Not a Spanish Bible.
+
+## Rules
+
+- Translate exactly what the English says, phrase by phrase. Add nothing, omit nothing, explain nothing. Never reproduce or harmonize with a Spanish Bible version: where RVR or NVI word a verse differently from the English, the English wins.
+- Keep the English clause order when natural Spanish allows it. Simple, common, neutral Latin American words. "ustedes", never "vosotros". "tú" for one person and for God.
+- Every verse is written by you, reading it in context. No scripts, templates or machine translation to produce Spanish. No shortcuts in lists, laws or genealogies: every name and number is there.
+- "tu/tus" or "su/sus" for "your" depends on whether one person or a group is addressed: read the context.
+- Capitals for God as in the English: He=Él, You=Tú, My=Mi/Mis, Your=Tu/Tus, His=Su/Sus. Attached or unstressed pronouns stay lower case (lo, le, me, te).
+- "the LORD" = "el SEÑOR"; "the Lord GOD" = "el Señor DIOS"; "Lord" = "Señor"; "my lord" (a person) = "mi señor".
+- Quotes: «…», inside them “…”, inside those ‘…’. Open and close where the English opens and closes (an English quote that stays open at the end of a verse stays open). Period and comma go after the closing mark: «Vayan», dijo él.
+- Numbers in words like the English; figures like the English when it uses figures (22,273 → 22.273).
+- Never use the words "es decir", square brackets or braces. Parentheses only where the English has them.
+- The Spanish length must be 0.8 to 1.6 times the English length for every verse.
+
+## Terms (same in all books)
+
+Names: `scripts/content/names.json` is binding, also for spelling and accents. People "-ites" are lower case (filisteos, levitas); "the Hittite" = "el hitita". A name missing from the list keeps the usual Spanish form; write it in your notes.
+Tent of Meeting = Tienda de Reunión · tabernacle = tabernáculo · Most Holy Place = Lugar Santísimo · Holy Place = Lugar Santo · sanctuary = santuario · ark of the covenant = arca del pacto · ark of the Testimony = arca del Testimonio · mercy seat = propiciatorio · veil = velo · ephod = efod · breastpiece = pectoral · Bread of the Presence / showbread = pan de la Presencia · lampstand = candelabro
+burnt offering = holocausto · sin offering = ofrenda por el pecado · guilt offering = ofrenda por la culpa · peace offering = ofrenda de paz · grain offering = ofrenda de grano · drink offering = libación · wave offering = ofrenda mecida · food offering / offering made by fire = ofrenda quemada · freewill offering = ofrenda voluntaria · pleasing aroma = aroma agradable · firstfruits = primicias · tithe = diezmo · make atonement = hacer expiación · clean / unclean = limpio / impuro · unleavened bread = pan sin levadura · Feast of Unleavened Bread = fiesta de los Panes sin Levadura · Feast of Weeks = fiesta de las Semanas · Feast of Tabernacles = fiesta de los Tabernáculos · Passover = Pascua · Sabbath = día de reposo · Jubilee = Jubileo
+covenant = pacto · testimony = testimonio · statutes = estatutos · ordinances = ordenanzas · commandments = mandamientos · precepts = preceptos · judgments = juicios · decrees = decretos · Law = Ley · Book of the Law = Libro de la Ley · loving devotion = amor fiel · faithfulness = fidelidad · righteousness = justicia · iniquity = iniquidad · transgression = transgresión · abomination = abominación · devote to destruction = destruir por completo (consagrar a la destrucción for things)
+Israelites = israelitas · house of Israel = casa de Israel · tribe = tribu · clan = clan · family = familia · foreigner = extranjero · congregation = congregación · assembly = asamblea · elders = ancianos · livestock = ganado · flock = rebaño · herd = manada (de vacas) · maidservant = sierva · servant = siervo · concubine = concubina · firstborn = primogénito · inheritance = herencia · high place(s) = lugar alto / lugares altos · mighty men = hombres valientes · mighty men of valor = guerreros valientes · treasured possession = preciada posesión · kinsman-redeemer = pariente redentor · Levitical priests = sacerdotes levitas · Asherah pole = poste de Asera · sacred pillar = pilar sagrado · idol = ídolo · carved image = imagen tallada · seer = vidente · medium = médium · spiritist = espiritista · Angel of the LORD = Ángel del SEÑOR · LORD of Hosts = SEÑOR de los Ejércitos · God Almighty = Dios Todopoderoso · God Most High = Dios Altísimo · house of the LORD = casa del SEÑOR · temple = templo · wilderness = desierto · Arabah = Arabá · foothills = tierras bajas · hill country = región montañosa · Red Sea = mar Rojo · Salt Sea = mar Salado · Great Sea = mar Grande · cubit = codo · shekel = siclo · talent = talento · ephah = efa · omer = gómer · hin = hin · bath = bato · cor = coro · seah = medida
+Repeated sentences: "This is what the LORD says" = "Así dice el SEÑOR" · "declares the LORD" = "declara el SEÑOR" · "the word of the LORD came to" = "la palabra del SEÑOR vino a" · "as surely as the LORD lives" = "tan cierto como que vive el SEÑOR" · "did evil in the sight of the LORD" = "hizo lo malo ante los ojos del SEÑOR" · "did what was right in the eyes/sight of the LORD" = "hizo lo recto ante los ojos del SEÑOR" · "rested with his fathers" = "descansó con sus padres" · "his son X reigned in his place" = "su hijo X reinó en su lugar" · "a land flowing with milk and honey" = "una tierra que mana leche y miel" · "with a mighty hand and an outstretched arm" = "con mano poderosa y brazo extendido" · "To this day" = "Hasta el día de hoy" · "cut off from his people" = "eliminado de su pueblo" · "Book of the Chronicles of the Kings of Israel/Judah" = "Libro de las Crónicas de los Reyes de Israel/Judá" · "Then the LORD said to Moses" = "Entonces el SEÑOR dijo a Moisés" · "inquire of the LORD" = "consultar al SEÑOR" · "found favor in the eyes of" = "halló gracia ante los ojos de"
+
+## Files
+
+`content dump GEN.1` prints the English: `#n` is the verse, then one segment per line. The Spanish has the same `#n` and the same number of lines, one per segment; `^` alone joins a segment to the previous one. `content pairs GEN.1 es.txt` stores it.

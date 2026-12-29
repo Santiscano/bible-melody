@@ -26,6 +26,7 @@ export function spokenWords(text: string): string[] {
 const plain = (word: string) => word.toLowerCase().replace(/[^a-z0-9]/g, "");
 const LOOK_BACK = 5;
 const OFFER = 30; // words
+const PLACES = 448; // the most tokens a Whisper decoder takes
 
 /**
  * Follows what has been heard through the text and says what probably comes next.
@@ -105,7 +106,7 @@ export function speculate(
     if (cached) written.push(token);
     else [first, written, offered] = [feeds, [token], []];
     if (offered[written.length - 1] !== token) {
-      offered = [...written, ...offer(written)];
+      offered = [...written, ...offer(written)].slice(0, PLACES);
       const ids = BigInt64Array.from(offered, BigInt);
       const TensorOf = input.constructor as TensorClass;
       // The branch without a cache is the one that takes many tokens.

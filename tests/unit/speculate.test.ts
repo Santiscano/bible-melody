@@ -135,6 +135,13 @@ describe("S-044 AC2: the model decides every token", () => {
     expect((await write(decoder, 6)).out).toEqual(answer);
     expect(inputs).toHaveLength(2);
   });
+
+  it("never offers more tokens than Whisper has places for (S-045)", async () => {
+    const { decoder, inputs } = fakeDecoder(answer);
+    speculate(decoder, () => Array<number>(500).fill(2));
+    await write(decoder, 1);
+    expect(inputs[0]).toHaveLength(448);
+  });
 });
 
 describe("S-044 AC2: pass lengths on the graphics card", () => {

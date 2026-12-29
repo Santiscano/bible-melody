@@ -50,6 +50,20 @@ test("a learner opens a song and the lyrics follow the video", async ({ page }) 
   await expect(page.getByText("+0,25 s")).toBeVisible();
   await page.getByRole("button", { name: "Retrasar la letra" }).click();
   await expect(page.getByText("0,00 s")).toBeVisible();
+
+  const later = page.getByRole("button", { name: "Retrasar 5 segundos la letra" });
+  for (const value of ["−5,00 s", "−10,00 s", "−15,00 s", "−20,00 s"]) {
+    await later.click();
+    await expect(page.getByText(value)).toBeVisible();
+  }
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(page.getByText("−20,00 s")).toBeVisible();
+  const earlier = page.getByRole("button", { name: "Adelantar 5 segundos la letra" });
+  for (const value of ["−15,00 s", "−10,00 s", "−5,00 s", "0,00 s"]) {
+    await earlier.click();
+    await expect(page.getByText(value, { exact: true })).toBeVisible();
+  }
 });
 
 test("on a phone the video stays at least 200 by 200 pixels", async ({ page }) => {

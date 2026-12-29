@@ -48,10 +48,10 @@ describe("S-034 AddSongInput", () => {
     const input = { ...ok, title: "T", artist: "A", offsetMs: 1500 };
     expect(AddSongInput.parse(input)).toEqual(input);
   });
-  it.each([-10_000, 0, 10_000])("AC2 accepts offsetMs %i", (offsetMs) => {
+  it.each([-20_000, 0, 600_000])("AC2, S-047 AC3 accepts offsetMs %i", (offsetMs) => {
     expect(AddSongInput.safeParse({ ...ok, offsetMs }).success).toBe(true);
   });
-  it.each([-10_001, 10_001, 1.5, "100"])("AC2 refuses offsetMs %s and names it", (offsetMs) => {
+  it.each([1e20, 1.5, "100"])("AC2 refuses offsetMs %s and names it", (offsetMs) => {
     expect(fieldsOf({ ...ok, offsetMs })).toEqual(["offsetMs"]);
   });
   it.each([["title"], ["artist"]])("AC2 refuses an empty or oversized %s", (field) => {

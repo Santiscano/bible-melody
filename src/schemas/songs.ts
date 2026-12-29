@@ -82,8 +82,8 @@ export const IngestionTranslation = z.object({
 export type IngestionTranslation = z.infer<typeof IngestionTranslation>;
 
 export const VideoId = z.string().regex(/^[\w-]{11}$/);
-/** Same bounds as `SaveOffsetInput`: 10 s either way. */
-const OffsetMs = z.number().int().min(-10_000).max(10_000);
+/** Any whole number of ms, as in `SaveOffsetInput` (S-047). */
+const OffsetMs = z.number().int();
 
 /**
  * `POST /api/songs`. Field names in errors are the only thing the API answers back about it.

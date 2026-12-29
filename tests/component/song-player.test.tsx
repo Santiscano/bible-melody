@@ -156,13 +156,29 @@ describe("S-011 song page", () => {
     expect(player.seekTo).not.toHaveBeenCalled();
   });
 
-  it("AC4 stops at ±10 s, the most the song can keep, and announces the value", async () => {
-    await open(9750);
-    const later = screen.getByRole("button", { name: "Adelantar la letra" });
-    await userEvent.click(later);
-    expect(screen.getByText("+10,00 s").getAttribute("aria-live")).toBe("polite");
-    expect(later.hasAttribute("disabled")).toBe(true);
-    expect(saveOffset).toHaveBeenLastCalledWith({ songId: "AAAAAAAAAAA", offsetMs: 10_000 });
+  it.each([
+    ["Adelantar la letra", 9_750, 10_250, "+10,25 s"],
+    ["Retrasar la letra", -9_750, -10_250, "−10,25 s"],
+  ])("S-047 AC1 %s goes past 10 s and announces the value", async (name, from, to, text) => {
+    await open(from);
+    const button = screen.getByRole("button", { name });
+    await userEvent.click(button);
+    await userEvent.click(button);
+    expect(screen.getByText(text).getAttribute("aria-live")).toBe("polite");
+    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(saveOffset).toHaveBeenLastCalledWith({ songId: "AAAAAAAAAAA", offsetMs: to });
+  });
+
+  it("S-047 AC2 moves 5 s at once, and a line is found 20 s later in the video", async () => {
+    await open();
+    const later = screen.getByRole("button", { name: "Retrasar 5 segundos la letra" });
+    for (let i = 0; i < 4; i++) await userEvent.click(later);
+    expect(screen.getByText("−20,00 s")).toBeTruthy();
+    expect(saveOffset).toHaveBeenLastCalledWith({ songId: "AAAAAAAAAAA", offsetMs: -20_000 });
+    await userEvent.click(screen.getByRole("button", { name: "Escuchar línea 2" }));
+    expect(player.seekTo).toHaveBeenLastCalledWith(23, true);
+    await userEvent.click(screen.getByRole("button", { name: "Adelantar 5 segundos la letra" }));
+    expect(screen.getByText("−15,00 s")).toBeTruthy();
   });
 
   it("stops the player when leaving the page", async () => {

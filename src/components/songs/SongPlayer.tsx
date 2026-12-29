@@ -20,8 +20,8 @@ type Props = {
 };
 
 const STEP_MS = 250;
-/** The most the song document accepts (SaveOffsetInput). */
-const MAX_OFFSET_MS = 10_000;
+/** For videos that start long before or after the lyrics (S-047). */
+const BIG_STEP_MS = 5000;
 
 /** "+0,25 s", "0,00 s", "−0,25 s". */
 const formatOffset = (ms: number) =>
@@ -147,7 +147,7 @@ export function SongPlayer({ song, saveOffset, mineLyric, logListening, editHref
   };
 
   const shift = async (delta: number) => {
-    const next = Math.min(MAX_OFFSET_MS, Math.max(-MAX_OFFSET_MS, offsetRef.current + delta));
+    const next = offsetRef.current + delta;
     offsetRef.current = next;
     setOffset(next);
     const result = await saveOffset({ songId: song.id, offsetMs: next }).catch(
@@ -263,16 +263,27 @@ export function SongPlayer({ song, saveOffset, mineLyric, logListening, editHref
               {es.player.spanish}
             </button>
           </div>
-          <div role="group" aria-label={es.songs.offset} className="flex items-center gap-1">
-            <span aria-hidden="true" className="pr-1 text-sm text-olive">
+          <div
+            role="group"
+            aria-label={es.songs.offset}
+            className="flex flex-wrap items-center gap-1"
+          >
+            <span aria-hidden="true" className="pr-1 text-sm text-olive max-[380px]:w-full">
               {es.songs.offset}
             </span>
+            <button
+              type="button"
+              className={`${round} text-sm`}
+              aria-label={es.songs.muchLater}
+              onClick={() => void shift(-BIG_STEP_MS)}
+            >
+              −5
+            </button>
             <button
               type="button"
               className={round}
               aria-label={es.songs.later}
               onClick={() => void shift(-STEP_MS)}
-              disabled={offset <= -MAX_OFFSET_MS}
             >
               −
             </button>
@@ -284,9 +295,16 @@ export function SongPlayer({ song, saveOffset, mineLyric, logListening, editHref
               className={round}
               aria-label={es.songs.earlier}
               onClick={() => void shift(STEP_MS)}
-              disabled={offset >= MAX_OFFSET_MS}
             >
               +
+            </button>
+            <button
+              type="button"
+              className={`${round} text-sm`}
+              aria-label={es.songs.muchEarlier}
+              onClick={() => void shift(BIG_STEP_MS)}
+            >
+              +5
             </button>
           </div>
         </div>

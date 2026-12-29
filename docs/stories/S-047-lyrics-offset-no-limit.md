@@ -62,3 +62,5 @@ Remove the bounds from `SaveOffsetInput` and the add-song `OffsetMs` (both keep 
 - Risk: item 3 (the songs API and the form now accept offsets they refused before; nothing accepted before is refused).
 
 ## Review
+- 2026-12-29, `code-reviewer`: **APPROVE**, no blockers or majors. Fixed after the review: the e2e test waits for each save, the API privacy test sends an invalid offset again, new tests for a refused offset in the player's save, and the skill names the 5 s buttons.
+- Follow-up (minor, already there at +10 s): with a large positive offset, a card whose line would fall before the start of the video plays from 0:00 with the wrong lyrics and does not stop by itself (`ClipPlayer`). Treat such a line as not in the video.

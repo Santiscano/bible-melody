@@ -448,7 +448,7 @@ describe("S-034 AC12 private data stays private", () => {
       await keep(add());
       await keep(add(addBody(), WRONG_TOKEN));
       await keep(status(VIDEO, null));
-      await keep(add(addBody({ offsetMs: 99_999 })));
+      await keep(add(addBody({ offsetMs: 1.5 })));
       await keep(add({ youtubeUrl: "https://evil.example", lrclibId: "x" }));
       const bad = await POST(postRequest("{broken", TOKEN, true));
       bodies.push(await bad.text());

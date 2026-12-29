@@ -53,10 +53,11 @@ test("a learner opens a song and the lyrics follow the video", async ({ page }) 
 
   const later = page.getByRole("button", { name: "Retrasar 5 segundos la letra" });
   for (const value of ["−5,00 s", "−10,00 s", "−15,00 s", "−20,00 s"]) {
+    const saved = page.waitForResponse((r) => r.request().method() === "POST");
     await later.click();
+    await saved;
     await expect(page.getByText(value)).toBeVisible();
   }
-  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(page.getByText("−20,00 s")).toBeVisible();
   const earlier = page.getByRole("button", { name: "Adelantar 5 segundos la letra" });

@@ -2,7 +2,7 @@
 id: S-046
 title: "Songs: add a song by pasting its lyrics and syncing them by hand"
 type: feature
-status: in-progress
+status: in-review
 size: L
 epic: Songs
 depends_on: [S-011, S-018, S-034, S-035, S-038]

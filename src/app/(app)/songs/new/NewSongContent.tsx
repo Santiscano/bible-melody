@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { AddSongForm } from "@/components/songs/AddSongForm";
 import { SongsAddUnavailable } from "@/components/songs/SongsAddUnavailable";
@@ -31,6 +32,12 @@ export async function NewSongContent({ searchParams }: NewSongContentProps) {
               video.success ? `https://www.youtube.com/watch?v=${video.data}` : undefined
             }
           />
+          <Link
+            href={video.success ? `/songs/new/paste?v=${video.data}` : "/songs/new/paste"}
+            className="mt-4 inline-flex min-h-11 items-center underline underline-offset-4"
+          >
+            {es.paste.link}
+          </Link>
         </>
       ) : (
         <SongsAddUnavailable />

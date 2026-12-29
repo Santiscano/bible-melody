@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from "react";
+import { LyricsCredit } from "@/components/songs/LyricsCredit";
 import { es } from "@/i18n/es";
 import { playAudio } from "@/lib/media";
 import { embedProblem, loadYouTubeApi, type YouTubePlayer } from "@/lib/youtube";
@@ -110,7 +111,7 @@ function VideoClip({ ref, card, speed, onEnd, onPlaying, onStopped, onProblem }:
   /** A seek is under way: YouTube may still answer the position from before it. */
   const seeking = useRef(false);
   const seekingSince = useRef<number | null>(null);
-  const { startMs, endMs, video } = card.snapshot;
+  const { startMs, endMs, video, lyrics } = card.snapshot;
   const videoId = video?.videoId;
   const offset = card.offsetMs ?? 0;
 
@@ -247,7 +248,10 @@ function VideoClip({ ref, card, speed, onEnd, onPlaying, onStopped, onProblem }:
           {es.songs.video(video.title, video.channelTitle)}
         </a>
       </p>
-      <p className="text-sm text-olive">{es.songs.lyricsSource}</p>
+      <LyricsCredit
+        credit={lyrics?.source === "pasted" ? lyrics.origin : undefined}
+        className="text-sm text-olive"
+      />
     </section>
   );
 }

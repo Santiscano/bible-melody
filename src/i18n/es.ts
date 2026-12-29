@@ -83,6 +83,11 @@ export const es = {
     video: (title: string, channel: string) => `Video: «${title}» — ${channel} · YouTube`,
     lyricsSource:
       "Letra sincronizada: LRCLIB (lrclib.net). Letra © sus autores y editores; uso personal de estudio.",
+    lyricsCopiedFrom: "Letra copiada de: ",
+    lyricsCopiedNote:
+      ". Sincronizada a mano en esta app, no por YouTube. Letra © sus autores y editores; uso personal de estudio.",
+    lyricsByEar:
+      "Letra transcrita de oído. Sincronizada a mano en esta app, no por YouTube. Letra © sus autores y editores; uso personal de estudio.",
     translationNote: "Traducción de estudio generada automáticamente (no oficial).",
     shortcuts:
       "Teclado: espacio reproduce o pausa, flechas cambian de línea, E inglés, S español. Con el video seleccionado, las teclas son de YouTube.",
@@ -226,6 +231,59 @@ export const es = {
     addOne: "Agregar una canción",
     refresh: "Actualizar",
     stillWorking: "Esto está tardando más de lo normal.",
+  },
+  paste: {
+    title: "Pegar la letra",
+    link: "Pegar la letra",
+    fields: {
+      title: "Título",
+      artist: "Artista",
+      lyrics: "Letra en inglés",
+      detail: "Detalle del origen",
+      detailOptional: "Detalle del origen (opcional)",
+      url: "Dirección web de la página oficial",
+    },
+    lyricsHelp: "Una línea cantada por fila, tal como suena. Las filas en blanco no cuentan.",
+    refusedOrigins:
+      "No copies la letra de sitios de letras ni de la descripción, los comentarios o los subtítulos de YouTube. Revisa que el sitio oficial permita copiarla.",
+    originQuestion: "¿De dónde copiaste la letra?",
+    origins: {
+      officialSite: "Sitio oficial del artista o la editorial",
+      booklet: "Cuadernillo o partitura que tengo",
+      byEar: "La transcribí de oído",
+    },
+    errors: {
+      youtubeUrl: "Pega un enlace de YouTube válido",
+      title: "Escribe el título (máximo 200 caracteres)",
+      artist: "Escribe el artista (máximo 200 caracteres)",
+      lyrics: "Pega la letra: hasta 200 líneas, 200 caracteres por línea y 10000 en total",
+      originKind: "Elige de dónde copiaste la letra",
+      originDetail: "Escribe el detalle del origen (máximo 200 caracteres)",
+      originUrl: "Escribe una dirección que empiece por http:// o https://",
+    },
+    next: "Continuar",
+    syncTitle: "Sincronizar la letra",
+    syncHelp:
+      "Reproduce el video y marca cada línea cuando empiece a cantarse, con el botón o la tecla T.",
+    videoKeys: "Con el video seleccionado, las teclas son de YouTube.",
+    tap: (n: number) => `Marcar línea ${n}`,
+    tapDone: "Marcar línea",
+    undo: "Deshacer último toque",
+    redo: (n: number) => `Repetir desde la línea ${n}`,
+    preview: "Escuchar desde el inicio",
+    timedAt: (time: string) => `Empieza en ${time}`,
+    nextLine: "Sigue esta línea",
+    allTimed: "Todas las líneas están marcadas. Escúchalas desde el inicio antes de guardar.",
+    edit: "Editar letra",
+    save: "Guardar",
+    saved: "Canción guardada. Abriendo…",
+    missing: (n: number) =>
+      n === 1 ? "Falta 1 línea por marcar" : `Faltan ${n} líneas por marcar`,
+    badTimes: "Los tiempos no sirven. Repite las marcas desde la línea que falla.",
+    checkFields: "Revisa los campos marcados.",
+    videoUnavailable: "Este video no está disponible en YouTube, así que no se puede guardar.",
+    sessionEnded:
+      "Tu sesión terminó. Inicia sesión en otra pestaña y vuelve a intentarlo aquí; tus marcas siguen guardadas en esta página.",
   },
   errors: {
     title: "No se pudo cargar la página",

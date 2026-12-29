@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/player/icons";
+import { LyricsCredit } from "@/components/songs/LyricsCredit";
 import { es } from "@/i18n/es";
 import { controlOwnsKey } from "@/lib/media";
 import { type LogListening, useListeningTime } from "@/lib/use-listening-time";
 import { currentVerseIndex } from "@/lib/sync";
-import { embedProblem, loadYouTubeApi, type YouTubePlayer } from "@/lib/youtube";
+import { playerProblemText, scrollBelowPlayer, useYouTubePlayer } from "@/lib/use-youtube-player";
 import type { SaveOffsetInput, SaveOffsetResult, SongView } from "@/schemas/content";
 import type { MineLyricInput, MineResult } from "@/schemas/learning";
 
@@ -29,65 +30,29 @@ const formatOffset = (ms: number) =>
 
 export function SongPlayer({ song, saveOffset, mineLyric, logListening, editHref }: Props) {
   const { lines } = song;
-  const host = useRef<HTMLDivElement>(null);
-  const player = useRef<YouTubePlayer | null>(null);
+  const {
+    hostRef: host,
+    playerRef: player,
+    ready,
+    playing,
+    problem,
+  } = useYouTubePlayer(song.videoId);
   const listRef = useRef<HTMLOListElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   /** Read on every frame, so a ref as well as state. */
   const offsetRef = useRef(song.offsetMs);
 
-  const [ready, setReady] = useState(false);
-  const [playing, setPlaying] = useState(false);
   useListeningTime(playing, logListening);
   const [index, setIndex] = useState(-1);
   const [offset, setOffset] = useState(song.offsetMs);
   const [showEn, setShowEn] = useState(true);
   const [showEs, setShowEs] = useState(true);
-  const [problem, setProblem] = useState("");
   const [message, setMessage] = useState("");
   /** Units in the deck: a chorus line shows as added everywhere it repeats. */
   const [mined, setMined] = useState<ReadonlySet<number>>(() => new Set(song.minedUnits));
   const [saving, setSaving] = useState<number | null>(null);
   /** The player answers only after onReady, and never once YouTube reports a problem. */
   const usable = ready && !problem;
-
-  useEffect(() => {
-    const container = host.current;
-    if (!container) return;
-    let gone = false;
-    // YouTube replaces this element with its iframe: React never manages it.
-    const target = document.createElement("div");
-    container.replaceChildren(target);
-    loadYouTubeApi()
-      .then((YT) => {
-        if (gone) return;
-        player.current = new YT.Player(target, {
-          videoId: song.videoId,
-          width: "100%",
-          height: "100%",
-          playerVars: { playsinline: 1, rel: 0, origin: window.location.origin },
-          events: {
-            onReady: () => setReady(true),
-            onStateChange: ({ data }) => setPlaying(data === YT.PlayerState.PLAYING),
-            onError: ({ data }) =>
-              setProblem(
-                embedProblem(data, window.location.hostname) === "use-localhost"
-                  ? es.songs.useLocalhost(window.location.port)
-                  : es.songs.unavailable,
-              ),
-          },
-        });
-      })
-      .catch(() => !gone && setProblem(es.songs.scriptFailed));
-    // Leaving the page (or Next.js hiding it) stops the video: no hidden playback.
-    return () => {
-      gone = true;
-      player.current?.destroy();
-      player.current = null;
-      container.replaceChildren();
-      setPlaying(false);
-    };
-  }, [song.videoId]);
 
   useEffect(() => {
     if (!playing) return;
@@ -101,21 +66,12 @@ export function SongPlayer({ song, saveOffset, mineLyric, logListening, editHref
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [lines, playing]);
+  }, [lines, playing, player]);
 
   useEffect(() => {
     if (index < 0 || !playing) return;
     const line = listRef.current?.children[index];
-    const player = sectionRef.current?.getBoundingClientRect();
-    if (!line || !player) return;
-    const box = line.getBoundingClientRect();
-    // On a phone the sticky player sits above the lyrics: stop the line just under it.
-    const coversLyrics = player.left < box.right && player.right > box.left;
-    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({
-      top: window.scrollY + box.top - (coversLyrics ? player.bottom + 8 : 96),
-      behavior: calm ? "auto" : "smooth",
-    });
+    if (line && sectionRef.current) scrollBelowPlayer(line, sectionRef.current);
   }, [index, playing]);
 
   const goTo = useCallback(
@@ -125,13 +81,13 @@ export function SongPlayer({ song, saveOffset, mineLyric, logListening, editHref
       player.current?.playVideo();
       setIndex(next);
     },
-    [lines],
+    [lines, player],
   );
 
   const togglePlay = useCallback(() => {
     if (playing) player.current?.pauseVideo();
     else player.current?.playVideo();
-  }, [playing]);
+  }, [playing, player]);
 
   const mine = async (target: number) => {
     const line = lines[target];
@@ -202,7 +158,7 @@ export function SongPlayer({ song, saveOffset, mineLyric, logListening, editHref
         />
         {problem && (
           <p role="alert" className="px-4 pt-3 font-semibold">
-            {problem}
+            {playerProblemText(problem, es.songs.unavailable)}
           </p>
         )}
         <p className="px-4 pt-2 text-sm text-olive lg:px-0">
@@ -363,7 +319,7 @@ export function SongPlayer({ song, saveOffset, mineLyric, logListening, editHref
           ))}
         </ol>
         <footer className="mt-10 space-y-2 text-sm leading-relaxed text-olive">
-          <p>{es.songs.lyricsSource}</p>
+          <LyricsCredit credit={song.credit} />
           <p>{es.songs.translationNote}</p>
           <p className="hidden sm:block">{es.songs.shortcuts}</p>
         </footer>

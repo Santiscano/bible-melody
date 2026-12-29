@@ -507,6 +507,13 @@ Types for T8 are in `schemas/songs`: `PastedSongInput`, `PastedField`, `PASTED_L
 `durationMs`, so pass the real video length (not 0). `savePastedSongAction` answers `missingTimes` before `badTimes`.
 `repo-hygiene` stays red until `songs/new/paste/page.tsx` exists.
 
+**frontend-dev, T5, T6, T8 (2026-12-29).** Credit, shared player hook (`lib/use-youtube-player.ts`) and the paste screen
+are in place; 866 component and unit tests, `tsc`, ESLint and `next build` pass; no browser run yet. The YouTube logic is
+now shared by `SongPlayer` and `LyricsSync` (`ClipPlayer` keeps its own). For T9: sticky video height and the followed
+line at 320 px, `T` after pressing play inside the video, pause on hidden tab and out of view, lyrics gone after leaving
+and coming back, and an expired session during «Guardar». Still open for the PR: `docs/architecture.md` and the
+`lyrics-and-youtube` skill.
+
 ## Review
 (code-reviewer)
 

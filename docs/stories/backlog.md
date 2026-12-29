@@ -69,6 +69,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-043 | Matthew, Mark and Luke | feature | in-review |
 | S-044 | Genesis to 2 Chronicles, faster recognition, and text that follows the recording | feature | in-review |
 | S-045 | Ezra to Esther, Job, Proverbs to Hosea | feature | in-review |
+| S-048 | Joel to Malachi: the Bible is complete | feature | in-review |
 | S-025 | Review session audio: replace `preload="auto"` so each card does not pull a whole chapter mp3 from openbible.com (S-024 licensing C2) | chore | in-review |
 
 ## Done

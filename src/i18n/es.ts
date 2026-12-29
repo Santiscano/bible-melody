@@ -169,6 +169,7 @@ export const es = {
     shortcuts: "Teclado: espacio empieza o detiene, flechas cambian de frase.",
   },
   songsAdd: {
+    unsavedWarning: "Tienes cambios sin guardar. ¿Quieres salir y perderlos?",
     title: "Agregar canción",
     intro:
       "Pega el enlace del video y el número de la letra en LRCLIB. Te avisamos cuando esté lista.",

@@ -18,7 +18,7 @@ Source of truth: ADR-0006.
 ## Playback (web)
 - Load IFrame API once; `new YT.Player(el, {videoId, playerVars: {playsinline: 1, rel: 0}})`.
 - Sync loop with `requestAnimationFrame`: `t = player.getCurrentTime()*1000 + song.offset_ms`; binary-search current line.
-- Offset control: ±250 ms buttons, persisted per song.
+- Offset control: ±250 ms and ±5 s buttons, no limit (S-047), persisted per song.
 - Lyric card clip: `seekTo(start/1000, true)`, play, pause when `t >= end + 250`.
 - Player stays visible (can be small) — never hidden or zero-sized.
 - If `onError` (video unavailable) → show text-only fallback and flag the song.

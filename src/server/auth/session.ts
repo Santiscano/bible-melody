@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Role, SessionUser } from "@/schemas/auth";
@@ -29,9 +30,12 @@ export async function resolveSession(
 }
 
 /** Deduplicated inside one render pass only (React `cache`); actions and handlers read afresh. */
-export const getCurrentUser = cache(async (): Promise<SessionUser | null> =>
-  resolveSession((await cookies()).get(SESSION_COOKIE)?.value, new Date()),
-);
+export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  // cookies() can also resolve while Next prerenders for a link; the clock waits for the request.
+  await io();
+  return resolveSession(token, new Date());
+});
 
 /** Pages: no session means the login screen. Call before reading any learner data. */
 export async function requirePageUser(): Promise<SessionUser> {

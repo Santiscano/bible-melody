@@ -58,6 +58,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-016 | Translation review/fix UI | feature | in-review |
 | S-017 | Progress dashboard (cards per stage, streak, minutes listened) | feature | in-review |
 | S-018 | Login and admin role: every page, route and action requires a session; only admins add songs (replaces ADR-0013 flag). Slice 1; registration of basic users, per-user decks and deploy/hosting ADR are later stories. Public access still needs S-024 licensing C4 (self-host the aligned mp3s or get OpenBible's OK) | feature | in-review |
+| S-025 | Review session audio: replace `preload="auto"` so each card does not pull a whole chapter mp3 from openbible.com (S-024 licensing C2) | chore | in-review |
 | S-026 | Acts 1 to 6 | feature | done |
 | S-028 | Acts 7 to 10 | feature | done |
 | S-029 | Acts 11 to 14 | feature | in-review |
@@ -70,7 +71,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-044 | Genesis to 2 Chronicles, faster recognition, and text that follows the recording | feature | in-review |
 | S-045 | Ezra to Esther, Job, Proverbs to Hosea | feature | in-review |
 | S-048 | Joel to Malachi: the Bible is complete | feature | in-review |
-| S-025 | Review session audio: replace `preload="auto"` so each card does not pull a whole chapter mp3 from openbible.com (S-024 licensing C2) | chore | in-review |
+| S-049 | Session: read the clock only for a real request (Next prerender error in the app layout) | bug | in-review |
 
 ## Done
 (empty)

@@ -1,5 +1,13 @@
 "use client";
-import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { Icon } from "@/components/player/icons";
 import { es } from "@/i18n/es";
 import { controlOwnsKey } from "@/lib/media";
@@ -62,7 +70,18 @@ export function LyricsSync(props: Props) {
     playerRef.current?.playVideo();
   };
 
-  useEffect(() => sectionRef.current?.focus(), []);
+  // The page keeps the scroll of the long form before this screen. Start at the top or, when the
+  // line to tap does not fit there (a phone), with that line just under the video.
+  const openAtNextLine = useEffectEvent(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    section.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+    const line = listRef.current?.children[Math.min(starts.length, lines.length - 1)];
+    if (line && line.getBoundingClientRect().bottom > window.innerHeight)
+      scrollBelowPlayer(line, section);
+  });
+  useEffect(() => openAtNextLine(), []);
 
   // Keys pressed inside the YouTube frame never reach this page: take the focus back on play.
   useEffect(() => {

@@ -446,25 +446,25 @@ Paths are under `tests/`.
 
 | AC | Test | Status |
 |----|------|--------|
-| AC1 | integration/songs-paste::"AC1 publishes the tapped lines with … as the origin", "AC1 a mined line…", "AC1 P4 P11…", "AC1 the last line ends with the video…", "AC1 P3 P6…", "AC1 P7…" | RED (T1) |
-| AC1 | unit/tap-sync::"AC1 each line ends…", "AC1 the last line ends with the video…"; unit/songs-paste-input::"AC1 …" (origins, stored shapes) | RED (T1) |
-| AC1 | component/paste-song::"AC1 sends the typed values…", "AC1 sends the pasted text and the times…"; song-player, clip-player::"AC1 …" (P5 credit); songs-add-pages::"AC1 …" | RED (T1) |
-| AC1 | e2e/songs-paste.spec.ts (T9, not written yet) | pending (T9) |
-| AC2 | unit/tap-sync::"AC2 …" (rows, keepMatching); component/paste-song::"AC2 …" | RED (T1) |
-| AC3 | unit/tap-sync::"AC3 …"; component/paste-song::"AC3 …" (button, T, Space, focus in the iframe), "P9 AC3…"; e2e (T9) | RED (T1) |
-| AC4 | unit/tap-sync::"AC4 …"; component/paste-song::"AC4 …" | RED (T1) |
-| AC5 | component/paste-song::"AC5 plays from the start…"; integration/songs-paste::"AC5 AC7 'Continuar' stores nothing…" | RED (T1) |
-| AC6 | unit/tap-sync::"AC3 AC6 ignores a tap…"; integration/songs-paste::"AC6 with times … lines are missing"; component/paste-song::"AC6 …" | RED (T1) |
-| AC7 | unit/songs-paste-input::"AC7 …"; integration/songs-paste::"AC7 …"; component/paste-song::"AC7 …" | RED (T1) |
-| AC8 | integration/songs-paste::"AC8 …"; component/paste-song::"AC8 …" | RED (T1) |
-| AC9 | integration/songs-paste::"AC9 …" | RED (T1) |
-| AC10 | integration/songs-paste::"AC10 …"; component/paste-song::"AC10 …" | RED (T1) |
-| AC11 | integration/auth-coverage::"AC11 …" and the S-018 manifest; integration/songs-paste::"AC11 …"; component/songs-add-pages::"AC11 …"; unit/repo-hygiene::"AC11 …" | RED (T1) |
-| AC12 | component/unsaved-warning::"AC12 …"; component/paste-song::"AC12 …"; e2e (T9) | RED (T1) |
-| AC13 | integration/songs-paste::"AC13 …"; integration/song-publish::"AC13 pull and publish…" | RED (T1) |
+| AC1 | integration/songs-paste::"AC1 publishes the tapped lines with … as the origin", "AC1 a mined line…", "AC1 P4 P11…", "AC1 the last line ends with the video…", "AC1 P3 P6…", "AC1 P7…" | green |
+| AC1 | unit/tap-sync::"AC1 each line ends…", "AC1 the last line ends with the video…"; unit/songs-paste-input::"AC1 …" (origins, stored shapes) | green |
+| AC1 | component/paste-song::"AC1 sends the typed values…", "AC1 sends the pasted text and the times…"; song-player, clip-player::"AC1 …" (P5 credit); songs-add-pages::"AC1 …" | green |
+| AC1 | e2e/songs-paste::"AC1-AC6 paste, tap, … publish and study", "AC1 P3 P6 the server asked YouTube only…" | green |
+| AC2 | unit/tap-sync::"AC2 …" (rows, keepMatching); component/paste-song::"AC2 …"; e2e/songs-paste::"AC1-AC6…" | green |
+| AC3 | unit/tap-sync::"AC3 …"; component/paste-song::"AC3 …" (button, T, Space, focus in the iframe), "P9 AC3…"; e2e/songs-paste::"AC1-AC6…", "AC3 T taps after pressing play inside the video", "P8 P9 at 320 px…", "P8 at 320 px: the first line to tap…" | PASS after the fix (first line at 320 px, see QA) |
+| AC4 | unit/tap-sync::"AC4 …"; component/paste-song::"AC4 …"; e2e/songs-paste::"AC1-AC6…" | green |
+| AC5 | component/paste-song::"AC5 plays from the start…"; integration/songs-paste::"AC5 AC7 'Continuar' stores nothing…"; e2e/songs-paste::"AC1-AC6…" | green |
+| AC6 | unit/tap-sync::"AC3 AC6 ignores a tap…"; integration/songs-paste::"AC6 with times … lines are missing"; component/paste-song::"AC6 …"; e2e/songs-paste::"AC1-AC6…", "AC6 AC8 AC10 a refused save…" | green |
+| AC7 | unit/songs-paste-input::"AC7 …"; integration/songs-paste::"AC7 …"; component/paste-song::"AC7 …" | green |
+| AC8 | integration/songs-paste::"AC8 …"; component/paste-song::"AC8 …"; e2e/songs-paste::"AC1-AC6…", "AC6 AC8 AC10…" | green |
+| AC9 | integration/songs-paste::"AC9 …" | green |
+| AC10 | integration/songs-paste::"AC10 …"; component/paste-song::"AC10 …"; e2e/songs-paste::"AC10 a video that cannot be embedded…" | green |
+| AC11 | integration/auth-coverage::"AC11 …" and the S-018 manifest; integration/songs-paste::"AC11 …"; component/songs-add-pages::"AC11 …"; unit/repo-hygiene::"AC11 …"; e2e/songs-paste::"AC11 a `user` and a visitor…" | green |
+| AC12 | component/unsaved-warning::"AC12 …"; component/paste-song::"AC12 …"; e2e/songs-paste::"AC12 …" (link and logout, reload and another site, Back) | green |
+| AC13 | integration/songs-paste::"AC13 …"; integration/song-publish::"AC13 pull and publish…" | green |
 | AC14 | all existing suites, assertions unchanged; unit/songs-paste-input::"AC14 …", integration/songs-paste::"AC14 …", component/clip-player::"AC14 …" (regression, green now) | green (regression) |
 
-Licensing: P1-P2 `songs-paste-input`, `paste-song`; P3 `songs-paste`; P4 `tap-sync`, `songs-paste`; P5 `song-player`, `clip-player`; P6 `songs-paste`, `repo-hygiene`; P7 `songs-paste`; P8-P10 `paste-song`, `unsaved-warning` (320 px check in e2e, T9); P11 `songs-paste`.
+Licensing: P1-P2 `songs-paste-input`, `paste-song`; P3 `songs-paste`; P4 `tap-sync`, `songs-paste`; P5 `song-player`, `clip-player`; P6 `songs-paste`, `repo-hygiene`; P7 `songs-paste`; P8-P10 `paste-song`, `unsaved-warning` (320 px, pause and focus also in `e2e/songs-paste`); P11 `songs-paste`.
 
 ## Handoffs
 **qa-engineer, T1 (2026-12-29).** The tests are written and fail because the code is missing. Build to these names
@@ -518,4 +518,37 @@ and coming back, and an expired session during «Guardar». Still open for the P
 (code-reviewer)
 
 ## QA
-(qa-engineer)
+(qa-engineer, T9, 2026-12-29) **Verdict: FAIL**, one bug (AC3 on a 320 px screen). Everything else passes.
+
+**Runs** (S-047 merged): Vitest 72 files, 1444 tests passed; `next build` ok; Playwright 80 passed, 1 failed (the bug),
+1 skipped; `tsc` and ESLint on `tests` clean (ESLint on the repo: 0 errors, 2 warnings in files this story does not change). In one earlier run of
+`songs-paste` alone the admin sign-in setup timed out once; it passed on every rerun.
+
+**Bug: at 320x640 the line to tap is not visible when the sync screen opens.** Steps: paste 10 lines on a phone-sized
+window and press «Continuar». The page keeps the scroll of the details form: the sticky video and buttons cover lines
+1 to 8, and the screen shows the last lines under «Marcar línea 1» (line 1 measured at y -69 to -1, free space 422 to
+640). After the first tap the page follows correctly. At 1280 px the same kept scroll hides the heading and the help
+text. Failing test: `songs-paste.spec` "P8 at 320 px: the first line to tap can be seen when the screen opens".
+Scrolling to the top alone would not fix 320 px (heading and help push line 1 below the fold): the screen should bring
+the next line just under the sticky block, as it does while following.
+
+**`next dev` run** (memory database, faked YouTube, invented lyric): check and save ran; the terminal shows the two
+`POST /songs/new/paste` lines and `[songs-paste] DEVDEVDEV01 attempt 1: pendingTranslation`, with no lyric and no title.
+
+**Seen, not from this story:** the server prints «Route "/": Next.js encountered the unstable value `new Date()` while
+prerendering» (`src/server/auth/session.ts:33`, S-018) in `next dev` and in the e2e run. Not checked on `main`.
+
+**After the fix (orchestrator, 2026-12-29): the bug is fixed.** `LyricsSync` opens at the top of the page and, when the
+next line does not fit there, brings it just under the video. Full Vitest: 1444 passed. Full Playwright: 81 passed, 1
+skipped. `next build`, `tsc`: ok. ESLint on the changed files: no errors. Checked in a new screenshot at 320 px. The
+`new Date()` message also appears in the S-047 branch, which has no S-046 code, so it is not from this story.
+
+Risk: items 1 (stored shape of songs and cards, additive), 2 (two admin-only actions) and 4 (atomic replacement of
+failed records). `/review-story` covers them, with `security-review` and the P1-P12 check.
+
+**Still needs a manual check with real YouTube and real browsers** (the e2e fake cannot prove these):
+- `T` after pressing play inside the real player (proven with a cross-origin stand-in frame).
+- The browser's own Back button and leaving on a phone (tests use `history.back()`; iOS Safari may not warn on close).
+- Real tab switch and backgrounding a phone (hidden tab and out of view were simulated).
+- Videos that refuse embedding, ads, and tap accuracy (ADR-0018: 90% of lines within 500 ms).
+

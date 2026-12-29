@@ -17,6 +17,9 @@ export const NO_SESSION = { cookies: [], origins: [] };
 /** Fixed 40-character token the e2e server runs with: it must never reach a browser response. */
 export const E2E_TOKEN = "e2e-token-".padEnd(40, "x");
 
+/** S-046: the throwaway database of the running e2e server, for specs that publish a waiting song. */
+export const MONGO_URI_FILE = join(tmpdir(), "bible-melody-e2e-mongo-uri.txt");
+
 /** One JSON line per request the preloaded fetch fake saw (see `fake-network.mjs`). */
 export const NETWORK_LOG = join(tmpdir(), "bible-melody-e2e-network.jsonl");
 

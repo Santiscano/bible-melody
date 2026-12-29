@@ -12,7 +12,14 @@ import { publishChapter } from "../../src/server/repositories/chapters";
 import { publishSong } from "../../src/server/repositories/songs";
 import { chapter, song, version } from "../helpers/fixtures";
 import { hashPassword } from "../../src/server/auth/password";
-import { ADMIN_EMAIL, E2E_PASSWORD, E2E_TOKEN, NETWORK_LOG, USER_EMAIL } from "./constants";
+import {
+  ADMIN_EMAIL,
+  E2E_PASSWORD,
+  E2E_TOKEN,
+  MONGO_URI_FILE,
+  NETWORK_LOG,
+  USER_EMAIL,
+} from "./constants";
 
 const mongo = await MongoMemoryServer.create();
 const audioDir = await mkdtemp(join(tmpdir(), "e2e-audio-"));
@@ -29,6 +36,7 @@ Object.assign(process.env, {
   E2E_NETWORK_LOG: NETWORK_LOG,
 });
 await writeFile(NETWORK_LOG, "");
+await writeFile(MONGO_URI_FILE, mongo.getUri());
 
 // Silent MP3: 128 kbps, 44.1 kHz frames of 417 bytes (26.12 ms) with empty data.
 const frame = Buffer.alloc(417);
@@ -88,7 +96,15 @@ await closeDb();
 
 const next = spawn(
   process.execPath,
-  ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3100"],
+  // E2E_DEV (S-046 T9): the same seed and fakes under `next dev`, to read what it prints.
+  [
+    "node_modules/next/dist/bin/next",
+    process.env.E2E_DEV ? "dev" : "start",
+    "-H",
+    "127.0.0.1",
+    "-p",
+    process.env.E2E_DEV ? "3101" : "3100",
+  ],
   {
     stdio: "inherit",
     // The preload swaps `fetch` before Next boots: no request reaches YouTube, LRCLIB or Gemini.

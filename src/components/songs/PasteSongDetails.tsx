@@ -79,69 +79,71 @@ export function PasteSongDetails({ values, errors, busy, onChange, onSubmit, not
       data-keeps-work
       noValidate
       autoComplete="off"
-      className="mt-6 space-y-5"
+      className="mt-6"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
       }}
     >
-      {input("youtubeUrl", es.songsAdd.fields.youtubeUrl)}
-      {input("title", es.paste.fields.title)}
-      {input("artist", es.paste.fields.artist)}
-      <div>
-        <label htmlFor={`${prefix}-lyrics`} className="block font-semibold">
-          {es.paste.fields.lyrics}
-        </label>
-        <p id={`${prefix}-lyrics-help`} className="text-sm text-olive">
-          {es.paste.lyricsHelp}
-        </p>
-        <textarea
-          {...field("lyrics")}
-          aria-describedby={`${prefix}-lyrics-help ${prefix}-lyrics-warning${
-            errors.includes("lyrics") ? ` ${prefix}-lyrics-error` : ""
-          }`}
-          lang="en"
-          rows={10}
-          autoComplete="off"
-          spellCheck={false}
-          value={values.lyrics}
-          onChange={(event) => onChange({ lyrics: event.target.value })}
-          className={`${INPUT} py-2 font-reading`}
-        />
-        {error("lyrics")}
-        <p id={`${prefix}-lyrics-warning`} className="mt-2 text-sm">
-          {es.paste.refusedOrigins}
-        </p>
-      </div>
-      <fieldset aria-describedby={field("originKind")["aria-describedby"]}>
-        <legend className="font-semibold">{es.paste.originQuestion}</legend>
-        {KINDS.map((kind) => (
-          <label key={kind} className="flex min-h-11 items-center gap-3">
-            <input
-              type="radio"
-              name={`${prefix}-originKind`}
-              checked={values.originKind === kind}
-              onChange={() => onChange({ originKind: kind })}
-              className="size-5 shrink-0"
-            />
-            {es.paste.origins[kind]}
+      {/* Frozen while the server checks: what was checked is what gets synced and saved. */}
+      <fieldset disabled={busy} className="min-w-0 space-y-5">
+        {input("youtubeUrl", es.songsAdd.fields.youtubeUrl)}
+        {input("title", es.paste.fields.title)}
+        {input("artist", es.paste.fields.artist)}
+        <div>
+          <label htmlFor={`${prefix}-lyrics`} className="block font-semibold">
+            {es.paste.fields.lyrics}
           </label>
-        ))}
-        {error("originKind")}
+          <p id={`${prefix}-lyrics-help`} className="text-sm text-olive">
+            {es.paste.lyricsHelp}
+          </p>
+          <textarea
+            {...field("lyrics")}
+            aria-describedby={`${prefix}-lyrics-help ${prefix}-lyrics-warning${
+              errors.includes("lyrics") ? ` ${prefix}-lyrics-error` : ""
+            }`}
+            lang="en"
+            rows={10}
+            autoComplete="off"
+            spellCheck={false}
+            value={values.lyrics}
+            onChange={(event) => onChange({ lyrics: event.target.value })}
+            className={`${INPUT} py-2 font-reading`}
+          />
+          {error("lyrics")}
+          <p id={`${prefix}-lyrics-warning`} className="mt-2 text-sm">
+            {es.paste.refusedOrigins}
+          </p>
+        </div>
+        <fieldset aria-describedby={field("originKind")["aria-describedby"]}>
+          <legend className="font-semibold">{es.paste.originQuestion}</legend>
+          {KINDS.map((kind) => (
+            <label key={kind} className="flex min-h-11 items-center gap-3">
+              <input
+                type="radio"
+                name={`${prefix}-originKind`}
+                checked={values.originKind === kind}
+                onChange={() => onChange({ originKind: kind })}
+                className="size-5 shrink-0"
+              />
+              {es.paste.origins[kind]}
+            </label>
+          ))}
+          {error("originKind")}
+        </fieldset>
+        {input(
+          "originDetail",
+          values.originKind === "byEar" ? es.paste.fields.detailOptional : es.paste.fields.detail,
+        )}
+        {values.originKind === "officialSite" && input("originUrl", es.paste.fields.url)}
+        {notice}
+        <button
+          type="submit"
+          className="inline-flex min-h-12 items-center rounded-full bg-lamp px-6 text-lg font-semibold text-night hover:brightness-95 disabled:opacity-60"
+        >
+          {es.paste.next}
+        </button>
       </fieldset>
-      {input(
-        "originDetail",
-        values.originKind === "byEar" ? es.paste.fields.detailOptional : es.paste.fields.detail,
-      )}
-      {values.originKind === "officialSite" && input("originUrl", es.paste.fields.url)}
-      {notice}
-      <button
-        type="submit"
-        disabled={busy}
-        className="inline-flex min-h-12 items-center rounded-full bg-lamp px-6 text-lg font-semibold text-night hover:brightness-95 disabled:opacity-60"
-      >
-        {es.paste.next}
-      </button>
     </form>
   );
 }

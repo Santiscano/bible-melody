@@ -100,6 +100,9 @@ export async function savePastedSong(
     if (duplicate) return duplicate;
     const video = await fetchVideoInfo(videoId, { timeoutMs: API_TIMEOUT_MS });
     if (!video) return { ok: false, code: "videoUnavailable" };
+    // YouTube may take seconds: the song can be published by another path meanwhile.
+    const publishedMeanwhile = await duplicateOf(videoId, now);
+    if (publishedMeanwhile) return publishedMeanwhile;
 
     const source = {
       videoId,

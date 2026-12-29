@@ -279,6 +279,7 @@ export const es = {
     saved: "Canción guardada. Abriendo…",
     missing: (n: number) =>
       n === 1 ? "Falta 1 línea por marcar" : `Faltan ${n} líneas por marcar`,
+    playFirst: "Reproduce el video antes de marcar.",
     badTimes: "Los tiempos no sirven. Repite las marcas desde la línea que falla.",
     checkFields: "Revisa los campos marcados.",
     videoUnavailable: "Este video no está disponible en YouTube, así que no se puede guardar.",

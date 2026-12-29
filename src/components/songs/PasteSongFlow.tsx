@@ -32,6 +32,8 @@ type State = {
   videoId: string;
   lines: string[];
   starts: number[];
+  /** Of this video, as last reported by the player; 0 = not known yet. */
+  durationMs: number;
   errors: PastedField[];
   refusal: Refusal | null;
   busy: boolean;
@@ -51,6 +53,7 @@ const emptyState = (youtubeUrl: string): State => ({
   videoId: "",
   lines: [],
   starts: [],
+  durationMs: 0,
   errors: [],
   refusal: null,
   busy: false,
@@ -106,8 +109,10 @@ export function PasteSongFlow({ check, save, initialYoutubeUrl = "", heading }: 
       });
     const videoId = parseYouTubeId(state.values.youtubeUrl.trim()) ?? result.songId;
     const lines = lyricLines(state.values.lyrics);
-    const starts = videoId === state.videoId ? keepMatching(state.starts, state.lines, lines) : [];
-    update({ busy: false, step: "sync", videoId, lines, starts });
+    const sameVideo = videoId === state.videoId;
+    const starts = sameVideo ? keepMatching(state.starts, state.lines, lines) : [];
+    const durationMs = sameVideo ? state.durationMs : 0;
+    update({ busy: false, step: "sync", videoId, lines, starts, durationMs });
   };
 
   const submit = async (durationMs: number) => {
@@ -148,9 +153,10 @@ export function PasteSongFlow({ check, save, initialYoutubeUrl = "", heading }: 
         videoId={state.videoId}
         lines={state.lines}
         starts={state.starts}
+        knownDurationMs={state.durationMs}
         busy={state.busy}
         notice={state.refusal && <PasteNotice refusal={state.refusal} />}
-        onStarts={(starts) => update({ starts, refusal: null })}
+        onStarts={(starts, durationMs) => update({ starts, durationMs, refusal: null })}
         onEdit={() => update({ step: "details", refusal: null })}
         onSave={(durationMs) => void submit(durationMs)}
       />

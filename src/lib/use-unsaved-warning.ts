@@ -48,7 +48,10 @@ export function useUnsavedWarning(dirty: boolean, onWarn: () => void): void {
 
   useEffect(() => {
     if (!dirty) return;
-    const guard = (guardRef.current ??= { id: Math.random().toString(36).slice(2) });
+    // After a reload the extra entry is still there, with its id: use it again.
+    const guard = (guardRef.current ??= {
+      id: (window.history.state as Marks)?.unsavedGuard ?? Math.random().toString(36).slice(2),
+    });
     guard.stopSkipping?.();
     const { id } = guard;
     const hash = window.location.hash;

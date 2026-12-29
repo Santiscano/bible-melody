@@ -354,6 +354,15 @@ describe("S-046 AC8 one song per video", () => {
     expect(await count("song_ingestions")).toBe(1);
     expect((await record())!.title).toBe(results[0].ok ? "First" : "Second");
   });
+  it("AC8 a song published while YouTube answers is a duplicate, and nothing is stored", async () => {
+    vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+      await publishSong({ ...lrclibSong, _id: VIDEO, youtubeVideoId: VIDEO });
+      return fake.fetch(...args);
+    });
+    expect(await save()).toMatchObject({ ok: false, code: "duplicate" });
+    expect(await count("song_ingestions")).toBe(0);
+    expect(queuedJobs()).toBe(0);
+  });
   it("AC8 a repeated save answers duplicate and keeps the first record", async () => {
     gemini(false);
     await save();
@@ -377,6 +386,15 @@ describe("S-046 AC9 a video that failed with LRCLIB", () => {
     expect(await count("song_ingestions")).toBe(1);
     expect(await count("songs")).toBe(1);
     expect((await songDoc())!.lyrics).toEqual(pastedLyrics(SITE));
+  });
+  it("AC9 the reason of an old failed translation does not stay on the new attempt", async () => {
+    gemini(false);
+    await seed("failed", {
+      reason: "internalError",
+      translation: { state: "failed", attempt: 3, reason: "translationInvalid" },
+    });
+    expect(await save()).toEqual({ ok: true, songId: VIDEO });
+    expect(await record()).not.toHaveProperty("translation");
   });
   it("AC9 two saves at once over a failed record: one wins", async () => {
     gemini(false);

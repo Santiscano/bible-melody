@@ -9,6 +9,7 @@ const confirm = vi.fn<(message?: string) => boolean>();
 
 beforeEach(() => {
   order.length = 0;
+  window.history.replaceState(null, ""); // each test starts on a fresh entry
   onWarn.mockClear();
   confirm.mockReset().mockImplementation(() => (order.push("confirm"), false));
   vi.stubGlobal("confirm", confirm);
@@ -129,6 +130,19 @@ describe("S-046 AC12 with unsaved work", () => {
     const push = vi.spyOn(window.history, "pushState");
     const hook = await mount(true);
     hook.rerender({ on: true });
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("S-046 AC12 after a reload", () => {
+  it("AC12 the entry added before the reload is used again, so one Back is enough", async () => {
+    const push = vi.spyOn(window.history, "pushState");
+    await mount(true);
+    expect(push).toHaveBeenCalledTimes(1);
+    const kept = window.history.state;
+    cleanup();
+    window.history.replaceState(kept, ""); // a reload keeps the entry's state
+    await mount(true);
     expect(push).toHaveBeenCalledTimes(1);
   });
 });

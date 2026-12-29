@@ -78,6 +78,7 @@ const installPlayer = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   player.getCurrentTime.mockReturnValue(0);
+  player.getDuration.mockReturnValue(60);
   check.mockResolvedValue({ ok: true, songId: ID });
   save.mockResolvedValue({ ok: true, songId: ID });
   vi.stubGlobal("confirm", confirm);
@@ -281,6 +282,48 @@ describe("S-046 AC2 the pasted text is the text", () => {
     await press("Continuar");
     await wait();
     expect(states()).toEqual(["next", "pending", "pending"]);
+  });
+});
+
+describe("S-046 review: what was checked is what is saved", () => {
+  it("AC1 AC2 the fields cannot change while 'Continuar' waits for its answer", async () => {
+    let answer!: (result: CheckResult) => void;
+    check.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await open();
+    fill();
+    await press("Continuar");
+    for (const name of [/Enlace de YouTube/, /^Título/, /Letra en inglés/, /Detalle del origen/])
+      expect(box(name).matches(":disabled")).toBe(true);
+    await act(async () => answer({ ok: false, code: "serverError" }));
+    expect(box(/Letra en inglés/).matches(":disabled")).toBe(false);
+    expect(box(/Letra en inglés/).value).toBe(PASTED);
+  });
+  it("AC2 AC6 saving after 'Editar letra' without playing sends the known duration", async () => {
+    await toSync();
+    await tapAll();
+    await press("Editar letra");
+    player.getDuration.mockReturnValue(0); // a new player, before YouTube has the video's data
+    type(/^Título/, "Quiet Harbor");
+    await press("Continuar");
+    await wait();
+    expect(await saved()).toMatchObject({ durationMs: 60_000, startsMs: [5000, 9500, 14_000] });
+  });
+  it("AC3 a tap before the video has loaded says to play it first", async () => {
+    await toSync();
+    player.getDuration.mockReturnValue(0);
+    await tapAt(0);
+    expect(states()[0]).toBe("next");
+    expect(screen.getByText("Reproduce el video antes de marcar.")).toBeTruthy();
+    player.getDuration.mockReturnValue(60);
+    await tapAt(5);
+    expect(states()[0]).toBe("timed");
+    expect(screen.queryByText("Reproduce el video antes de marcar.")).toBeNull();
+  });
+  it("AC3 holding Enter on the tap button is one tap", async () => {
+    await toSync();
+    expect(fireEvent.keyDown(tapButton(), { key: "Enter" })).toBe(true);
+    // Prevented: the browser does not turn the repeated key into another click.
+    expect(fireEvent.keyDown(tapButton(), { key: "Enter", repeat: true })).toBe(false);
   });
 });
 

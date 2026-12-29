@@ -515,10 +515,35 @@ and coming back, and an expired session during «Guardar». Still open for the P
 `lyrics-and-youtube` skill.
 
 ## Review
-(code-reviewer)
+**`code-reviewer`, round 1 (2026-12-29): CHANGES_REQUESTED.** Fixed, each with a test that failed before the fix:
+1. major: the fields could be edited while «Continuar» waited, so the save could send other lyrics or another video than
+   the synced ones. The fields are now frozen meanwhile.
+2. major: saving after «Editar letra» without playing sent a duration of 0 and blamed the taps. The last known duration of
+   the video is kept, and a tap before it is known asks to play the video first.
+3. minor: a song published while YouTube answers is now a duplicate. A gap of milliseconds before the write is accepted:
+   a published song is never overwritten.
+4. minor: holding Enter on the tap button no longer marks several lines.
+5. minor: after a reload the leave warning uses its history entry again instead of adding another.
+6. nit: `formatClock` replaces a local copy. A test for clearing an old translation reason was also added.
+
+**`code-reviewer`, round 2: APPROVE** (fixes read, no blocking regressions).
+
+**`licensing-guardian`: PASS for private v1**, P1-P12 met in the code. The owner checks that an official site allows copying
+(P2) and asks for a new review before giving another person an account (P12). Public release stays BLOCKED.
+
+**Security (orchestrator, manual pass; the `security-review` skill was not run):** no findings. Both actions check the admin
+role first; the origin URL is http(s) only, shown as a link and never requested; no lyrics in results, logs or browser storage.
+
+**Follow-ups (not blocking):**
+- After a refused «Continuar», move the keyboard focus to the notice.
+- Before a public release, add the «Video: … · YouTube» line to the sync screen.
+- The highlight loop is repeated in `LyricsSync` and `SongPlayer`.
 
 ## QA
-(qa-engineer, T9, 2026-12-29) **Verdict: FAIL**, one bug (AC3 on a 320 px screen). Everything else passes.
+(qa-engineer, T9, 2026-12-29) **First verdict: FAIL**, one bug (AC3 on a 320 px screen). Everything else passed.
+
+**Final result (orchestrator, 2026-12-29, after the bug and review fixes): PASS.** Vitest 72 files, 1451 passed; Playwright 81
+passed, 1 skipped; `next build` and `tsc` ok; ESLint 0 errors, 2 warnings in files this story does not change.
 
 **Runs** (S-047 merged): Vitest 72 files, 1444 tests passed; `next build` ok; Playwright 80 passed, 1 failed (the bug),
 1 skipped; `tsc` and ESLint on `tests` clean (ESLint on the repo: 0 errors, 2 warnings in files this story does not change). In one earlier run of

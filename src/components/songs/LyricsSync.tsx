@@ -11,7 +11,7 @@ import {
 import { Icon } from "@/components/player/icons";
 import { es } from "@/i18n/es";
 import { controlOwnsKey } from "@/lib/media";
-import { currentVerseIndex } from "@/lib/sync";
+import { currentVerseIndex, formatClock } from "@/lib/sync";
 import { redoFrom, rewindTo, tap, timedLines } from "@/lib/tap-sync";
 import { playerProblemText, scrollBelowPlayer, useYouTubePlayer } from "@/lib/use-youtube-player";
 
@@ -22,27 +22,28 @@ type Props = {
   lines: string[];
   /** Start time of the first `starts.length` lines. */
   starts: number[];
+  /** From an earlier player of the same video; 0 = not known. */
+  knownDurationMs: number;
   busy: boolean;
   notice?: ReactNode;
-  onStarts: (starts: number[]) => void;
+  onStarts: (starts: number[], durationMs: number) => void;
   onEdit: () => void;
   onSave: (durationMs: number) => void;
 };
 
-/** "1:05". */
-const clock = (ms: number) =>
-  `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
-
 /** The video, the tap button and the lines. The preview is this screen played from the start. */
 export function LyricsSync(props: Props) {
-  const { videoId, lines, starts, busy, notice, onStarts } = props;
+  const { videoId, lines, starts, knownDurationMs, busy, notice, onStarts } = props;
   const { hostRef, playerRef, ready, playing, problem } = useYouTubePlayer(videoId);
   const sectionRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const [index, setIndex] = useState(-1);
+  const [playFirst, setPlayFirst] = useState(false);
   const usable = ready && !problem;
   const done = starts.length >= lines.length;
-  const durationMs = () => Math.round((playerRef.current?.getDuration() ?? 0) * 1000);
+  /** YouTube answers 0 until it has loaded the video, usually once it plays. */
+  const durationMs = () =>
+    Math.round((playerRef.current?.getDuration() ?? 0) * 1000) || knownDurationMs;
 
   // Methods of the player exist only once it is ready.
   const pause = () => playerRef.current?.pauseVideo?.();
@@ -55,12 +56,14 @@ export function LyricsSync(props: Props) {
   const tapNow = () => {
     const player = playerRef.current;
     if (!usable || !player) return;
-    const next = tap(starts, lines.length, player.getCurrentTime() * 1000, durationMs());
-    if (next !== starts) onStarts(next);
+    const duration = durationMs();
+    setPlayFirst(!duration);
+    const next = tap(starts, lines.length, player.getCurrentTime() * 1000, duration);
+    if (next !== starts) onStarts(next, duration);
   };
   const redo = (from: number) => {
     playerRef.current?.seekTo(rewindTo(starts[from]) / 1000, true);
-    onStarts(redoFrom(starts, from));
+    onStarts(redoFrom(starts, from), durationMs());
     // The button that was pressed is gone or disabled: keep the focus on this screen.
     sectionRef.current?.focus({ preventScroll: true });
   };
@@ -112,7 +115,11 @@ export function LyricsSync(props: Props) {
     let frame = requestAnimationFrame(function loop() {
       const player = playerRef.current;
       const time = (player?.getCurrentTime() ?? 0) * 1000;
-      const timed = timedLines(lines, starts, (player?.getDuration() ?? 0) * 1000);
+      const timed = timedLines(
+        lines,
+        starts,
+        (player?.getDuration() ?? 0) * 1000 || knownDurationMs,
+      );
       setIndex((previous) => currentVerseIndex(timed, time, previous));
       const now = timed[currentVerseIndex(timed, time)];
       const length = now ? Math.max(1, now.endMs - now.startMs) : 1;
@@ -121,7 +128,7 @@ export function LyricsSync(props: Props) {
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [lines, starts, playing, playerRef]);
+  }, [lines, starts, knownDurationMs, playing, playerRef]);
 
   useEffect(() => {
     if (index < 0 || !playing) return;
@@ -172,12 +179,17 @@ export function LyricsSync(props: Props) {
           <button
             type="button"
             onClick={tapNow}
+            // Browsers click again and again while Enter is held.
+            onKeyDown={(event) => event.repeat && event.key === "Enter" && event.preventDefault()}
             disabled={!usable || done}
             aria-keyshortcuts="T"
             className="min-h-12 w-full rounded-full bg-lamp px-6 text-lg font-semibold text-night hover:brightness-95 disabled:opacity-40"
           >
             {done ? es.paste.tapDone : es.paste.tap(starts.length + 1)}
           </button>
+          <p role="status" className="text-sm font-semibold empty:hidden">
+            {playFirst ? es.paste.playFirst : ""}
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -224,7 +236,11 @@ export function LyricsSync(props: Props) {
                 </p>
                 <div className="flex flex-wrap items-center gap-x-3 text-sm text-olive">
                   <span className="tabular-nums">
-                    {timed ? es.paste.timedAt(clock(starts[i])) : next ? es.paste.nextLine : ""}
+                    {timed
+                      ? es.paste.timedAt(formatClock(starts[i]))
+                      : next
+                        ? es.paste.nextLine
+                        : ""}
                   </span>
                   {timed && (
                     <button

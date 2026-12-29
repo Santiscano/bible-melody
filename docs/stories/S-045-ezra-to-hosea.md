@@ -83,10 +83,20 @@ Full run on 2026-12-29: Vitest 1,261 passed; Playwright 66 passed, 1 skipped; ty
 
 - The Spanish was checked by rules, and by reading samples from most of the books. Nobody has reviewed it in full, and no separate code review was run.
 
+## Limits corrected in books published before (2026-12-29)
+
+The same two errors were in earlier books. All of them were scanned, John, Acts and Romans included. Each new start was heard again: the verse is complete from there, and only the heading or the verse before is left out. Published again to Atlas: 60 chapters, where only the times of 94 verses changed.
+
+- First verse, started in the spoken heading or after its first words (32): 1KI.21, 1SA.7, 1SA.9, 2CH.11, 2CO.2, 3JN.1, ACT.12, DEU.29, DEU.9, EXO.19, EXO.25, EXO.9, GEN.38, JOS.8, LEV.18, LEV.19, LEV.8, LUK.10, LUK.23, LUK.5, MRK.3, NUM.1, NUM.10, NUM.3, NUM.6, PSA.100, PSA.116, PSA.73, PSA.82, PSA.87, PSA.92, ROM.7.
+- Verse that started late (31): 1CH.7.25, 1CO.3.21, 1KI.11.12, 1KI.14.21, 1SA.15.16, 1SA.28.20, 1TI.3.10, 2CH.19.8, 2CH.23.18, 2CH.30.11, 2CH.35.9, 2CH.9.19, 2CO.4.9, 2CO.6.9, 2SA.12.26, 2SA.2.8, 2SA.5.7, DEU.9.6, EXO.16.29, EXO.27.6, GEN.29.21, HEB.10.3, LUK.17.32, LUK.5.38, MAT.14.22, MRK.1.20, MRK.13.35, MRK.3.8, PSA.50.14, ROM.5.14, TIT.1.8.
+
+These limits also live only in the local `align.json`.
+
 ## Follow-ups
 
-- The same two limit errors are in books published before. A scan found about 30 chapters whose first verse seems to include the spoken heading (for example GEN.38, EXO.9, LUK.5, PSA.73) and about 30 verses that seem to start late (for example 2SA.5.7, 1KI.11.12, MRK.1.20). John, Acts and Romans were not scanned: their audio is not on this machine. The cause is in `snapToSilence` (`scripts/content/lib/align.ts`): it only looks for a pause up to 500 ms before the recognized start, and recognized starts can be later than that.
+- `snapToSilence` (`scripts/content/lib/align.ts`) causes the late starts: it only looks for a pause up to 500 ms before the recognized start, and recognized starts can be later than that. Until it is fixed, every new book needs the same scan.
 
 ## Owner decisions (2026-12-29)
 
 - The owner asked for these books with the same procedure as S-044, and then added Nehemiah. Gates 1 and 2 are recorded under that request; the story and plan were not reviewed separately. Gate 3 (merge) stays with the owner.
+- After the 13 books were published, the owner asked to correct the limits of the earlier books and publish them again.

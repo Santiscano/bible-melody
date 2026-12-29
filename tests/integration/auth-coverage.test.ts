@@ -17,6 +17,7 @@ import {
   signInAs,
 } from "../helpers/auth";
 import { chapter, version } from "../helpers/fixtures";
+import { BY_EAR, loadPasteActions } from "../helpers/paste";
 import { TOKEN, VIDEO, VIDEO_URL } from "../helpers/songs-api";
 
 vi.mock("next/headers", async () => (await import("../helpers/auth")).nextHeadersMock);
@@ -34,6 +35,14 @@ const form = (fields: Record<string, string>) => {
   return data;
 };
 const params = <T>(value: T) => ({ params: Promise.resolve(value) });
+
+const PASTED = {
+  youtubeUrl: VIDEO_URL,
+  title: "Quiet Harbor Demo",
+  artist: "Nobody Band",
+  lyrics: "Lantern on the quiet shore",
+  origin: BY_EAR,
+};
 
 type Kind = "session-handler" | "bearer-handler" | "session-action" | "public-action";
 type Recipe = { kind: Kind; call: () => Promise<unknown> };
@@ -169,6 +178,19 @@ const MANIFEST: Record<string, Recipe> = {
     kind: "session-action",
     call: async () =>
       (await import("@/app/(app)/songs/new/[id]/actions")).retryTranslationAction(VIDEO),
+  },
+  "src/app/(app)/songs/new/paste/actions.ts#checkPastedSongAction": {
+    kind: "session-action",
+    call: async () => (await loadPasteActions()).checkPastedSongAction(PASTED),
+  },
+  "src/app/(app)/songs/new/paste/actions.ts#savePastedSongAction": {
+    kind: "session-action",
+    call: async () =>
+      (await loadPasteActions()).savePastedSongAction({
+        ...PASTED,
+        startsMs: [1000],
+        durationMs: 60_000,
+      }),
   },
   // Public on purpose: they ARE the way in and out. Own tests: auth-login.test.ts, auth-session.test.ts.
   "src/app/login/actions.ts#loginAction": {
@@ -363,6 +385,19 @@ describe("S-018 AC5 a valid session passes the session-checked handlers and acti
     const before = await learnerDataSnapshot();
     const result = await MANIFEST["src/app/(app)/songs/new/actions.ts#addSongAction"].call();
     expect(result).toEqual({ ok: false, code: "forbidden" });
+    expect(await learnerDataSnapshot()).toEqual(before);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("S-046 AC11 the paste actions are for admins only", () => {
+  it.each([
+    "src/app/(app)/songs/new/paste/actions.ts#checkPastedSongAction",
+    "src/app/(app)/songs/new/paste/actions.ts#savePastedSongAction",
+  ])("AC11 %s: `user` is `forbidden`, with no write and no request", async (key) => {
+    await signInAs("user");
+    const before = await learnerDataSnapshot();
+    expect(await MANIFEST[key].call()).toEqual({ ok: false, code: "forbidden" });
     expect(await learnerDataSnapshot()).toEqual(before);
     expect(fetchSpy).not.toHaveBeenCalled();
   });

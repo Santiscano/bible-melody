@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
+import nextConfig from "../../next.config";
 
 describe("S-024 AC6 no audio in the repository", () => {
   it("AC6 keeps .data/ gitignored", () => {
@@ -135,6 +136,7 @@ describe("S-018 AC4 AC5 structure that keeps the app locked", () => {
         "songs/[id]/edit",
         "songs/new",
         "songs/new/[id]",
+        "songs/new/paste",
       ].sort(),
     );
     for (const dir of dirs) {
@@ -162,5 +164,11 @@ describe("S-018 AC4 AC5 structure that keeps the app locked", () => {
       "src/app/(app)/songs/[id]/actions.ts",
     ])
       expect(readFileSync(file, "utf8"), file).toMatch(/requireActionUser\(/);
+  });
+});
+
+describe("S-046 AC11 pasted lyrics stay out of the logs (licensing P6)", () => {
+  it("AC11 `next dev` does not print the arguments of Server Actions", () => {
+    expect(nextConfig.logging).toMatchObject({ serverFunctions: false });
   });
 });

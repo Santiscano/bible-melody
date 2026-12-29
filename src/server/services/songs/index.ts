@@ -48,6 +48,7 @@ export async function getSongView(id: string): Promise<SongView | null> {
     minedUnits: [...new Set(units.map((u) => u.key))].filter((key) =>
       mined.has(lyricSourceRef(id, key).verseRef),
     ),
+    ...(song.lyrics.source === "pasted" && { credit: song.lyrics.origin }),
   };
 }
 

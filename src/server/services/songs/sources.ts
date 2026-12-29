@@ -10,8 +10,9 @@ import { raiseLrclibNotBefore, readLrclibNotBefore } from "../../repositories/ra
 export const LRCLIB_USER_AGENT = "bible-melody/0.1 (+https://github.com/Santiscano/bible-melody)";
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+type LrclibSongSource = SongSource & { lrclib: NonNullable<SongSource["lrclib"]> };
 export type SongSourceResult =
-  | { ok: true; source: SongSource }
+  | { ok: true; source: LrclibSongSource }
   /** `retryAtMs` (epoch ms) is set only when a Retry-After deadline is the cause. */
   | { ok: false; reason: SongFailureReason; retryAtMs?: number; candidateIds?: number[] };
 /** An LRCLIB id, or what to search it by (S-036). */
@@ -95,7 +96,29 @@ export function resetLrclibBackoffForTests(): void {
   delete queue.__lrclibNotBefore;
 }
 
-/** The one place that reads YouTube's title and LRCLIB's lyrics, for the scripts and the API. */
+const watchUrl = (videoId: string) => `https://www.youtube.com/watch?v=${videoId}`;
+
+/** Title and channel from YouTube's oEmbed, or null when it does not give the video. */
+export async function fetchVideoInfo(
+  videoId: string,
+  { fetch: injected, timeoutMs }: Pick<FetchSongSourceOptions, "fetch" | "timeoutMs">,
+): Promise<Pick<SongSource, "videoUrl" | "videoTitle" | "channelTitle"> | null> {
+  const get: Fetch = injected ?? ((input, init) => globalThis.fetch(input, init));
+  const videoUrl = watchUrl(videoId);
+  try {
+    const res = await get(
+      `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(videoUrl)}`,
+      { signal: AbortSignal.timeout(timeoutMs) },
+    );
+    if (!res.ok) return null;
+    const video = Oembed.parse(await res.json());
+    return { videoUrl, videoTitle: video.title, channelTitle: video.author_name };
+  } catch {
+    return null;
+  }
+}
+
+/** The one place that reads LRCLIB's lyrics (with the video's title), for the scripts and the API. */
 export async function fetchSongSource(
   linkOrId: string,
   wanted: LyricsWanted,
@@ -109,19 +132,8 @@ export async function fetchSongSource(
   const get: Fetch = injected ?? ((input, init) => globalThis.fetch(input, init));
   const videoId = parseYouTubeId(linkOrId) ?? (/^[\w-]{11}$/.test(linkOrId) ? linkOrId : null);
   if (!videoId) return { ok: false, reason: "videoUnavailable" };
-  const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
-
-  let video: z.infer<typeof Oembed>;
-  try {
-    const res = await get(
-      `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(videoUrl)}`,
-      { signal: AbortSignal.timeout(timeoutMs) },
-    );
-    if (!res.ok) return { ok: false, reason: "videoUnavailable" };
-    video = Oembed.parse(await res.json());
-  } catch {
-    return { ok: false, reason: "videoUnavailable" };
-  }
+  const video = await fetchVideoInfo(videoId, { fetch: injected, timeoutMs });
+  if (!video) return { ok: false, reason: "videoUnavailable" };
 
   const entryUrl = (id: number) => `https://lrclib.net/api/get/${id}`;
   // Errors are mapped to reason codes and dropped: a parse error of the body would quote lyrics.
@@ -189,9 +201,7 @@ export async function fetchSongSource(
     ok: true,
     source: {
       videoId,
-      videoUrl,
-      videoTitle: video.title,
-      channelTitle: video.author_name,
+      ...video,
       fetchedAt: new Date(),
       lrclib: {
         id: lyrics.id,

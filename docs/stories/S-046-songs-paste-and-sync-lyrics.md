@@ -496,6 +496,17 @@ Licensing: P1-P2 `songs-paste-input`, `paste-song`; P3 `songs-paste`; P4 `tap-sy
 - Times (`badTimes`, `missingTimes`) are tested through the action in `songs-paste`, not as a unit: the plan names no
   pure function for them.
 
+**frontend-dev, T7 (2026-12-29).** `useUnsavedWarning` is in place (12/12 component tests). For T8: the flow's own forms
+need `data-keeps-work` or their submit asks to leave; after a save use `router.replace`; `router.push` calls made in
+code are not guarded. For T9 (real browser only): Back staying twice and leaving, one confirmation on reload and on
+leaving to another site, and Back after a save.
+
+**backend-dev, T2-T4 (2026-12-29).** Tap logic, both origins and the two actions are in place.
+Types for T8 are in `schemas/songs`: `PastedSongInput`, `PastedField`, `PASTED_LIMITS`, `CheckPastedSongResult`,
+`SavePastedSongResult`. `timedLines` returns only the lines that have a time. `tap` ignores a time at or past
+`durationMs`, so pass the real video length (not 0). `savePastedSongAction` answers `missingTimes` before `badTimes`.
+`repo-hygiene` stays red until `songs/new/paste/page.tsx` exists.
+
 ## Review
 (code-reviewer)
 

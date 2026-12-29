@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { parseLrclibId } from "../lib/lrclib";
+import { lyricLines } from "../lib/tap-sync";
 import { parseYouTubeId } from "../lib/youtube";
-import { PhrasePair } from "./content";
+import { PastedOrigin, PhrasePair } from "./content";
 
 /** A song's Spanish lines: `translation.json` (in-session) or what Gemini returned (S-035). */
 export const SongTranslation = z.object({
@@ -17,29 +18,37 @@ export const SongTranslation = z.object({
 export type SongTranslation = z.infer<typeof SongTranslation>;
 
 /** What `song-ingest` writes to `source.json` and the API keeps while a song waits for Spanish. */
-export const SongSource = z.object({
-  videoId: z.string(),
-  videoUrl: z.url(),
-  videoTitle: z.string(),
-  channelTitle: z.string(),
-  fetchedAt: z.coerce.date(),
-  lrclib: z.object({
-    id: z.number(),
-    url: z.url(),
-    artistName: z.string(),
-    trackName: z.string(),
-    duration: z.number(),
-    /** Set when the entry was chosen by title and artist (S-036). Absent = asked for by id. */
-    foundBy: z.literal("search").optional(),
-  }),
-  lines: z.array(
-    z.object({ idx: z.number(), startMs: z.number(), endMs: z.number(), textEn: z.string() }),
-  ),
-  // Written only by `song-pull` (S-034 T4), from the owner's request.
-  title: z.string().optional(),
-  artist: z.string().optional(),
-  offsetMs: z.number().optional(),
-});
+export const SongSource = z
+  .object({
+    videoId: z.string(),
+    videoUrl: z.url(),
+    videoTitle: z.string(),
+    channelTitle: z.string(),
+    fetchedAt: z.coerce.date(),
+    lrclib: z
+      .object({
+        id: z.number(),
+        url: z.url(),
+        artistName: z.string(),
+        trackName: z.string(),
+        duration: z.number(),
+        /** Set when the entry was chosen by title and artist (S-036). Absent = asked for by id. */
+        foundBy: z.literal("search").optional(),
+      })
+      .optional(),
+    /** Lyrics pasted by the admin (S-046), in place of `lrclib`. */
+    pasted: PastedOrigin.optional(),
+    lines: z.array(
+      z.object({ idx: z.number(), startMs: z.number(), endMs: z.number(), textEn: z.string() }),
+    ),
+    // Written only by `song-pull` (S-034 T4), from the owner's request.
+    title: z.string().optional(),
+    artist: z.string().optional(),
+    offsetMs: z.number().optional(),
+  })
+  .refine((s) => (s.lrclib === undefined) !== (s.pasted === undefined), {
+    message: "A source has exactly one lyrics origin",
+  });
 export type SongSource = z.infer<typeof SongSource>;
 
 export const SongFailureReason = z.enum([
@@ -279,3 +288,62 @@ export type SongRetryResult =
       ok: false;
       code: "unauthenticated" | "forbidden" | "notFound" | "notAllowed" | "serverError";
     };
+
+/** Limits of a pasted song (S-046). `totalChars` counts the text as sent, newlines included. */
+export const PASTED_LIMITS = { lines: 200, lineChars: 200, totalChars: 10_000 } as const;
+const MAX_TIME_MS = 6 * 3_600_000;
+
+const PastedName = z.string().trim().min(1).max(200);
+
+/** The first step of the paste flow (S-046). `lyrics` is the raw pasted text. */
+export const PastedSongDetails = z.object({
+  youtubeUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((link) => parseYouTubeId(link) !== null),
+  title: PastedName,
+  artist: PastedName,
+  lyrics: z
+    .string()
+    .max(PASTED_LIMITS.totalChars)
+    .refine((text) => {
+      const lines = lyricLines(text);
+      return (
+        lines.length > 0 &&
+        lines.length <= PASTED_LIMITS.lines &&
+        lines.every((line) => line.length <= PASTED_LIMITS.lineChars)
+      );
+    }),
+  origin: PastedOrigin,
+});
+export type PastedSongDetails = z.infer<typeof PastedSongDetails>;
+
+/** The tapped video times: whole ms, each after the one before, all before the video ends. */
+export const PastedTimes = z
+  .object({
+    startsMs: z
+      .array(z.number().int().nonnegative().max(MAX_TIME_MS))
+      .max(PASTED_LIMITS.lines)
+      .refine((starts) => starts.every((t, i) => i === 0 || t > starts[i - 1])),
+    durationMs: z.number().positive(),
+  })
+  .refine(({ startsMs, durationMs }) => startsMs.every((t) => t < durationMs));
+
+/** What "Guardar" sends. The server splits the text itself, so times and lines cannot drift. */
+export type PastedSongInput = PastedSongDetails & z.infer<typeof PastedTimes>;
+
+/** The fields the admin sees an error on. */
+export type PastedField =
+  "youtubeUrl" | "title" | "artist" | "lyrics" | "originKind" | "originDetail" | "originUrl";
+
+/** Never carries lyrics. */
+export type PastedRefusal =
+  | { ok: false; code: "unauthenticated" | "forbidden" | "serverError" }
+  | { ok: false; code: "invalidInput"; fields: PastedField[] }
+  | { ok: false; code: "duplicate"; progress: SongProgress };
+export type CheckPastedSongResult = { ok: true; songId: string } | PastedRefusal;
+export type SavePastedSongResult =
+  | CheckPastedSongResult
+  | { ok: false; code: "missingTimes"; missing: number }
+  | { ok: false; code: "badTimes" | "videoUnavailable" };

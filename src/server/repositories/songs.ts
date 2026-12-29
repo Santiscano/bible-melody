@@ -1,6 +1,6 @@
 import "server-only";
 import type { ObjectId } from "mongodb";
-import { Song, type LyricLine } from "@/schemas/content";
+import { Song, type LyricLine, type PastedOrigin } from "@/schemas/content";
 import type { CardDoc } from "@/schemas/learning";
 import { followUnit, lyricUnits } from "@/lib/lyric-units";
 import { cards, songs } from "../db/collections";
@@ -16,12 +16,13 @@ export async function listSongs(): Promise<Pick<Song, "_id" | "title" | "artist"
     .toArray();
 }
 
-/** Only what the song page shows: no phrase pairs or provenance. */
+/** Only what the song page shows: no phrase pairs, and only the provenance its credit needs. */
 export type SongPage = Pick<
   Song,
   "_id" | "youtubeVideoId" | "title" | "artist" | "channelTitle" | "offsetMs"
 > & {
   video: Pick<Song["video"], "title">;
+  lyrics: { source: "lrclib" } | { source: "pasted"; origin: PastedOrigin };
   lines: Pick<LyricLine, "idx" | "startMs" | "endMs" | "textEn" | "textEs">[];
 };
 
@@ -36,6 +37,8 @@ export async function findSong(id: string): Promise<SongPage | null> {
         channelTitle: 1,
         offsetMs: 1,
         "video.title": 1,
+        "lyrics.source": 1,
+        "lyrics.origin": 1,
         "lines.idx": 1,
         "lines.startMs": 1,
         "lines.endMs": 1,

@@ -34,10 +34,14 @@ export function lyricSnapshot(song: Song, unit: LyricUnit): CardDoc["snapshot"] 
       title: song.video.title,
       channelTitle: song.channelTitle,
     },
-    lyrics: {
-      source: song.lyrics.source,
-      lrclibId: song.lyrics.lrclibId,
-      fetchedAt: song.lyrics.fetchedAt,
-    },
+    lyrics:
+      song.lyrics.source === "lrclib"
+        ? {
+            source: song.lyrics.source,
+            lrclibId: song.lyrics.lrclibId,
+            fetchedAt: song.lyrics.fetchedAt,
+          }
+        : // A pasted song keeps its whole provenance: the card credits it (licensing P3, P5).
+          song.lyrics,
   };
 }

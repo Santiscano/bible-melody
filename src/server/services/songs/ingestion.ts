@@ -14,7 +14,7 @@ import { fetchSongSource, type LyricsWanted } from "./sources";
 import { answerOf, getIngestionStatus, STALE_AFTER_MS } from "./status";
 
 /** Per outbound call in the API. The CLI keeps 30 s. */
-const API_TIMEOUT_MS = 15_000;
+export const API_TIMEOUT_MS = 15_000;
 
 export { getIngestionStatus, STALE_AFTER_MS };
 export type StartResult = { songId: string; status: SongIngestionStatus; started: boolean };

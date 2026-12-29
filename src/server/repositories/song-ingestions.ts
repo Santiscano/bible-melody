@@ -42,6 +42,26 @@ const requestOf = ({
   ...(offsetMs !== undefined && { offsetMs }),
 });
 
+/** A record that a new attempt may replace: `failed`, or `ingested` and interrupted. */
+const restartable = (videoId: string, staleBefore: Date) => ({
+  _id: videoId,
+  $or: [
+    { status: "failed" as const },
+    { status: "ingested" as const, updatedAt: { $lt: staleBefore } },
+  ],
+});
+
+/** Inserts the record; `false` when one for this video already exists (unique `_id`). */
+async function insertNew(record: SongIngestion): Promise<boolean> {
+  try {
+    await (await songIngestions()).insertOne(record);
+    return true;
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) return false;
+    throw error;
+  }
+}
+
 /** First attempt. `false` when a record for this video already exists (unique `_id`). */
 export async function insertIngestion(
   videoId: string,
@@ -49,23 +69,15 @@ export async function insertIngestion(
   now: Date,
 ): Promise<boolean> {
   const request = requestOf(input);
-  try {
-    await (
-      await songIngestions()
-    ).insertOne({
-      _id: videoId,
-      status: "ingested",
-      attempt: 1,
-      request,
-      offsetMs: request.offsetMs ?? 0,
-      startedAt: now,
-      updatedAt: now,
-    });
-    return true;
-  } catch (error) {
-    if ((error as { code?: number }).code === 11000) return false;
-    throw error;
-  }
+  return insertNew({
+    _id: videoId,
+    status: "ingested",
+    attempt: 1,
+    request,
+    offsetMs: request.offsetMs ?? 0,
+    startedAt: now,
+    updatedAt: now,
+  });
 }
 
 /**
@@ -82,10 +94,7 @@ export async function restartIngestion(
   const updated = await (
     await songIngestions()
   ).findOneAndUpdate(
-    {
-      _id: videoId,
-      $or: [{ status: "failed" }, { status: "ingested", updatedAt: { $lt: staleBefore } }],
-    },
+    restartable(videoId, staleBefore),
     {
       $inc: { attempt: 1 },
       $set: {
@@ -96,6 +105,44 @@ export async function restartIngestion(
         updatedAt: now,
       },
       $unset: { reason: "", candidateIds: "", source: "", lineCount: "", title: "", artist: "" },
+    },
+    { returnDocument: "after", projection: { attempt: 1 } },
+  );
+  return updated?.attempt ?? null;
+}
+
+/**
+ * A pasted song (S-046) is stored once, already waiting for its translation: a new record, or a new
+ * attempt over a `failed` or interrupted one. Of several concurrent callers exactly one gets the
+ * attempt number; the others get null and nothing changes.
+ */
+export async function savePastedSource(
+  videoId: string,
+  song: { title: string; artist: string; source: SongSource },
+  now: Date,
+  staleBefore: Date,
+): Promise<number | null> {
+  const { title, artist, source } = song;
+  const fields = {
+    status: "pendingTranslation" as const,
+    request: { title, artist },
+    title,
+    artist,
+    offsetMs: 0,
+    lineCount: source.lines.length,
+    source,
+    startedAt: now,
+    updatedAt: now,
+  };
+  if (await insertNew({ _id: videoId, attempt: 1, ...fields })) return 1;
+  const updated = await (
+    await songIngestions()
+  ).findOneAndUpdate(
+    restartable(videoId, staleBefore),
+    {
+      $inc: { attempt: 1 },
+      $set: fields,
+      $unset: { reason: "", candidateIds: "", translation: "" },
     },
     { returnDocument: "after", projection: { attempt: 1 } },
   );
@@ -251,12 +298,6 @@ export async function findRetryRequest(
 ): Promise<SongIngestion["request"] | null> {
   const found = await (
     await songIngestions()
-  ).findOne(
-    {
-      _id: videoId,
-      $or: [{ status: "failed" }, { status: "ingested", updatedAt: { $lt: staleBefore } }],
-    },
-    { projection: { request: 1 } },
-  );
+  ).findOne(restartable(videoId, staleBefore), { projection: { request: 1 } });
   return found?.request ?? null;
 }

@@ -47,6 +47,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-039 | Songs translator: honest wait labels (503 reads `translatorUnavailable`) and log wording, S-035 follow-up | chore | in-review |
 | S-040 | Songs sidebar menu grouped by artist (artist -> songs submenu, normalized names, no API change) | feature | done |
 | S-046 | Songs: add a song by pasting its lyrics and syncing them by hand (for songs LRCLIB does not have; admins only) | feature | in-progress |
+| S-047 | Songs: move the lyrics by any amount (no ±10 s limit), with 5 s buttons | feature | in-review |
 
 ## Epic 4 — Scale & polish
 | ID | Title | Type | Status |

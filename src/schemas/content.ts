@@ -116,7 +116,7 @@ export const Song = z.object({
 
 export const SaveOffsetInput = z.object({
   songId: z.string().regex(/^[\w-]{11}$/),
-  offsetMs: z.number().int().min(-10_000).max(10_000),
+  offsetMs: z.number().int(),
 });
 
 export type LyricLine = z.infer<typeof LyricLine>;

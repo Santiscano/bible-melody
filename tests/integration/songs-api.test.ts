@@ -141,7 +141,13 @@ describe("S-034 AC2 optional fields", () => {
       offsetMs: 0,
     });
   });
-  it.each([10_001, -10_001])("AC2 refuses offsetMs %i with 422 and stores nothing", async (off) => {
+  it("S-047 AC3 keeps an offset of -20 s", async () => {
+    network();
+    const { res } = await add(addBody({ offsetMs: -20_000 }));
+    expect(res.status).toBe(202);
+    expect(await record()).toMatchObject({ offsetMs: -20_000 });
+  });
+  it.each([1.5, 1e20])("S-047 AC4 refuses offsetMs %d with 422 and stores nothing", async (off) => {
     const f = network();
     const { res, body } = await add(addBody({ offsetMs: off }));
     expect(res.status).toBe(422);

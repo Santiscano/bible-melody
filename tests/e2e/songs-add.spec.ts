@@ -114,7 +114,7 @@ test("AC4 an invalid form marks each field with its message and sends nothing an
   const before = entries().length;
   await youtube(page).fill("https://example.com/watch?v=abcDEF12_-x");
   await lrclib(page).fill("0");
-  await page.getByLabel(/Ajuste de la letra/).fill("20000");
+  await page.getByLabel(/Ajuste de la letra/).fill("20 s");
   await send(page).click();
 
   await expect(youtube(page)).toHaveAttribute("aria-invalid", "true");
@@ -123,7 +123,7 @@ test("AC4 an invalid form marks each field with its message and sends nothing an
     /Escribe el número de LRCLIB \(mayor que cero\) o su enlace/,
   );
   await expect(page.getByLabel(/Ajuste de la letra/)).toHaveAccessibleDescription(
-    /Usa un número entre -10000 y 10000/,
+    /Usa un número entero, como 1500 o -20000/,
   );
   await expect(youtube(page)).toBeFocused();
   await expect(youtube(page)).toHaveValue("https://example.com/watch?v=abcDEF12_-x");

@@ -35,3 +35,7 @@ wisdom = sabiduría · understanding = entendimiento · knowledge = conocimiento
 ## Files
 
 `content dump GEN.1` prints the English: `#n` is the verse, then one segment per line. The Spanish has the same `#n` and the same number of lines, one per segment; `^` alone joins a segment to the previous one. `content pairs GEN.1 es.txt` stores it.
+
+Minor prophets (S-048):
+the Day of the LORD = el Día del SEÑOR · to relent = desistir (de) · locust = langosta: swarming locust = langosta en enjambre, young locust = langosta joven, destroying locust = langosta destructora, devouring locust = langosta devoradora · winepress = lagar · new wine = vino nuevo · grain, new wine, and oil = grano, vino nuevo y aceite · sackcloth = tela de saco · the burden (title of a prophecy) = el oráculo ("This is the burden against X" = "Este es el oráculo contra X", as in Isaiah) · remnant = remanente · the Branch = el Renuevo · high priest = sumo sacerdote · governor = gobernador · Daughter of Zion = Hija de Sión · "For three transgressions of X, even four, I will not revoke the punishment/judgment" (Amos): one single Spanish sentence for all of them · "Seventy years" = setenta años · Joshua son of Jehozadak = Josué hijo de Josadac · Corner Gate = Puerta de la Esquina · Fish Gate = Puerta del Pescado
+Parallel texts already published keep the same Spanish when the English is the same: MIC 4:1-3 with ISA 2:2-4, HAB 2:14 with ISA 11:9, and the verses the New Testament quotes.

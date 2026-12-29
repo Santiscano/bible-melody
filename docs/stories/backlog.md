@@ -46,6 +46,7 @@ Priority top → bottom. Only `S-000` is written in full; the others are seeds t
 | S-038 | Songs: add a song from the browser (YouTube link + LRCLIB entry) and follow it through ingestion and translation to published; token never reaches the browser | feature | done |
 | S-039 | Songs translator: honest wait labels (503 reads `translatorUnavailable`) and log wording, S-035 follow-up | chore | in-review |
 | S-040 | Songs sidebar menu grouped by artist (artist -> songs submenu, normalized names, no API change) | feature | done |
+| S-046 | Songs: add a song by pasting its lyrics and syncing them by hand (for songs LRCLIB does not have; admins only) | feature | in-progress |
 
 ## Epic 4 — Scale & polish
 | ID | Title | Type | Status |

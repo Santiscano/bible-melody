@@ -36,12 +36,12 @@ describe("S-038 AC2 optional fields", () => {
     });
   });
   it.each([
-    ["-10000", -10000],
-    ["10000", 10000],
+    ["-20000", -20000],
+    ["600000", 600000],
     ["+250", 250],
     ["0", 0],
     ["-1", -1],
-  ])("AC2 offset %j is within the API limits", (text, value) => {
+  ])("AC2, S-047 AC3 offset %j is accepted", (text, value) => {
     expect(toAddSongInput({ ...valid, offsetMs: text })).toMatchObject({
       ok: true,
       input: { offsetMs: value },
@@ -94,8 +94,8 @@ describe("S-038 AC4 field errors name the field with the problem", () => {
   it("AC4 a missing LRCLIB entry", () => {
     expect(fieldsOf({ youtubeUrl: valid.youtubeUrl })).toEqual(["lrclibId"]);
   });
-  it.each(["20000", "-10001", "10001", "abc", "1.5", "12ms", "--5"])(
-    "AC4 offset %j is out of range or not a number",
+  it.each(["99999999999999999999", "abc", "1.5", "12ms", "--5"])(
+    "AC4 offset %j is not an exact whole number",
     (offsetMs) => {
       expect(fieldsOf({ ...valid, offsetMs })).toEqual(["offsetMs"]);
     },
@@ -115,7 +115,7 @@ describe("S-038 AC4 field errors name the field with the problem", () => {
   });
   it("AC4 several problems are all reported, each once", () => {
     expect(
-      fieldsOf({ youtubeUrl: "nope", lrclib: "0", title: "t".repeat(201), offsetMs: "99999" }),
+      fieldsOf({ youtubeUrl: "nope", lrclib: "0", title: "t".repeat(201), offsetMs: "abc" }),
     ).toEqual(["lrclibId", "offsetMs", "title", "youtubeUrl"]);
   });
   it("AC4 the answer carries field names only, never the typed values", () => {
@@ -131,10 +131,10 @@ describe("S-038 shared pieces", () => {
     expect(VideoId.safeParse("abcDEF12_-xy").success).toBe(false);
     expect(VideoId.safeParse("abc DEF12_-").success).toBe(false);
   });
-  it("AC2 the API's own schema is unchanged (strict, same bounds)", () => {
+  it("AC2 the API's own schema is unchanged (strict, whole offsets)", () => {
     const base = { youtubeUrl: valid.youtubeUrl, lrclibId: 9001 };
     expect(AddSongInput.safeParse({ ...base, extra: 1 }).success).toBe(false);
-    expect(AddSongInput.safeParse({ ...base, offsetMs: 10001 }).success).toBe(false);
+    expect(AddSongInput.safeParse({ ...base, offsetMs: 1.5 }).success).toBe(false);
     expect(AddSongInput.safeParse({ ...base, lrclibId: "9001" }).success).toBe(true);
   });
 });

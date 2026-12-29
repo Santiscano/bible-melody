@@ -92,6 +92,19 @@ describe("S-013 lyric cards", () => {
     );
     expect(result).toMatchObject({ ok: true, repeat: { offsetMs: 500, reps: 1 } });
   });
+  it("S-047 AC1 keeps an offset of -20 s, and the cards use it", async () => {
+    await mine(0);
+    expect(await saveSongOffset({ songId: song._id, offsetMs: -20_000 })).toEqual({ ok: true });
+    expect((await getReviewSession(now)).cards.map((c) => c.offsetMs)).toEqual([-20_000]);
+  });
+  it.each([1.5, "100", 1e20])("S-047 AC4 refuses to save an offset of %s", async (offsetMs) => {
+    await mine(0);
+    expect(await saveSongOffset({ songId: song._id, offsetMs })).toEqual({
+      ok: false,
+      code: "invalid_input",
+    });
+    expect((await getReviewSession(now)).cards.map((c) => c.offsetMs)).toEqual([0]);
+  });
   it("S-010 AC1 AC3 the drill lists every active card, due first, and writes nothing", async () => {
     await mine(0);
     await mine(1);

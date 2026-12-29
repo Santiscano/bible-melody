@@ -91,7 +91,7 @@ describe("S-038 AC4 field errors", () => {
     lrclibId: "Escribe el número de LRCLIB (mayor que cero) o su enlace",
     title: "Máximo 200 caracteres",
     artist: "Máximo 200 caracteres",
-    offsetMs: "Usa un número entre -10000 y 10000",
+    offsetMs: "Usa un número entero, como 1500 o -20000",
   } as const;
   const inputOf = {
     youtubeUrl: /Enlace de YouTube/,
@@ -135,7 +135,7 @@ describe("S-038 AC4 field errors", () => {
       lrclib: "0",
       title: "Mi título",
       artist: "Mi artista",
-      offsetMs: "20000",
+      offsetMs: "20 s",
     };
     render(
       <AddSongForm action={async () => invalid(["youtubeUrl", "lrclibId", "offsetMs"], values)} />,

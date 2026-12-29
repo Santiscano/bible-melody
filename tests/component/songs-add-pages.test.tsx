@@ -9,6 +9,8 @@ import SongsNewProgressPage from "@/app/(app)/songs/new/[id]/page";
 import { SongProgressContent } from "@/app/(app)/songs/new/[id]/SongProgressContent";
 import { SongsAddUnavailable } from "@/components/songs/SongsAddUnavailable";
 import type { SongProgress } from "@/schemas/songs";
+import { requirePageUser } from "@/server/auth/session";
+import { loadPasteContent } from "../helpers/paste";
 
 vi.mock("next/server", async (original) => ({
   ...(await original<typeof import("next/server")>()),
@@ -20,6 +22,10 @@ vi.mock("next/navigation", () => ({
 }));
 // The pages only wire things up: the database and the actions are not under test here.
 vi.mock("@/app/(app)/songs/new/actions", () => ({ addSongAction: vi.fn() }));
+vi.mock("@/app/(app)/songs/new/paste/actions", () => ({
+  checkPastedSongAction: vi.fn(),
+  savePastedSongAction: vi.fn(),
+}));
 vi.mock("@/app/(app)/songs/new/[id]/actions", () => ({
   retrySongAction: vi.fn(),
   retryTranslationAction: vi.fn(),
@@ -182,5 +188,47 @@ describe("S-038 AC8 coming back to a song", () => {
     await progressPage(ID);
     expect(screen.getByRole("status").textContent).toContain("Esperando la traducción");
     expect(screen.getByTestId("waiting-reason")).toBeTruthy();
+  });
+});
+
+describe("S-046 AC1 AC11 the way to paste the lyrics", () => {
+  const pastePage = async (search: Record<string, string> = {}) => {
+    const { PasteSongContent } = await loadPasteContent();
+    return render(await PasteSongContent({ searchParams: Promise.resolve(search) }));
+  };
+  const link = () => screen.getByRole("link", { name: "Pegar la letra" });
+
+  it("AC1 the add-song page links to it, carrying the video when there is one", async () => {
+    await formPage();
+    expect(link().getAttribute("href")).toBe("/songs/new/paste");
+    cleanup();
+    await formPage({ v: ID });
+    expect(link().getAttribute("href")).toBe(`/songs/new/paste?v=${ID}`);
+  });
+  it("AC1 an admin gets the form, with the link prefilled from ?v=", async () => {
+    await pastePage({ v: ID });
+    expect(screen.getByRole("heading", { name: "Pegar la letra", level: 1 })).toBeTruthy();
+    expect((screen.getByLabelText(/Enlace de YouTube/) as HTMLInputElement).value).toBe(
+      `https://www.youtube.com/watch?v=${ID}`,
+    );
+    expect(screen.getByLabelText(/Letra en inglés/)).toBeTruthy();
+    expect(screen.queryByText(UNAVAILABLE)).toBeNull();
+  });
+  it("AC1 an invalid ?v= prefills nothing", async () => {
+    await pastePage({ v: "../etc/passwd" });
+    expect((screen.getByLabelText(/Enlace de YouTube/) as HTMLInputElement).value).toBe("");
+  });
+  it("AC11 a `user` sees only 'no disponible': no form and no link to it", async () => {
+    access.mockResolvedValue("forbidden");
+    const { container } = await pastePage();
+    expect(screen.getByText(UNAVAILABLE)).toBeTruthy();
+    expect(container.querySelector("form, input, textarea, button")).toBeNull();
+    cleanup();
+    await formPage();
+    expect(screen.queryByRole("link", { name: "Pegar la letra" })).toBeNull();
+  });
+  it("AC11 a visitor without a session is sent away before anything is shown", async () => {
+    vi.mocked(requirePageUser).mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+    await expect(pastePage()).rejects.toThrow("NEXT_REDIRECT");
   });
 });

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SongPlayer } from "@/components/songs/SongPlayer";
 import type { SongView } from "@/schemas/content";
 import { song } from "../helpers/fixtures";
+import { BOOKLET, BY_EAR, SITE, type Origin } from "../helpers/paste";
 
 const view: SongView = {
   id: song._id,
@@ -156,18 +157,78 @@ describe("S-011 song page", () => {
     expect(player.seekTo).not.toHaveBeenCalled();
   });
 
-  it("AC4 stops at ±10 s, the most the song can keep, and announces the value", async () => {
-    await open(9750);
-    const later = screen.getByRole("button", { name: "Adelantar la letra" });
-    await userEvent.click(later);
-    expect(screen.getByText("+10,00 s").getAttribute("aria-live")).toBe("polite");
-    expect(later.hasAttribute("disabled")).toBe(true);
-    expect(saveOffset).toHaveBeenLastCalledWith({ songId: "AAAAAAAAAAA", offsetMs: 10_000 });
+  it.each([
+    ["Adelantar la letra", 9_750, 10_250, "+10,25 s"],
+    ["Retrasar la letra", -9_750, -10_250, "−10,25 s"],
+  ])("S-047 AC1 %s goes past 10 s and announces the value", async (name, from, to, text) => {
+    await open(from);
+    const button = screen.getByRole("button", { name });
+    await userEvent.click(button);
+    await userEvent.click(button);
+    expect(screen.getByText(text).getAttribute("aria-live")).toBe("polite");
+    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(saveOffset).toHaveBeenLastCalledWith({ songId: "AAAAAAAAAAA", offsetMs: to });
+  });
+
+  it("S-047 AC2 moves 5 s at once, and a line is found 20 s later in the video", async () => {
+    await open();
+    const later = screen.getByRole("button", { name: "Retrasar 5 segundos la letra" });
+    for (let i = 0; i < 4; i++) await userEvent.click(later);
+    expect(screen.getByText("−20,00 s")).toBeTruthy();
+    expect(saveOffset).toHaveBeenLastCalledWith({ songId: "AAAAAAAAAAA", offsetMs: -20_000 });
+    await userEvent.click(screen.getByRole("button", { name: "Escuchar línea 2" }));
+    expect(player.seekTo).toHaveBeenLastCalledWith(23, true);
+    await userEvent.click(screen.getByRole("button", { name: "Adelantar 5 segundos la letra" }));
+    expect(screen.getByText("−15,00 s")).toBeTruthy();
   });
 
   it("stops the player when leaving the page", async () => {
     await open();
     cleanup();
     expect(player.destroy).toHaveBeenCalled();
+  });
+});
+
+describe("S-046 AC1 the credit of a pasted song (licensing P5)", () => {
+  const openPasted = async (credit: Origin) => {
+    const pasted: SongView = { ...view, credit };
+    render(<SongPlayer song={pasted} saveOffset={saveOffset} mineLyric={mineLyric} />);
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+  };
+  const paragraph = (text: string) =>
+    screen.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
+  const copied = (detail: string) =>
+    `Letra copiada de: ${detail}. Sincronizada a mano en esta app, no por YouTube. Letra © sus autores y editores; uso personal de estudio.`;
+
+  it.each([
+    ["an official site", SITE, "https://band.example.test/songs/harbor"],
+    ["a booklet", BOOKLET, null],
+  ])("AC1 names %s and does not credit LRCLIB", async (_n, credit, url) => {
+    await openPasted(credit);
+    const line = paragraph(copied(credit.detail!));
+    const link = within(line).queryByRole("link");
+    if (url) {
+      expect(link?.textContent).toBe(credit.detail);
+      expect(link?.getAttribute("href")).toBe(url);
+    } else expect(link).toBeNull();
+    expect(document.body.textContent).not.toMatch(/LRCLIB/i);
+    expect(
+      screen.getByText("Traducción de estudio generada automáticamente (no oficial)."),
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Video: «Test Video» — Test Channel/ })).toBeTruthy();
+  });
+  it("AC1 says it was transcribed by ear, without showing the detail", async () => {
+    await openPasted({ kind: "byEar", detail: "From an invented live take" });
+    expect(
+      paragraph(
+        "Letra transcrita de oído. Sincronizada a mano en esta app, no por YouTube. Letra © sus autores y editores; uso personal de estudio.",
+      ),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain("From an invented live take");
+    expect(document.body.textContent).not.toMatch(/LRCLIB/i);
+  });
+  it("AC1 by ear without a detail shows the same credit", async () => {
+    await openPasted(BY_EAR);
+    expect(screen.getByText(/^Letra transcrita de oído\./)).toBeTruthy();
   });
 });

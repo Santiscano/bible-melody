@@ -21,7 +21,7 @@ const sameTranslation = (a: Translation, b: Translation) =>
 /**
  * Builds the publishable `Song` from the source lines and a translation (in-session or Gemini),
  * or throws `SongNotPublishable` listing every broken line. Title, artist and offset come from
- * the source when it carries them (API songs), else from LRCLIB and 0 (file-only songs).
+ * the source when it carries them (API and pasted songs), else from LRCLIB and 0 (file-only songs).
  * Besides the faithful-translation rules, a repeated line must carry the first one's Spanish.
  */
 export function assembleSong(
@@ -59,22 +59,26 @@ export function assembleSong(
       translation: { ...origin, reviewed: false },
     };
   });
+  const { lrclib, pasted, fetchedAt } = source;
+  const license = "Copyrighted by its authors and publishers. Personal study use only.";
   return Song.parse({
     _id: source.videoId,
     youtubeVideoId: source.videoId,
-    title: source.title ?? source.lrclib.trackName,
-    artist: source.artist ?? source.lrclib.artistName,
+    title: source.title ?? lrclib?.trackName,
+    artist: source.artist ?? lrclib?.artistName,
     channelTitle: source.channelTitle,
     offsetMs: source.offsetMs ?? 0,
     lines,
-    lyrics: {
-      source: "lrclib",
-      lrclibId: source.lrclib.id,
-      url: source.lrclib.url,
-      fetchedAt: source.fetchedAt,
-      license: "Copyrighted by its authors and publishers. Personal study use only.",
-      ...(source.lrclib.foundBy && { foundBy: source.lrclib.foundBy }),
-    },
-    video: { url: source.videoUrl, title: source.videoTitle, fetchedAt: source.fetchedAt },
+    lyrics: lrclib
+      ? {
+          source: "lrclib",
+          lrclibId: lrclib.id,
+          url: lrclib.url,
+          fetchedAt,
+          license,
+          ...(lrclib.foundBy && { foundBy: lrclib.foundBy }),
+        }
+      : { source: "pasted", origin: pasted, fetchedAt, license },
+    video: { url: source.videoUrl, title: source.videoTitle, fetchedAt },
   });
 }

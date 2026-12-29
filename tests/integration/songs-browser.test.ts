@@ -270,7 +270,7 @@ describe("S-038 AC4 validation", () => {
     ["LRCLIB id 0", { lrclib: "0" }, "lrclibId"],
     ["LRCLIB id -3", { lrclib: "-3" }, "lrclibId"],
     ["an LRCLIB link of another host", { lrclib: "https://evil.com/api/get/9001" }, "lrclibId"],
-    ["an offset of 20000", { offsetMs: "20000" }, "offsetMs"],
+    ["an offset with decimals", { offsetMs: "1.5" }, "offsetMs"],
     ["an offset that is not a number", { offsetMs: "abc" }, "offsetMs"],
     ["a title over 200 characters", { title: "t".repeat(201) }, "title"],
   ];

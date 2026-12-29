@@ -5,6 +5,7 @@ import { ListeningDrill } from "@/components/review/ListeningDrill";
 import { ReviewSession } from "@/components/review/ReviewSession";
 import type { ReviewCard, Stage } from "@/schemas/learning";
 import { fakeMedia } from "../helpers/media";
+import { BOOKLET, BY_EAR, LICENSE, SITE, type Origin } from "../helpers/paste";
 
 const card = (stage: Stage): ReviewCard => ({
   id: "a".repeat(24),
@@ -195,5 +196,60 @@ describe("S-013 AC7 lyric card in the review session", () => {
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     expect(player.pauseVideo).toHaveBeenCalled();
     vi.restoreAllMocks();
+  });
+});
+
+describe("S-046 AC1 the credit on a pasted lyric card (licensing P5)", () => {
+  const openCard = async (origin: Origin) => {
+    const base = card(1);
+    const lyrics = {
+      source: "pasted" as const,
+      origin,
+      fetchedAt: new Date("2026-01-01T00:00:00Z"),
+      license: LICENSE,
+    };
+    render(
+      <ReviewSession
+        cards={[{ ...base, snapshot: { ...base.snapshot, lyrics } }]}
+        hasCards
+        nextReviewMinutes={null}
+        gradeCard={vi.fn()}
+      />,
+    );
+    await frames();
+  };
+  const paragraph = (text: string) =>
+    screen.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
+
+  it.each([
+    ["an official site", SITE],
+    ["a booklet", BOOKLET],
+  ])("AC1 names %s instead of LRCLIB", async (_n, origin) => {
+    await openCard(origin);
+    expect(
+      paragraph(
+        `Letra copiada de: ${origin.detail}. Sincronizada a mano en esta app, no por YouTube. Letra © sus autores y editores; uso personal de estudio.`,
+      ),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/LRCLIB/i);
+  });
+  it("AC1 says it was transcribed by ear", async () => {
+    await openCard(BY_EAR);
+    expect(screen.getByText(/^Letra transcrita de oído\./)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/LRCLIB/i);
+  });
+  it("AC14 a card that says LRCLIB keeps the LRCLIB credit", async () => {
+    const base = card(1);
+    const lyrics = { source: "lrclib" as const, lrclibId: 1, fetchedAt: new Date() };
+    render(
+      <ReviewSession
+        cards={[{ ...base, snapshot: { ...base.snapshot, lyrics } }]}
+        hasCards
+        nextReviewMinutes={null}
+        gradeCard={vi.fn()}
+      />,
+    );
+    await frames();
+    expect(screen.getByText(/Letra sincronizada: LRCLIB \(lrclib\.net\)/)).toBeTruthy();
   });
 });

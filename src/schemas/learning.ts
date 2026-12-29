@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PhrasePair } from "./content";
+import { PastedLyrics, PhrasePair } from "./content";
 
 export const Stage = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 export const Rating = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
@@ -47,7 +47,10 @@ export const CardDoc = z.object({
       .object({ videoId: z.string(), title: z.string(), channelTitle: z.string() })
       .optional(),
     lyrics: z
-      .object({ source: z.literal("lrclib"), lrclibId: z.number().int(), fetchedAt: z.date() })
+      .discriminatedUnion("source", [
+        z.object({ source: z.literal("lrclib"), lrclibId: z.number().int(), fetchedAt: z.date() }),
+        PastedLyrics,
+      ])
       .optional(),
   }),
   srs: Srs,

@@ -1,8 +1,8 @@
+import { lastLineEndMs } from "@/lib/tap-sync";
+
 export type LrcLine = { idx: number; startMs: number; endMs: number; textEn: string };
 
 const STAMP = /\[(\d+):(\d{2})(?:[.:](\d{1,3}))?\]/g;
-/** A line with no lyrics gets this long, unless the song ends first. */
-const LAST_LINE_MS = 4000;
 
 /**
  * Lines of an LRC file. Each line ends where the next timestamp starts, including the empty ones
@@ -31,8 +31,7 @@ export function parseLrc(lrc: string, durationMs: number): LrcLine[] {
   const lines: LrcLine[] = [];
   merged.forEach((mark, i) => {
     if (!mark.text) return;
-    const songEnd = durationMs > mark.startMs ? durationMs : Infinity;
-    const next = merged[i + 1]?.startMs ?? Math.min(mark.startMs + LAST_LINE_MS, songEnd);
+    const next = merged[i + 1]?.startMs ?? lastLineEndMs(mark.startMs, durationMs);
     lines.push({ idx: lines.length, startMs: mark.startMs, endMs: next, textEn: mark.text });
   });
   return lines;

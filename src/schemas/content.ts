@@ -80,6 +80,32 @@ export type ChapterView = {
   minedRefs: string[];
 };
 
+const OriginDetail = z.string().trim().min(1).max(200);
+
+/** Where pasted lyrics were copied from (S-046, licensing P1 and P3). A closed choice. */
+export const PastedOrigin = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("officialSite"),
+    detail: OriginDetail,
+    /** Shown as a link; the app never requests it. */
+    url: z
+      .string()
+      .trim()
+      .pipe(z.url({ protocol: /^https?$/ }).max(500)),
+  }),
+  z.object({ kind: z.literal("booklet"), detail: OriginDetail }),
+  z.object({ kind: z.literal("byEar"), detail: OriginDetail.optional() }),
+]);
+export type PastedOrigin = z.infer<typeof PastedOrigin>;
+
+/** Provenance of lyrics the admin pasted; `fetchedAt` is when they were added. */
+export const PastedLyrics = z.object({
+  source: z.literal("pasted"),
+  origin: PastedOrigin,
+  fetchedAt: z.date(),
+  license: z.string(),
+});
+
 export const LyricLine = z
   .object({
     idx: z.number().int().nonnegative(),
@@ -102,21 +128,24 @@ export const Song = z.object({
   /** Added to the video time to find the current line: positive shows the lyrics earlier. */
   offsetMs: z.number().int(),
   lines: z.array(LyricLine).min(1),
-  lyrics: z.object({
-    source: z.literal("lrclib"),
-    lrclibId: z.number().int(),
-    url: z.url(),
-    fetchedAt: z.date(),
-    license: z.string(),
-    foundBy: z.literal("search").optional(),
-  }),
+  lyrics: z.discriminatedUnion("source", [
+    z.object({
+      source: z.literal("lrclib"),
+      lrclibId: z.number().int(),
+      url: z.url(),
+      fetchedAt: z.date(),
+      license: z.string(),
+      foundBy: z.literal("search").optional(),
+    }),
+    PastedLyrics,
+  ]),
   /** Title as YouTube shows it: used in the attribution under the player. */
   video: z.object({ url: z.url(), title: z.string().min(1), fetchedAt: z.date() }),
 });
 
 export const SaveOffsetInput = z.object({
   songId: z.string().regex(/^[\w-]{11}$/),
-  offsetMs: z.number().int().min(-10_000).max(10_000),
+  offsetMs: z.number().int(),
 });
 
 export type LyricLine = z.infer<typeof LyricLine>;
@@ -140,6 +169,8 @@ export type SongView = {
   })[];
   /** Keys of the units already in the deck. */
   minedUnits: number[];
+  /** Only for pasted lyrics (S-046). Absent = the LRCLIB credit. */
+  credit?: PastedOrigin;
 };
 export type SongLink = { title: string; artist: string; href: string };
 /** One sidebar entry. `name` null = the fallback group ("Otros artistas"), always last. */
